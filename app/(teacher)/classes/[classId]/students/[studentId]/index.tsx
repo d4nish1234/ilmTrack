@@ -146,15 +146,6 @@ export default function StudentDetailScreen() {
       <Stack.Screen
         options={{
           title: `${student.firstName} ${student.lastName}`,
-          headerLeft: () => (
-            <IconButton
-              icon="arrow-left"
-              iconColor={headerButtonColor}
-              size={24}
-              onPress={() => router.back()}
-              style={styles.headerButton}
-            />
-          ),
           headerRight: () => (
             <Menu
               key={menuKey}

@@ -64,6 +64,13 @@ export default function OrganizationLayout() {
         options={{
           title: 'Shift',
           presentation: 'modal',
+          // Draggable down to dismiss. The layout disables gestures by
+          // default to stop an accidental swipe-back mid-edit, but on a modal
+          // the gesture is a downward drag on the sheet itself, not an edge
+          // swipe, so it is deliberate rather than accidental. Dragging goes
+          // through the same unsaved-changes prompt as the close button.
+          gestureEnabled: true,
+          gestureDirection: 'vertical',
         }}
       />
       {/* Feature help: a native bottom sheet, as tall as its content. Unlike

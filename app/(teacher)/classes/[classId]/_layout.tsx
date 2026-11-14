@@ -1,4 +1,6 @@
+import React from 'react';
 import { Stack } from 'expo-router';
+import { HeaderBack } from '../../../../src/components/common';
 import { headerOptions } from '../../../../src/constants/theme';
 
 export default function ClassDetailLayout() {
@@ -14,6 +16,7 @@ export default function ClassDetailLayout() {
         name="index"
         options={{
           title: 'Class',
+          headerLeft: () => <HeaderBack />,
         }}
       />
       <Stack.Screen

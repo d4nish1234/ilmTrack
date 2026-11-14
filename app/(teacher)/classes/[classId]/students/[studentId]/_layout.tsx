@@ -1,4 +1,6 @@
+import React from 'react';
 import { Stack } from 'expo-router';
+import { HeaderBack } from '../../../../../../src/components/common';
 import { headerOptions } from '../../../../../../src/constants/theme';
 
 export default function StudentDetailLayout() {
@@ -13,6 +15,7 @@ export default function StudentDetailLayout() {
         name="index"
         options={{
           title: 'Student',
+          headerLeft: () => <HeaderBack />,
         }}
       />
       <Stack.Screen

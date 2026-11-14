@@ -53,9 +53,8 @@ export default function ClassesLayout() {
       />
       <Stack.Screen
         name="[classId]"
-        options={{
-          title: 'Class',
-        }}
+        // Its own stack draws the header: one bar, not two.
+        options={{ headerShown: false }}
       />
     </Stack>
   );

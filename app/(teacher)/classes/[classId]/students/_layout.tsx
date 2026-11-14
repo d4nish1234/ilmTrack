@@ -18,9 +18,8 @@ export default function StudentsLayout() {
       />
       <Stack.Screen
         name="[studentId]"
-        options={{
-          title: 'Student',
-        }}
+        // Its own stack draws the header: one bar, not two.
+        options={{ headerShown: false }}
       />
     </Stack>
   );

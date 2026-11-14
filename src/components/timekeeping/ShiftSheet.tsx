@@ -315,7 +315,8 @@ export function ShiftSheet({
         options={{
           title,
           // Closing goes back from JavaScript, so unsaved changes are asked about.
-          headerLeft: () => (
+          // On the right, matching every other close affordance in the app.
+          headerRight: () => (
             <IconButton
               icon="close"
               iconColor={headerButtonColor}
