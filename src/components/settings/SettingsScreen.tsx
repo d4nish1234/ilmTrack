@@ -167,7 +167,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView>
         <View style={styles.profileSection}>
-          <Avatar.Text size={80} label={initials} style={styles.avatar} />
+          <Avatar.Text size={80} label={initials} color={colors.onPrimary} style={styles.avatar} />
           <View style={styles.nameRow}>
             <Text variant={typography.h2} style={styles.name}>
               {user?.firstName} {user?.lastName}

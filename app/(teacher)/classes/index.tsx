@@ -494,6 +494,8 @@ export default function ClassesScreen() {
           <FAB
             icon="plus"
             label="Create Class"
+            // Paper's FAB draws its label and icon in the dark onPrimaryContainer.
+            color={colors.onPrimary}
             style={styles.createClassFab}
             onPress={() => router.push('/(teacher)/classes/create')}
           />

@@ -223,6 +223,8 @@ export const theme = {
   colors: {
     ...MD3LightTheme.colors,
     primary: colors.primary,
+    // Text and icons on primary (filled buttons, selected controls): white.
+    onPrimary: colors.onPrimary,
     secondary: colors.textSecondary,
     error: colors.danger,
     background: colors.background,

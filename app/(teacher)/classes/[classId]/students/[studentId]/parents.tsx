@@ -8,14 +8,22 @@ import {
   Alert,
 } from 'react-native';
 import { Text, IconButton, Chip } from 'react-native-paper';
-import { router, useLocalSearchParams, Stack } from 'expo-router';
+import { useLocalSearchParams, Stack } from 'expo-router';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../../../src/contexts/AuthContext';
 import { getStudent, updateStudent, backfillParentUserIds, getParentUserIds } from '../../../../../../src/services/student.service';
-import { Button, Input, LoadingSpinner, AppSnackbar, HeaderBack, headerButtons, useFinish } from '../../../../../../src/components/common';
+import {
+  Button,
+  Input,
+  LoadingSpinner,
+  AppSnackbar,
+  SheetFooter,
+  headerButtons,
+  useUnsavedChanges,
+} from '../../../../../../src/components/common';
 import { firestore } from '../../../../../../src/config/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { Student, Parent } from '../../../../../../src/types';
@@ -42,6 +50,13 @@ const schema = yup.object({
 
 type FormData = yup.InferType<typeof schema>;
 
+/**
+ * Edit Parents, an edit screen (see "Edit screens" in app/(teacher)/CLAUDE.md):
+ * no tab bar, Save pinned to the bottom and shown once something changed, no
+ * Cancel (back asks first). Unlike other edit screens it stays put after a
+ * save, showing the updated parents and what happened (an invite sent, a
+ * parent removed), since the point is often to see the new invite's status.
+ */
 export default function EditParentsScreen() {
   const { studentId } = useLocalSearchParams<{
     studentId: string;
@@ -52,11 +67,13 @@ export default function EditParentsScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  // After saving, go back (see useFinish); with a message, after 2s to read it.
-  const [leaveDelay, setLeaveDelay] = useState(0);
-  const { finish } = useFinish(() => router.back(), leaveDelay);
 
-  const { control, handleSubmit, reset } = useForm<FormData>({
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { isDirty },
+  } = useForm<FormData>({
     resolver: yupResolver(schema),
     defaultValues: {
       parents: [],
@@ -130,6 +147,10 @@ export default function EditParentsScreen() {
           lastName: p.lastName,
           email: p.email.toLowerCase(),
           inviteStatus: existingParent?.inviteStatus || 'pending',
+          // Keep the link to a parent's account: without it parentUserIds is
+          // rebuilt without them and they lose access to their child's records.
+          ...(existingParent?.userId ? { userId: existingParent.userId } : {}),
+          ...(existingParent?.inviteSentAt ? { inviteSentAt: existingParent.inviteSentAt } : {}),
         };
       });
 
@@ -156,7 +177,11 @@ export default function EditParentsScreen() {
         });
       }
 
-      // Show success message then navigate back
+      // Stay here, showing the saved parents (with any new invite now
+      // Pending) and what happened. The saved list is the new starting point,
+      // so Save hides until something changes again.
+      setStudent({ ...student, parents: updatedParents });
+      reset({ parents: updatedParents.map(({ firstName, lastName, email, inviteStatus }) => ({ firstName, lastName, email, inviteStatus })) });
       const messages: string[] = [];
       if (newParents.length > 0) {
         const names = newParents.map((p) => p.firstName).join(' & ');
@@ -165,14 +190,11 @@ export default function EditParentsScreen() {
       if (removedParents.length > 0) {
         messages.push(`${removedParents.length} parent${removedParents.length > 1 ? 's' : ''} removed`);
       }
-      if (messages.length > 0) {
-        setSuccess(messages.join('. '));
-        setLeaveDelay(2000);
-      }
-      finish();
+      setSuccess(messages.length > 0 ? messages.join('. ') : 'Parents updated');
     } catch (err: any) {
       console.error('Error updating parents:', err);
       setError('Failed to update parents. Please try again.');
+    } finally {
       setSaving(false);
     }
   };
@@ -202,6 +224,11 @@ export default function EditParentsScreen() {
     );
   };
 
+  // The loaded parents are the form's starting point (reset), so isDirty means
+  // edited: a parent added, removed or changed.
+  const changed = isDirty;
+  const unsaved = useUnsavedChanges(changed, saving ? undefined : handleSubmit(onSubmit));
+
   if (loading) {
     return <LoadingSpinner message="Loading..." />;
   }
@@ -219,15 +246,16 @@ export default function EditParentsScreen() {
       <Stack.Screen
         options={{
           title: 'Edit Parents',
-          ...headerButtons({ left: () => <HeaderBack /> }),
+          ...headerButtons({ left: unsaved.headerLeft }),
         }}
       />
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <KeyboardAvoidingView
           style={styles.keyboardView}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <ScrollView
+            contentInsetAdjustmentBehavior="automatic"
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -337,17 +365,15 @@ export default function EditParentsScreen() {
                 </View>
               );
             })}
-
-            <View style={styles.actions}>
-              <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={saving}>
-                Save Changes
-              </Button>
-
-              <Button mode="outlined" onPress={() => router.back()}>
-                Cancel
-              </Button>
-            </View>
           </ScrollView>
+
+          {changed && (
+            <SheetFooter>
+              <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={saving}>
+                Save
+              </Button>
+            </SheetFooter>
+          )}
         </KeyboardAvoidingView>
 
         <AppSnackbar message={error} onDismiss={() => setError(null)} />
@@ -432,8 +458,5 @@ const styles = StyleSheet.create({
     color: colors.warning,
     fontStyle: 'italic',
     marginTop: -4,
-  },
-  actions: {
-    marginTop: spacing.lg,
   },
 });
