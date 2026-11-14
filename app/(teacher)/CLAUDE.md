@@ -70,7 +70,7 @@ A feature that needs explaining gets a help sheet: what you can do there, as a f
 ## classes/[classId]/students/[studentId]/
 - **index.tsx** — Student detail: recent homework + attendance. Uses `subscribeToHomework(studentId, teacherId)`, `subscribeToAttendance(studentId, teacherId)`.
 - **edit.tsx** — Edit student name, delete student. `deleteStudent(studentId, classId, teacherId)`.
-- **parents.tsx** — Edit Parents, an edit screen (no tab bar, guarded back, Save pinned and shown once something changed; stays on the screen after saving, showing the updated parents and an "Invite sent to…" message). Keeps each existing parent's `userId` when saving, or `parentUserIds` drops them. Add/remove parents, create invite docs. Uses `updateStudent`, `unlinkParentsFromStudent`.
+- **parents.tsx** — Edit Parents, an edit screen (no tab bar, guarded back, Save pinned and shown once something changed, then back). A save that sent an invitation shows an "Invitation sent" alert first; OK goes back. Add/remove parents, create invite docs. Keeps each existing parent's `userId` when saving, or `parentUserIds` drops them. Uses `updateStudent`, `unlinkParentsFromStudent`.
 
 ## classes/[classId]/students/[studentId]/homework/
 - **index.tsx** — Full homework list with pagination. `getHomeworkPaginated(studentId, teacherId, ...)`.

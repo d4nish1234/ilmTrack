@@ -8,7 +8,7 @@ import {
   Alert,
 } from 'react-native';
 import { Text, IconButton, Chip } from 'react-native-paper';
-import { useLocalSearchParams, Stack } from 'expo-router';
+import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
@@ -22,6 +22,7 @@ import {
   AppSnackbar,
   SheetFooter,
   headerButtons,
+  useFinish,
   useUnsavedChanges,
 } from '../../../../../../src/components/common';
 import { firestore } from '../../../../../../src/config/firebase';
@@ -53,9 +54,8 @@ type FormData = yup.InferType<typeof schema>;
 /**
  * Edit Parents, an edit screen (see "Edit screens" in app/(teacher)/CLAUDE.md):
  * no tab bar, Save pinned to the bottom and shown once something changed, no
- * Cancel (back asks first). Unlike other edit screens it stays put after a
- * save, showing the updated parents and what happened (an invite sent, a
- * parent removed), since the point is often to see the new invite's status.
+ * Cancel (back asks first), and back after a save. When the save sent an
+ * invitation, an alert says so first, and OK goes back.
  */
 export default function EditParentsScreen() {
   const { studentId } = useLocalSearchParams<{
@@ -66,7 +66,10 @@ export default function EditParentsScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  // After a save, go back (see useFinish).
+  // Saved, with the "Invitation sent" alert up.
+  const [saved, setSaved] = useState(false);
+  const { done, finish } = useFinish(() => router.back());
 
   const {
     control,
@@ -177,20 +180,20 @@ export default function EditParentsScreen() {
         });
       }
 
-      // Stay here, showing the saved parents (with any new invite now
-      // Pending) and what happened. The saved list is the new starting point,
-      // so Save hides until something changes again.
-      setStudent({ ...student, parents: updatedParents });
-      reset({ parents: updatedParents.map(({ firstName, lastName, email, inviteStatus }) => ({ firstName, lastName, email, inviteStatus })) });
-      const messages: string[] = [];
-      if (newParents.length > 0) {
-        const names = newParents.map((p) => p.firstName).join(' & ');
-        messages.push(`Invite sent to ${names}`);
+      if (newParents.length === 0) {
+        finish();
+        return;
       }
-      if (removedParents.length > 0) {
-        messages.push(`${removedParents.length} parent${removedParents.length > 1 ? 's' : ''} removed`);
-      }
-      setSuccess(messages.length > 0 ? messages.join('. ') : 'Parents updated');
+      // Saved: nothing left to ask about while the alert is up.
+      setSaved(true);
+      const names = newParents.map((p) => `${p.firstName} ${p.lastName}`.trim()).join(' and ');
+      const emails = newParents.map((p) => p.email.toLowerCase()).join(' and ');
+      Alert.alert(
+        newParents.length > 1 ? 'Invitations sent' : 'Invitation sent',
+        `We've emailed ${names} at ${emails}. Once they sign up with that email, they'll see ${student.firstName}'s homework and attendance.`,
+        [{ text: 'OK', onPress: finish }],
+        { cancelable: false }
+      );
     } catch (err: any) {
       console.error('Error updating parents:', err);
       setError('Failed to update parents. Please try again.');
@@ -226,7 +229,7 @@ export default function EditParentsScreen() {
 
   // The loaded parents are the form's starting point (reset), so isDirty means
   // edited: a parent added, removed or changed.
-  const changed = isDirty;
+  const changed = !done && !saved && isDirty;
   const unsaved = useUnsavedChanges(changed, saving ? undefined : handleSubmit(onSubmit));
 
   if (loading) {
@@ -377,7 +380,6 @@ export default function EditParentsScreen() {
         </KeyboardAvoidingView>
 
         <AppSnackbar message={error} onDismiss={() => setError(null)} />
-        <AppSnackbar type="success" message={success} onDismiss={() => setSuccess(null)} />
       </SafeAreaView>
     </>
   );
