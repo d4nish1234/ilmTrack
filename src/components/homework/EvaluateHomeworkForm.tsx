@@ -7,7 +7,7 @@ import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import { getRecentPendingHomeworkAsTeacher, updateHomework } from '../../services/homework.service';
 import { getStudent } from '../../services/student.service';
-import { AppSnackbar, Button, Tappable } from '../common';
+import { AppSnackbar, Button, Tappable, SheetFooter } from '../common';
 import type { Homework, HomeworkEvaluation, HomeworkStatus, Student } from '../../types';
 import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../constants/theme';
 
@@ -141,6 +141,7 @@ export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkForm
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <KeyboardAwareScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         bottomOffset={16}
@@ -198,11 +199,13 @@ export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkForm
             ))}
           </View>
         )}
+      </KeyboardAwareScrollView>
 
-        <Button mode="outlined" onPress={onDone} style={styles.closeButton}>
+      <SheetFooter>
+        <Button mode="outlined" onPress={onDone}>
           Close
         </Button>
-      </KeyboardAwareScrollView>
+      </SheetFooter>
 
       <AppSnackbar
         type="success"
@@ -304,8 +307,5 @@ const styles = StyleSheet.create({
     fontWeight: fontWeight.semibold,
     fontSize: fontSize.sm,
     marginTop: -4,
-  },
-  closeButton: {
-    marginTop: spacing.lg,
   },
 });

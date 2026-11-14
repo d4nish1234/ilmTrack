@@ -4,7 +4,7 @@ import { Card, Divider, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { format, parseISO } from 'date-fns';
-import { Button, LoadingSpinner } from '../common';
+import { Button, LoadingSpinner, SheetFooter } from '../common';
 import { useTimeClock, type ActionResult } from '../../contexts/TimeClockContext';
 import {
   NEEDS_SETTINGS,
@@ -100,7 +100,7 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
   if (showHistory && user) {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
           <TimeHistory
             teacherId={user.uid}
             orgIds={clock.orgs.map((o) => o.orgId)}
@@ -109,10 +109,12 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
             now={now}
             onBack={() => setShowHistory(false)}
           />
-          <Button mode="outlined" onPress={onDone} style={styles.closeButton}>
+        </ScrollView>
+        <SheetFooter>
+          <Button mode="outlined" onPress={onDone}>
             Close
           </Button>
-        </ScrollView>
+        </SheetFooter>
       </SafeAreaView>
     );
   }
@@ -131,7 +133,7 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={16}>
+      <KeyboardAwareScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={16}>
         {summaryShift ? (
           <ShiftSummary shift={summaryShift} now={now} showOrg={showOrgs} onDone={onDone} />
         ) : (
@@ -177,12 +179,13 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
         <Button mode="text" icon="history" onPress={() => setShowHistory(true)} style={styles.historyButton}>
           Past weeks
         </Button>
+      </KeyboardAwareScrollView>
 
-        {/* Swipe-to-dismiss is off in this stack (gestureEnabled: false). */}
-        <Button mode="outlined" onPress={onDone} style={styles.closeButton}>
+      <SheetFooter>
+        <Button mode="outlined" onPress={onDone}>
           Close
         </Button>
-      </KeyboardAwareScrollView>
+      </SheetFooter>
     </SafeAreaView>
   );
 }
@@ -502,9 +505,6 @@ const styles = StyleSheet.create({
   },
   edited: {
     marginBottom: spacing.md,
-  },
-  closeButton: {
-    marginTop: spacing.sm,
   },
   historyButton: {
     marginTop: spacing.lg,

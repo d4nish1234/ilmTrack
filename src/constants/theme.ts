@@ -211,11 +211,36 @@ export const spacing = {
 const liquidGlass = Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 26;
 export const headerButtonColor = liquidGlass ? '#000000' : colors.onPrimary;
 
+/**
+ * Every sheet that slides up over a screen (add homework, evaluate, the Time
+ * sheet, the shift sheet...). Spread into the route's options, with
+ * `headerRight: () => <HeaderClose />`, and pin the sheet's buttons in a
+ * SheetFooter.
+ *
+ * On iOS a full-height form sheet with the grabber line, dragged down to
+ * close. The stacks turn gestures off (an accidental swipe-back mid-edit), but
+ * this drag is on the sheet itself, so it's deliberate; a screen with unsaved
+ * changes (useUnsavedChanges) still asks before it closes, because a drag
+ * can't dismiss a sheet whose removal is prevented. Android has no sheet to
+ * drag: a full-screen modal, closed with the X or the back button.
+ */
+export const sheetOptions =
+  Platform.OS === 'ios'
+    ? {
+        presentation: 'formSheet' as const,
+        sheetAllowedDetents: [1],
+        sheetGrabberVisible: true,
+        gestureEnabled: true,
+      }
+    : { presentation: 'modal' as const };
+
 /** Every stack's header: the brand colour with a white title. Spread into screenOptions. */
 export const headerOptions = {
   headerStyle: { backgroundColor: colors.brand },
   headerTintColor: headerButtonColor,
   headerTitleStyle: { fontWeight: fontWeight.semibold, color: colors.onPrimary },
+  // Back is the arrow alone, never the previous screen's title.
+  headerBackButtonDisplayMode: 'minimal',
 } as const;
 
 /**

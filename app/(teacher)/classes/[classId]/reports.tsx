@@ -7,7 +7,7 @@ import {
   Divider,
   ActivityIndicator,
 } from 'react-native-paper';
-import { router, useLocalSearchParams, Stack } from 'expo-router';
+import { useLocalSearchParams, Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -38,7 +38,7 @@ import {
   buildHomeworkRows,
   generateHomeworkHtml,
 } from '../../../../src/utils/reportUtils';
-import { colors, fontWeight, radius, spacing, typography, headerButtonColor } from '../../../../src/constants/theme';
+import { colors, fontWeight, radius, spacing, typography } from '../../../../src/constants/theme';
 
 const ATTENDANCE_COLUMNS: ReportColumn[] = [
   { key: 'date', label: 'Date', width: 100, align: 'left' },
@@ -281,19 +281,10 @@ export default function ReportsScreen() {
       <Stack.Screen
         options={{
           title: 'Reports',
-          headerLeft: () => (
-            <IconButton
-              icon="close"
-              iconColor={headerButtonColor}
-              size={24}
-              style={{ margin: 0 }}
-              onPress={() => router.back()}
-            />
-          ),
         }}
       />
       <SafeAreaView style={styles.container} edges={['bottom']}>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.scrollContent}>
           <Text variant={typography.h4} style={styles.sectionTitle}>
             Date Range
           </Text>

@@ -1,6 +1,7 @@
-import { Stack, router } from 'expo-router';
-import { IconButton } from 'react-native-paper';
-import { headerOptions, headerButtonColor } from '../../../../../../../src/constants/theme';
+import React from 'react';
+import { Stack } from 'expo-router';
+import { HeaderBack } from '../../../../../../../src/components/common';
+import { headerOptions } from '../../../../../../../src/constants/theme';
 
 export default function AttendanceLayout() {
   return (
@@ -14,15 +15,7 @@ export default function AttendanceLayout() {
         name="index"
         options={{
           title: 'Attendance History',
-          headerLeft: () => (
-            <IconButton
-              icon="arrow-left"
-              iconColor={headerButtonColor}
-              size={24}
-              style={{ margin: 0 }}
-              onPress={() => router.back()}
-            />
-          ),
+          headerLeft: () => <HeaderBack />,
         }}
       />
     </Stack>

@@ -23,7 +23,7 @@ import {
 } from '../../../../src/services/class.service';
 import { Button, Input, LoadingSpinner, AppSnackbar } from '../../../../src/components/common';
 import { Class, Admin } from '../../../../src/types';
-import { colors, fontSize, fontWeight, radius, spacing, typography, headerButtonColor } from '../../../../src/constants/theme';
+import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../../../src/constants/theme';
 
 const adminSchema = yup.object({
   email: yup
@@ -248,15 +248,6 @@ export default function EditClassScreen() {
       <Stack.Screen
         options={{
           title: 'Edit Class',
-          headerLeft: () => (
-            <IconButton
-              icon="arrow-left"
-              iconColor={headerButtonColor}
-              size={24}
-              style={{ margin: 0 }}
-              onPress={() => router.back()}
-            />
-          ),
         }}
       />
       <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -265,6 +256,7 @@ export default function EditClassScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <ScrollView
+            contentInsetAdjustmentBehavior="automatic"
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"

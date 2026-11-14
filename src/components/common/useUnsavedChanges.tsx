@@ -49,7 +49,7 @@ export function useUnsavedChanges(changed: boolean, onSave?: () => void) {
 
   return {
     headerLeft: (props: { tintColor?: ColorValue; label?: string; href?: string }) => (
-      <HeaderBackButton {...props} onPress={() => router.back()} />
+      <HeaderBackButton {...props} displayMode="minimal" onPress={() => router.back()} />
     ),
   };
 }

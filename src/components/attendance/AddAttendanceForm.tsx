@@ -12,7 +12,7 @@ import {
   updateAttendance,
 } from '../../services/attendance.service';
 import { getStudent, getInvitedTeacherIds } from '../../services/student.service';
-import { Button, Input, AppSnackbar } from '../common';
+import { Button, Input, AppSnackbar, SheetFooter } from '../common';
 import { DateField } from '../timekeeping/DateField';
 import { AttendanceStatus, Student } from '../../types';
 import { format, addDays, isSameDay, parseISO } from 'date-fns';
@@ -125,6 +125,7 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -180,17 +181,16 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
             multiline
             numberOfLines={3}
           />
-
-          <View style={styles.actions}>
-            <Button onPress={handleSubmit(onSubmit)} loading={loading}>
-              Add Attendance
-            </Button>
-
-            <Button mode="outlined" onPress={onDone}>
-              Cancel
-            </Button>
-          </View>
         </ScrollView>
+
+        <SheetFooter>
+          <Button onPress={handleSubmit(onSubmit)} loading={loading}>
+            Add Attendance
+          </Button>
+          <Button mode="outlined" onPress={onDone}>
+            Cancel
+          </Button>
+        </SheetFooter>
       </KeyboardAvoidingView>
 
       <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
@@ -233,8 +233,5 @@ const styles = StyleSheet.create({
   },
   segmentedButtons: {
     marginBottom: spacing.sm,
-  },
-  actions: {
-    marginTop: spacing.lg,
   },
 });

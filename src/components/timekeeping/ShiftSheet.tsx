@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { Chip, IconButton, Text, TextInput } from 'react-native-paper';
+import { Chip, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format, parseISO } from 'date-fns';
 import { Button, Tappable, useUnsavedChanges } from '../common';
@@ -22,7 +22,7 @@ import {
   type StatusTone,
   type WorkedTimes,
 } from '../../utils/shiftSheet';
-import { colors, fontWeight, radius, spacing, typography, headerButtonColor } from '../../constants/theme';
+import { colors, fontWeight, radius, spacing, typography } from '../../constants/theme';
 
 interface ShiftSheetProps {
   title: string;
@@ -314,21 +314,11 @@ export function ShiftSheet({
       <Stack.Screen
         options={{
           title,
-          // Closing goes back from JavaScript, so unsaved changes are asked about.
-          // On the right, matching every other close affordance in the app.
-          headerRight: () => (
-            <IconButton
-              icon="close"
-              iconColor={headerButtonColor}
-              size={24}
-              style={styles.close}
-              onPress={() => router.back()}
-              accessibilityLabel="Close"
-            />
-          ),
+          // The X (HeaderClose) comes from the layout's sheetOptions.
         }}
       />
       <KeyboardAwareScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         bottomOffset={spacing.lg}
@@ -407,9 +397,6 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-  },
-  close: {
-    margin: 0,
   },
   header: {
     flexDirection: 'row',

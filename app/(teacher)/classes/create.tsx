@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, KeyboardAvoidingView, Platform } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -7,7 +7,7 @@ import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { createClass } from '../../../src/services/class.service';
-import { Button, Input, AppSnackbar } from '../../../src/components/common';
+import { Button, Input, AppSnackbar, SheetFooter } from '../../../src/components/common';
 import { colors, spacing } from '../../../src/constants/theme';
 
 const schema = yup.object({
@@ -55,7 +55,11 @@ export default function CreateClassScreen() {
         style={styles.keyboardView}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <View style={styles.form}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.form}
+          keyboardShouldPersistTaps="handled"
+        >
           <Input
             control={control}
             name="name"
@@ -72,15 +76,16 @@ export default function CreateClassScreen() {
             multiline
             numberOfLines={3}
           />
+        </ScrollView>
 
+        <SheetFooter>
           <Button onPress={handleSubmit(onSubmit)} loading={loading} disabled={loading}>
             Create Class
           </Button>
-
           <Button mode="outlined" onPress={() => router.dismiss()}>
             Cancel
           </Button>
-        </View>
+        </SheetFooter>
       </KeyboardAvoidingView>
 
       <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />

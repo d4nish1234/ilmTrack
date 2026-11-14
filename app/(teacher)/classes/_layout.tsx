@@ -1,5 +1,7 @@
+import React from 'react';
 import { Stack } from 'expo-router';
-import { headerOptions } from '../../../src/constants/theme';
+import { HeaderClose } from '../../../src/components/common';
+import { headerOptions, sheetOptions } from '../../../src/constants/theme';
 
 export default function ClassesLayout() {
   return (
@@ -20,35 +22,40 @@ export default function ClassesLayout() {
         name="create"
         options={{
           title: 'Create Class',
-          presentation: 'modal',
+          ...sheetOptions,
+          headerRight: () => <HeaderClose />,
         }}
       />
       <Stack.Screen
         name="time"
         options={{
           title: 'Time',
-          presentation: 'modal',
+          ...sheetOptions,
+          headerRight: () => <HeaderClose />,
         }}
       />
       <Stack.Screen
         name="add-attendance"
         options={{
           title: 'Add Attendance',
-          presentation: 'modal',
+          ...sheetOptions,
+          headerRight: () => <HeaderClose />,
         }}
       />
       <Stack.Screen
         name="evaluate-homework"
         options={{
           title: 'Evaluate Homework',
-          presentation: 'modal',
+          ...sheetOptions,
+          headerRight: () => <HeaderClose />,
         }}
       />
       <Stack.Screen
         name="add-homework"
         options={{
           title: 'Add Homework',
-          presentation: 'modal',
+          ...sheetOptions,
+          headerRight: () => <HeaderClose />,
         }}
       />
       <Stack.Screen

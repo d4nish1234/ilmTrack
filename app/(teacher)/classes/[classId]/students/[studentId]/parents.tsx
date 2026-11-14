@@ -15,12 +15,12 @@ import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../../../src/contexts/AuthContext';
 import { getStudent, updateStudent, backfillParentUserIds, getParentUserIds } from '../../../../../../src/services/student.service';
-import { Button, Input, LoadingSpinner, AppSnackbar } from '../../../../../../src/components/common';
+import { Button, Input, LoadingSpinner, AppSnackbar, HeaderBack } from '../../../../../../src/components/common';
 import { firestore } from '../../../../../../src/config/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { Student, Parent } from '../../../../../../src/types';
 import { unlinkParentsFromStudent } from '../../../../../../src/utils/parentLinkCleanup';
-import { colors, fontSize, fontWeight, radius, spacing, typography, headerButtonColor } from '../../../../../../src/constants/theme';
+import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../../../../../src/constants/theme';
 
 const parentSchema = yup.object({
   firstName: yup.string().required('First name is required'),
@@ -217,15 +217,7 @@ export default function EditParentsScreen() {
       <Stack.Screen
         options={{
           title: 'Edit Parents',
-          headerLeft: () => (
-            <IconButton
-              icon="arrow-left"
-              iconColor={headerButtonColor}
-              size={24}
-              style={{ margin: 0 }}
-              onPress={() => router.back()}
-            />
-          ),
+          headerLeft: () => <HeaderBack />,
         }}
       />
       <SafeAreaView style={styles.container} edges={['bottom']}>

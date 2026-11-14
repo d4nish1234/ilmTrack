@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { doc, getDoc } from 'firebase/firestore';
 import { firestore } from '../../../../../../../src/config/firebase';
 import { updateHomework } from '../../../../../../../src/services/homework.service';
-import { Button, Input, AppSnackbar, LoadingSpinner } from '../../../../../../../src/components/common';
+import { Button, Input, AppSnackbar, LoadingSpinner, SheetFooter } from '../../../../../../../src/components/common';
 import { colors, spacing } from '../../../../../../../src/constants/theme';
 
 const schema = yup.object({
@@ -82,6 +82,7 @@ export default function EditHomeworkScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -110,17 +111,16 @@ export default function EditHomeworkScreen() {
             multiline
             numberOfLines={2}
           />
-
-          <View style={styles.actions}>
-            <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={saving}>
-              Save Changes
-            </Button>
-
-            <Button mode="outlined" onPress={() => router.back()}>
-              Cancel
-            </Button>
-          </View>
         </ScrollView>
+
+        <SheetFooter>
+          <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={saving}>
+            Save Changes
+          </Button>
+          <Button mode="outlined" onPress={() => router.back()}>
+            Cancel
+          </Button>
+        </SheetFooter>
       </KeyboardAvoidingView>
 
       <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
@@ -138,8 +138,5 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: spacing.lg,
-  },
-  actions: {
-    marginTop: spacing.lg,
   },
 });

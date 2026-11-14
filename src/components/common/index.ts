@@ -8,3 +8,5 @@ export { Tappable } from './Tappable';
 export { PickerFieldButton, PickerSheet } from './PickerSheet';
 export { AddButton } from './AddButton';
 export { HeaderBack } from './HeaderBack';
+export { HeaderClose } from './HeaderClose';
+export { SheetFooter } from './SheetFooter';

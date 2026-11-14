@@ -1,19 +1,18 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Alert, StyleSheet, View, KeyboardAvoidingView, Platform, ScrollView, Modal as RNModal, TouchableWithoutFeedback, Dimensions, type ViewInstance } from 'react-native';
-import { Stack } from 'expo-router';
+import React, { useState, useEffect } from 'react';
+import { Alert, StyleSheet, View, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { IconButton, Text } from 'react-native-paper';
+import { Switch, Text } from 'react-native-paper';
 import { useAuth } from '../../contexts/AuthContext';
 import { createHomework, getHomeworkAssignedToday } from '../../services/homework.service';
 import { getStudent, getInvitedTeacherIds, updateStudentSurahAyahMode } from '../../services/student.service';
-import { AppSnackbar, Button, Input, Tappable } from '../common';
+import { AppSnackbar, Button, Input, SheetFooter, Tappable } from '../common';
 import { SurahAyahInput, SurahAyahSelection } from './SurahAyahInput';
 import { surahAyahRangeProblem } from '../../data/quranSurahs';
 import { Student } from '../../types';
-import { colors, fontSize, radius, spacing, typography, headerButtonColor } from '../../constants/theme';
+import { colors, radius, spacing, typography } from '../../constants/theme';
 
 const schema = yup.object({
   title: yup.string().required('Title is required'),
@@ -22,8 +21,6 @@ const schema = yup.object({
 });
 
 type FormData = yup.InferType<typeof schema>;
-
-const MENU_DEBOUNCE_MS = 300;
 
 interface AddHomeworkFormProps {
   classId: string | undefined;
@@ -37,20 +34,14 @@ interface AddHomeworkFormProps {
  * Rendered by the classes/add-homework route, which every "add homework"
  * action opens.
  *
- * Must be rendered inside a Stack screen: it puts the Quran Mode menu in the
- * header.
+ * Quran Mode (pick a surah and ayah range instead of typing a title) is a
+ * switch at the top, remembered per student.
  */
 export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormProps) {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [student, setStudent] = useState<Student | null>(null);
-
-  // Menu state
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, right: 0 });
-  const menuAnchorRef = useRef<ViewInstance>(null);
-  const lastMenuActionRef = useRef(0);
 
   // Quran Mode state
   const [quranMode, setQuranMode] = useState(false);
@@ -84,23 +75,7 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
     },
   });
 
-  const openMenu = useCallback(() => {
-    const now = Date.now();
-    if (now - lastMenuActionRef.current < MENU_DEBOUNCE_MS) return;
-    lastMenuActionRef.current = now;
-    menuAnchorRef.current?.measureInWindow((x, y, width, height) => {
-      setMenuPosition({ top: y + height, right: Dimensions.get('window').width - x - width });
-      setMenuVisible(true);
-    });
-  }, []);
-
-  const closeMenu = useCallback(() => {
-    lastMenuActionRef.current = Date.now();
-    setMenuVisible(false);
-  }, []);
-
   const toggleQuranMode = async () => {
-    closeMenu();
     const newMode = !quranMode;
     setQuranMode(newMode);
 
@@ -195,54 +170,31 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <View ref={menuAnchorRef}>
-              <IconButton
-                icon="dots-vertical"
-                iconColor={headerButtonColor}
-                size={24}
-                onPress={openMenu}
-                style={styles.headerButton}
-              />
-            </View>
-          ),
-        }}
-      />
-
-      <RNModal
-        visible={menuVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={closeMenu}
-      >
-        <TouchableWithoutFeedback onPress={closeMenu}>
-          <View style={styles.menuBackdrop}>
-            <TouchableWithoutFeedback>
-              <View style={[styles.menuContent, { position: 'absolute', top: menuPosition.top, right: menuPosition.right }]}>
-                <Tappable style={styles.menuItem} onPress={toggleQuranMode}>
-                  {quranMode && (
-                    <IconButton icon="check" size={20} style={styles.menuIcon} />
-                  )}
-                  <Text variant={typography.bodyLarge} style={[styles.menuText, !quranMode && styles.menuTextNoIcon]}>
-                    Quran Mode
-                  </Text>
-                </Tappable>
-              </View>
-            </TouchableWithoutFeedback>
-          </View>
-        </TouchableWithoutFeedback>
-      </RNModal>
       <KeyboardAvoidingView
         style={styles.keyboardView}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
+          <Tappable
+            style={styles.quranRow}
+            onPress={toggleQuranMode}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: quranMode }}
+          >
+            <View style={styles.quranText}>
+              <Text variant={typography.bodyLarge}>Quran Mode</Text>
+              <Text variant={typography.caption} style={styles.quranHint}>
+                Pick surahs and ayahs instead of typing a title
+              </Text>
+            </View>
+            <Switch value={quranMode} onValueChange={toggleQuranMode} />
+          </Tappable>
+
           {quranMode ? (
             <SurahAyahInput
               value={surahAyah}
@@ -279,17 +231,16 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
             multiline
             numberOfLines={2}
           />
-
-          <View style={styles.actions}>
-            <Button onPress={submit} loading={loading}>
-              Add Homework
-            </Button>
-
-            <Button mode="outlined" onPress={onDone}>
-              Cancel
-            </Button>
-          </View>
         </ScrollView>
+
+        <SheetFooter>
+          <Button onPress={submit} loading={loading}>
+            Add Homework
+          </Button>
+          <Button mode="outlined" onPress={onDone}>
+            Cancel
+          </Button>
+        </SheetFooter>
       </KeyboardAvoidingView>
 
       <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
@@ -308,41 +259,20 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.lg,
   },
-  actions: {
-    marginTop: spacing.lg,
-  },
-  headerButton: {
-    margin: 0,
-  },
-  menuBackdrop: {
-    flex: 1,
-    backgroundColor: colors.scrim,
-  },
-  menuContent: {
-    backgroundColor: colors.card,
+  quranRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
     borderRadius: radius.md,
-    paddingVertical: spacing.xs,
-    minWidth: 180,
-    elevation: 8,
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.md,
   },
-  menuItem: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
+  quranText: {
+    flex: 1,
+    marginRight: spacing.md,
   },
-  menuIcon: {
-    margin: 0,
-    marginRight: spacing.xs,
-  },
-  menuText: {
-    fontSize: fontSize.lg,
-  },
-  menuTextNoIcon: {
-    paddingLeft: spacing.sm,
+  quranHint: {
+    color: colors.textSecondary,
   },
 });

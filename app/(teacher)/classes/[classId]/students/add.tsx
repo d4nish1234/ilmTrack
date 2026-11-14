@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../../src/contexts/AuthContext';
 import { createStudent, linkExistingStudentToClass } from '../../../../../src/services/student.service';
 import { getClass } from '../../../../../src/services/class.service';
-import { AppSnackbar, Button, Input, Tappable } from '../../../../../src/components/common';
+import { AppSnackbar, Button, Input, Tappable, SheetFooter } from '../../../../../src/components/common';
 import { firestore } from '../../../../../src/config/firebase';
 import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { Student, User } from '../../../../../src/types';
@@ -291,6 +291,7 @@ export default function AddStudentScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <ScrollView
+            contentInsetAdjustmentBehavior="automatic"
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
           >
@@ -311,19 +312,19 @@ export default function AddStudentScreen() {
               autoComplete="email"
               autoFocus
             />
-
-            <View style={styles.actions}>
-              <Button
-                onPress={emailForm.handleSubmit(handleEmailLookup)}
-                loading={loading}
-              >
-                Continue
-              </Button>
-              <Button mode="outlined" onPress={() => router.back()}>
-                Cancel
-              </Button>
-            </View>
           </ScrollView>
+
+          <SheetFooter>
+            <Button
+              onPress={emailForm.handleSubmit(handleEmailLookup)}
+              loading={loading}
+            >
+              Continue
+            </Button>
+            <Button mode="outlined" onPress={() => router.back()}>
+              Cancel
+            </Button>
+          </SheetFooter>
         </KeyboardAvoidingView>
 
         <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
@@ -335,7 +336,7 @@ export default function AddStudentScreen() {
   if (step === 'select-or-add') {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.scrollContent}>
           <Text variant={typography.h3} style={styles.stepTitle}>
             Existing Children Found
           </Text>
@@ -391,23 +392,23 @@ export default function AddStudentScreen() {
               Add a new child for this parent
             </Text>
           </Tappable>
-
-          <View style={styles.actions}>
-            <Button
-              onPress={handleSelectExisting}
-              loading={loading}
-              disabled={loading || !selectedStudentId || (() => {
-                const selected = uniqueStudents.find(s => s.id === selectedStudentId);
-                return selected ? isStudentNameInClass(allMatchingStudents, selected, classId!) : false;
-              })()}
-            >
-              Add Selected Student
-            </Button>
-            <Button mode="outlined" onPress={goBack}>
-              Back
-            </Button>
-          </View>
         </ScrollView>
+
+        <SheetFooter>
+          <Button
+            onPress={handleSelectExisting}
+            loading={loading}
+            disabled={loading || !selectedStudentId || (() => {
+              const selected = uniqueStudents.find(s => s.id === selectedStudentId);
+              return selected ? isStudentNameInClass(allMatchingStudents, selected, classId!) : false;
+            })()}
+          >
+            Add Selected Student
+          </Button>
+          <Button mode="outlined" onPress={goBack}>
+            Back
+          </Button>
+        </SheetFooter>
 
         <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
       </SafeAreaView>
@@ -422,6 +423,7 @@ export default function AddStudentScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -567,20 +569,20 @@ export default function AddStudentScreen() {
             An invitation email will be sent to each parent to create their
             account and view their child&apos;s homework and attendance.
           </Text>
-
-          <View style={styles.actions}>
-            <Button
-              onPress={studentForm.handleSubmit(handleAddNewStudent)}
-              loading={loading}
-              disabled={loading}
-            >
-              Add Student
-            </Button>
-            <Button mode="outlined" onPress={goBack}>
-              Back
-            </Button>
-          </View>
         </ScrollView>
+
+        <SheetFooter>
+          <Button
+            onPress={studentForm.handleSubmit(handleAddNewStudent)}
+            loading={loading}
+            disabled={loading}
+          >
+            Add Student
+          </Button>
+          <Button mode="outlined" onPress={goBack}>
+            Back
+          </Button>
+        </SheetFooter>
       </KeyboardAvoidingView>
 
       <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
@@ -674,10 +676,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.lg,
     fontStyle: 'italic',
-  },
-  actions: {
-    marginTop: spacing.lg,
-    gap: spacing.md,
   },
   studentCard: {
     marginBottom: spacing.md,

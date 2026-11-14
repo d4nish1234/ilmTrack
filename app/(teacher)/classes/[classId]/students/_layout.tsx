@@ -1,5 +1,7 @@
+import React from 'react';
 import { Stack } from 'expo-router';
-import { headerOptions } from '../../../../../src/constants/theme';
+import { HeaderClose } from '../../../../../src/components/common';
+import { headerOptions, sheetOptions } from '../../../../../src/constants/theme';
 
 export default function StudentsLayout() {
   return (
@@ -13,7 +15,8 @@ export default function StudentsLayout() {
         name="add"
         options={{
           title: 'Add Student',
-          presentation: 'modal',
+          ...sheetOptions,
+          headerRight: () => <HeaderClose />,
         }}
       />
       <Stack.Screen

@@ -17,7 +17,7 @@ Teacher screens. Bottom tab layout: Classes, Organization (only for org admins),
 
 ## Edit screens (the pattern to follow)
 Every screen that edits and saves data works the same way:
-- **No tab bar.** Add the route to `NO_TAB_BAR` in `(teacher)/_layout.tsx` (sheets opened with `presentation: 'modal'` already cover it).
+- **No tab bar.** Add the route to `NO_TAB_BAR` in `(teacher)/_layout.tsx` (sheets already cover it).
 - **Save is pinned to the bottom**, in a footer bar below the scrolling form, where the tab bar was.
 - **Save appears only once something has changed.** No changes, no button: compare the form with what it started from (as `templateChanged` does), not "has the user touched anything". Problems that block saving show above the button, and it's disabled while they last.
 - **No Cancel.** Back is cancel, but leaving with changes asks first: `useUnsavedChanges(changed)` blocks every way out (header back, Android back, code) and asks with a native alert, like the app's other confirmations: Keep editing, Discard, or Save (`useUnsavedChanges(changed, save)` in `components/common`; leave out `save` while the form can't be saved). After a save or delete succeeds, set a `done` flag that makes `changed` false and go back from an effect, so it doesn't ask about changes now saved. Also set the screen's `headerLeft: unsaved.headerLeft`: iOS's native back button stays dimmed when its press is blocked, so edit screens use a JS back button that looks the same.
@@ -25,9 +25,22 @@ Every screen that edits and saves data works the same way:
 
 Screens that run an action rather than save (Export Timesheet, Choose People) also hide the tab bar and pin their one button to the bottom, always shown. Older edit screens (class and student edit, the shift sheet) predate this; bring them in line when they're next changed.
 
+## Sheets (the pattern to follow)
+Anything that slides up over a screen (Add Homework, Evaluate, Add Attendance, the Time sheet, Create Class, Add Student, Edit Class, Reports, Edit Homework, the shift sheet) is a sheet:
+- **Route options:** `...sheetOptions, headerRight: () => <HeaderClose />` in the layout (`sheetOptions` in `src/constants/theme.ts`, `HeaderClose` in `components/common`). On iOS that's a full-height form sheet with the grabber line, dragged down to close; Android gets a full-screen modal (closed by the X or back). In the layout, not the screen, so the X is there while it loads.
+- **The X is top right**; nothing on the left.
+- **Scroll views start below the header:** on iOS a form sheet's header sits over its content, so the sheet's main ScrollView (or KeyboardAwareScrollView) sets `contentInsetAdjustmentBehavior="automatic"`. Without it the first lines hide under the header. A sheet's content is always in a scroll view for this reason, even a short form.
+- **Its buttons are pinned to the bottom** in a `SheetFooter`, after the ScrollView (inside the KeyboardAvoidingView if there is one): the main action and Cancel, or Close. Section buttons inside the page (Edit Class's Save Changes, Reports' generate buttons) stay where they are.
+- **Unsaved work:** a sheet that can lose work uses `useUnsavedChanges`; a drag can't close a sheet whose removal is prevented, so it asks first like the X does.
+
+## Headers
+- **One header bar per screen.** A route that has its own stack inside (`classes/[classId]`, `students/[studentId]`) sets `headerShown: false` in the outer layout; the inner stack draws the header.
+- **Back is the arrow alone**, never the previous screen's title (`headerBackButtonDisplayMode: 'minimal'` in `headerOptions`). The first screen of a nested stack has no native back button, so its layout sets `headerLeft: () => <HeaderBack />` (the same arrow, from JS).
+- **Header buttons use `headerButtonColor`**: black on iOS 26's light glass, white on the indigo elsewhere. Never `colors.onPrimary` in a header.
+
 ## Feature help (the pattern to follow)
 A feature that needs explaining gets a help sheet: what you can do there, as a few icon + title + line rows (`HelpSheet` in `components/common`), in a route presented as a native bottom sheet (`presentation: 'formSheet'`, `sheetAllowedDetents: 'fitToContents'`, `sheetGrabberVisible`, no header). Keep it short enough to fit without scrolling.
-- **Easy to dismiss:** unlike editors and other sheets (where `gestureEnabled: false` stops a stray swipe losing work), help sheets close by Got it, a swipe down, or a tap on the dimmed screen behind them. Set `gestureEnabled: true` and `sheetLargestUndimmedDetentIndex: 'none'` on the route; the organization stack turns gestures off for everything else.
+- **Easy to dismiss:** help sheets close by Got it, a swipe down, or a tap on the dimmed screen behind them. Set `gestureEnabled: true` and `sheetLargestUndimmedDetentIndex: 'none'` on the route; the stacks turn gestures off for ordinary screens (an accidental swipe-back mid-edit).
 - **First visit:** the feature's screen opens it by itself if `hasSeenHelp(feature)` (`utils/storage.ts`) is false. Check once per mount (a ref) and only when the feature is usable.
 - **Closing marks it seen,** however it's closed (Got it, swipe, or tap outside): the help route calls `markHelpSeen(feature)` when it unmounts, which covers all three. Per device (AsyncStorage), so a new phone shows it again.
 - **After that,** a `HelpLink` (bold indigo, circled ! icon) on the screen opens it, placed just above the screen's main list.

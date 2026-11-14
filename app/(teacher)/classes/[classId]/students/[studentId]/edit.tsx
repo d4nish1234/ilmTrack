@@ -7,16 +7,16 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
-import { Text, IconButton, Divider } from 'react-native-paper';
+import { Text, Divider } from 'react-native-paper';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getStudent, updateStudent, deleteStudent } from '../../../../../../src/services/student.service';
-import { Button, Input, LoadingSpinner, AppSnackbar } from '../../../../../../src/components/common';
+import { Button, Input, LoadingSpinner, AppSnackbar, HeaderBack } from '../../../../../../src/components/common';
 import { Student } from '../../../../../../src/types';
-import { colors, fontWeight, radius, spacing, typography, headerButtonColor } from '../../../../../../src/constants/theme';
+import { colors, fontWeight, radius, spacing, typography } from '../../../../../../src/constants/theme';
 
 const schema = yup.object({
   firstName: yup.string().required('First name is required'),
@@ -134,15 +134,7 @@ export default function EditStudentScreen() {
       <Stack.Screen
         options={{
           title: 'Edit Student',
-          headerLeft: () => (
-            <IconButton
-              icon="arrow-left"
-              iconColor={headerButtonColor}
-              size={24}
-              style={{ margin: 0 }}
-              onPress={() => router.back()}
-            />
-          ),
+          headerLeft: () => <HeaderBack />,
         }}
       />
       <SafeAreaView style={styles.container} edges={['bottom']}>
