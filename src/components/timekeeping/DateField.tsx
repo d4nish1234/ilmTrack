@@ -25,13 +25,12 @@ function toDate(date: string): Date {
 const toValue = (date: Date) => format(date, 'yyyy-MM-dd');
 
 /**
- * A date, shown as a tappable 'Mon, Nov 3, 2026'. The one date control in the
- * app: use it for every date. On iOS it opens a calendar in a PickerSheet
- * (Confirm / Cancel; nothing changes until Confirm), like TimeField.
- * Android's picker can't be embedded, so it opens the system's calendar
- * dialog, with its own Cancel / OK.
+ * The date picker on its own, for a control other than DateField's button
+ * (Add Attendance's "Other date" segment): `show()` opens it, and `picker`
+ * must be rendered (the iOS sheet; nothing on Android, whose picker is the
+ * system dialog). Nothing changes until a date is confirmed.
  */
-export function DateField({ value, onChange, minimumDate, maximumDate }: DateFieldProps) {
+export function useDatePicker({ value, onChange, minimumDate, maximumDate }: DateFieldProps) {
   const [open, setOpen] = useState(false);
   // The date picked in the sheet, kept until Confirm.
   const [draft, setDraft] = useState(value);
@@ -56,33 +55,49 @@ export function DateField({ value, onChange, minimumDate, maximumDate }: DateFie
     setOpen(true);
   };
 
+  const picker =
+    Platform.OS === 'ios' ? (
+      <PickerSheet
+        visible={open}
+        onConfirm={() => {
+          setOpen(false);
+          onChange(draft);
+        }}
+        onCancel={() => setOpen(false)}
+      >
+        <DateTimePicker
+          value={toDate(draft)}
+          mode="date"
+          display="inline"
+          accentColor={colors.primary}
+          themeVariant="light"
+          {...limits}
+          onValueChange={(_, date) => setDraft(toValue(date))}
+        />
+      </PickerSheet>
+    ) : null;
+
+  return { show, picker };
+}
+
+/**
+ * A date, shown as a tappable 'Mon, Nov 3, 2026'. The one date control in the
+ * app: use it for every date. On iOS it opens a calendar in a PickerSheet
+ * (Confirm / Cancel; nothing changes until Confirm), like TimeField.
+ * Android's picker can't be embedded, so it opens the system's calendar
+ * dialog, with its own Cancel / OK.
+ */
+export function DateField(props: DateFieldProps) {
+  const { show, picker } = useDatePicker(props);
+  const date = toDate(props.value);
   return (
     <>
       <PickerFieldButton
-        label={format(toDate(value), 'EEE, MMM d, yyyy')}
-        accessibilityLabel={`Date, ${format(toDate(value), 'EEEE, MMMM d, yyyy')}. Change`}
+        label={format(date, 'EEE, MMM d, yyyy')}
+        accessibilityLabel={`Date, ${format(date, 'EEEE, MMMM d, yyyy')}. Change`}
         onPress={show}
       />
-      {Platform.OS === 'ios' && (
-        <PickerSheet
-          visible={open}
-          onConfirm={() => {
-            setOpen(false);
-            onChange(draft);
-          }}
-          onCancel={() => setOpen(false)}
-        >
-          <DateTimePicker
-            value={toDate(draft)}
-            mode="date"
-            display="inline"
-            accentColor={colors.primary}
-            themeVariant="light"
-            {...limits}
-            onValueChange={(_, date) => setDraft(toValue(date))}
-          />
-        </PickerSheet>
-      )}
+      {picker}
     </>
   );
 }

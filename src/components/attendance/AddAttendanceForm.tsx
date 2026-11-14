@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
-import { Chip, Text, SegmentedButtons } from 'react-native-paper';
+import { Text, SegmentedButtons } from 'react-native-paper';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
@@ -13,10 +13,10 @@ import {
 } from '../../services/attendance.service';
 import { getStudent, getInvitedTeacherIds } from '../../services/student.service';
 import { Button, Input, AppSnackbar, SheetFooter, useFinish, useUnsavedChanges } from '../common';
-import { DateField } from '../timekeeping/DateField';
+import { useDatePicker } from '../timekeeping/DateField';
 import { AttendanceStatus, Student } from '../../types';
 import { format, addDays, isSameDay, parseISO } from 'date-fns';
-import { colors, radius, spacing, typography } from '../../constants/theme';
+import { colors, spacing, typography } from '../../constants/theme';
 
 const schema = yup.object({
   notes: yup.string(),
@@ -122,10 +122,19 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
   // Closing with notes typed asks first (the X and a drag down both).
   useUnsavedChanges(!done && isDirty, loading ? undefined : handleSubmit(onSubmit));
 
-  const quickDates = [
-    { label: 'Today', offset: 0 },
-    { label: 'Yesterday', offset: -1 },
-  ];
+  // Today, Yesterday, or another date picked from the calendar (never a
+  // future one), shown in that segment once picked.
+  const today = new Date();
+  const dateChoice = isSameDay(date, today)
+    ? 'today'
+    : isSameDay(date, addDays(today, -1))
+      ? 'yesterday'
+      : 'other';
+  const otherDate = useDatePicker({
+    value: format(date, 'yyyy-MM-dd'),
+    onChange: (value) => setDate(parseISO(value)),
+    maximumDate: format(today, 'yyyy-MM-dd'),
+  });
 
   return (
     <SafeAreaView style={styles.container} edges={[]}>
@@ -139,33 +148,33 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
-          <View style={styles.dateContainer}>
-            <View style={styles.dateRow}>
-              <Text variant={typography.h4}>Date</Text>
-              <DateField
-                value={format(date, 'yyyy-MM-dd')}
-                onChange={(value) => setDate(parseISO(value))}
-              />
-            </View>
-            <View style={styles.quickDates}>
-              {quickDates.map(({ label, offset }) => {
-                const on = isSameDay(date, addDays(new Date(), offset));
-                return (
-                  <Chip
-                    key={label}
-                    selected={on}
-                    showSelectedOverlay
-                    onPress={() => setDate(addDays(new Date(), offset))}
-                    accessibilityLabel={`${label}${on ? ', selected' : ''}`}
-                  >
-                    {label}
-                  </Chip>
-                );
-              })}
-            </View>
+          <View style={styles.section}>
+            <Text variant={typography.h4} style={styles.label}>
+              Date
+            </Text>
+            <SegmentedButtons
+              value={dateChoice}
+              onValueChange={(value) => {
+                if (value === 'today') setDate(new Date());
+                if (value === 'yesterday') setDate(addDays(new Date(), -1));
+              }}
+              buttons={[
+                { value: 'today', label: 'Today' },
+                { value: 'yesterday', label: 'Yesterday' },
+                {
+                  value: 'other',
+                  label: dateChoice === 'other' ? format(date, 'EEE, MMM d') : 'Other date',
+                  // Every tap opens the calendar, even when a date is already picked.
+                  onPress: otherDate.show,
+                  accessibilityLabel:
+                    dateChoice === 'other' ? `${format(date, 'EEEE, MMMM d')}. Change date` : 'Other date',
+                },
+              ]}
+            />
+            {otherDate.picker}
           </View>
 
-          <View style={styles.statusContainer}>
+          <View style={styles.section}>
             <Text variant={typography.h4} style={styles.label}>
               Attendance Status
             </Text>
@@ -215,23 +224,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.lg,
   },
-  dateContainer: {
-    marginBottom: 20,
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-  },
-  dateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  quickDates: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  statusContainer: {
+  section: {
     marginBottom: spacing.lg,
   },
   label: {
