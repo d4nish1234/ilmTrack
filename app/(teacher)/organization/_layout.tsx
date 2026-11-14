@@ -1,7 +1,7 @@
 import React from 'react';
 import { Stack } from 'expo-router';
-import { HeaderClose } from '../../../src/components/common';
-import { headerOptions, sheetOptions } from '../../../src/constants/theme';
+import { HeaderClose, headerOptions, sheetOptions, headerButtons } from '../../../src/components/common';
+
 
 export default function OrganizationLayout() {
   return (
@@ -67,7 +67,7 @@ export default function OrganizationLayout() {
           title: 'Shift',
           // Dragged down to close; unsaved changes still ask (sheetOptions).
           ...sheetOptions,
-          headerRight: () => <HeaderClose />,
+          ...headerButtons({ right: () => <HeaderClose /> }),
         }}
       />
       {/* Feature help: a native bottom sheet, as tall as its content. Unlike

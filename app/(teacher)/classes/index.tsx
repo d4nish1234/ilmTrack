@@ -25,7 +25,7 @@ import { useSelectedClass } from '../../../src/hooks/useSelectedClass';
 import { ClassDropdown } from '../../../src/components/teacher';
 import { TimeClockBar } from '../../../src/components/timeclock/TimeClockBar';
 import { useTimeClock } from '../../../src/contexts/TimeClockContext';
-import { AddButton, AppSnackbar, LoadingSpinner, Tappable } from '../../../src/components/common';
+import { AddButton, AppSnackbar, LoadingSpinner, Tappable, headerButtons } from '../../../src/components/common';
 import { Student, AttendanceStatus } from '../../../src/types';
 import { firestore } from '../../../src/config/firebase';
 import { collection, query, where, onSnapshot, Timestamp } from 'firebase/firestore';
@@ -375,16 +375,18 @@ export default function ClassesScreen() {
     <GestureHandlerRootView style={styles.container}>
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <IconButton
-              icon="refresh"
-              iconColor={headerButtonColor}
-              size={24}
-              onPress={handleRefresh}
-              disabled={refreshing}
-              style={{ margin: 0 }}
-            />
-          ),
+          ...headerButtons({
+            right: () => (
+              <IconButton
+                icon="refresh"
+                iconColor={headerButtonColor}
+                size={24}
+                onPress={handleRefresh}
+                disabled={refreshing}
+                style={{ margin: 0 }}
+              />
+            ),
+          }),
         }}
       />
       {/* Class dropdown with menu */}

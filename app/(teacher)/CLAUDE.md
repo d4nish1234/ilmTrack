@@ -27,7 +27,7 @@ Screens that run an action rather than save (Export Timesheet, Choose People) al
 
 ## Sheets (the pattern to follow)
 Anything that slides up over a screen (Add Homework, Evaluate, Add Attendance, the Time sheet, Create Class, Add Student, Edit Class, Reports, Edit Homework, the shift sheet) is a sheet:
-- **Route options:** `...sheetOptions, headerRight: () => <HeaderClose />` in the layout (`sheetOptions` in `src/constants/theme.ts`, `HeaderClose` in `components/common`). On iOS that's a full-height form sheet with the grabber line, dragged down to close; Android gets a full-screen modal (closed by the X or back). In the layout, not the screen, so the X is there while it loads.
+- **Route options:** `...sheetOptions, ...headerButtons({ right: () => <HeaderClose /> })` in the layout (all three in `components/common`). On iOS that's a full-height form sheet with the grabber line, dragged down to close; Android gets a full-screen modal (closed by the X or back). In the layout, not the screen, so the X is there while it loads.
 - **The X is top right**; nothing on the left.
 - **Scroll views start below the header:** on iOS a form sheet's header sits over its content, so the sheet's main ScrollView (or KeyboardAwareScrollView) sets `contentInsetAdjustmentBehavior="automatic"`. Without it the first lines hide under the header. A sheet's content is always in a scroll view for this reason, even a short form.
 - **Its buttons are pinned to the bottom** in a `SheetFooter`, after the ScrollView (inside the KeyboardAvoidingView if there is one): the main action and Cancel, or Close. Section buttons inside the page (Edit Class's Save Changes, Reports' generate buttons) stay where they are.
@@ -35,8 +35,8 @@ Anything that slides up over a screen (Add Homework, Evaluate, Add Attendance, t
 
 ## Headers
 - **One header bar per screen.** A route that has its own stack inside (`classes/[classId]`, `students/[studentId]`) sets `headerShown: false` in the outer layout; the inner stack draws the header.
-- **Back is the arrow alone**, never the previous screen's title (`headerBackButtonDisplayMode: 'minimal'` in `headerOptions`). The first screen of a nested stack has no native back button, so its layout sets `headerLeft: () => <HeaderBack />` (the same arrow, from JS).
-- **Header buttons use `headerButtonColor`**: black on iOS 26's light glass, white on the indigo elsewhere. Never `colors.onPrimary` in a header.
+- **Header buttons are white with no glass pill.** iOS 26 puts header buttons on glass pills; `headerButtons({ left, right })` (`components/common/header.tsx`) passes them as header items with the pill turned off. Spread it into the options for every header button; never set `headerLeft` / `headerRight` directly (they'd get the pill, and on iOS `headerLeft` is ignored because `headerOptions` sets the left items). Icons use `headerButtonColor`.
+- **Back is the arrow alone**, never the previous screen's title. On iOS `headerOptions` replaces iOS's back button (whose pill can't be turned off) with `HeaderBack` whenever there's somewhere to go back to; swipe-back is off in every stack, so nothing is lost. The first screen of a nested stack has nothing to go back to in its own stack, so its layout sets `...headerButtons({ left: () => <HeaderBack /> })`. Sheets have no back arrow (`sheetOptions` clears the left).
 
 ## Feature help (the pattern to follow)
 A feature that needs explaining gets a help sheet: what you can do there, as a few icon + title + line rows (`HelpSheet` in `components/common`), in a route presented as a native bottom sheet (`presentation: 'formSheet'`, `sheetAllowedDetents: 'fitToContents'`, `sheetGrabberVisible`, no header). Keep it short enough to fit without scrolling.

@@ -15,7 +15,7 @@ import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../../../src/contexts/AuthContext';
 import { getStudent, updateStudent, backfillParentUserIds, getParentUserIds } from '../../../../../../src/services/student.service';
-import { Button, Input, LoadingSpinner, AppSnackbar, HeaderBack } from '../../../../../../src/components/common';
+import { Button, Input, LoadingSpinner, AppSnackbar, HeaderBack, headerButtons } from '../../../../../../src/components/common';
 import { firestore } from '../../../../../../src/config/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { Student, Parent } from '../../../../../../src/types';
@@ -217,7 +217,7 @@ export default function EditParentsScreen() {
       <Stack.Screen
         options={{
           title: 'Edit Parents',
-          headerLeft: () => <HeaderBack />,
+          ...headerButtons({ left: () => <HeaderBack /> }),
         }}
       />
       <SafeAreaView style={styles.container} edges={['bottom']}>

@@ -4,7 +4,7 @@ import { Text, Card, IconButton, Menu } from 'react-native-paper';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { getClass } from '../../../../src/services/class.service';
 import { subscribeToStudents, subscribeToStudentsAsAdmin } from '../../../../src/services/student.service';
-import { AddButton, LoadingSpinner, Tappable } from '../../../../src/components/common';
+import { AddButton, LoadingSpinner, Tappable, headerButtons } from '../../../../src/components/common';
 import { useAuth } from '../../../../src/contexts/AuthContext';
 import { Class, Student } from '../../../../src/types';
 import { colors, fontWeight, spacing, typography, headerButtonColor } from '../../../../src/constants/theme';
@@ -103,39 +103,41 @@ export default function ClassDetailScreen() {
       <Stack.Screen
         options={{
           title: classData?.name || 'Class',
-          headerRight: () => (
-            <Menu
-              key={menuKey}
-              visible={menuVisible}
-              onDismiss={closeMenu}
-              anchor={
-                <IconButton
-                  icon="dots-vertical"
-                  iconColor={headerButtonColor}
-                  size={24}
-                  style={{ margin: 0 }}
-                  onPress={openMenu}
+          ...headerButtons({
+            right: () => (
+              <Menu
+                key={menuKey}
+                visible={menuVisible}
+                onDismiss={closeMenu}
+                anchor={
+                  <IconButton
+                    icon="dots-vertical"
+                    iconColor={headerButtonColor}
+                    size={24}
+                    style={{ margin: 0 }}
+                    onPress={openMenu}
+                  />
+                }
+              >
+                <Menu.Item
+                  onPress={() => {
+                    closeMenu();
+                    router.push(`/(teacher)/classes/${classId}/edit`);
+                  }}
+                  title="Edit Class"
+                  leadingIcon="pencil"
                 />
-              }
-            >
-              <Menu.Item
-                onPress={() => {
-                  closeMenu();
-                  router.push(`/(teacher)/classes/${classId}/edit`);
-                }}
-                title="Edit Class"
-                leadingIcon="pencil"
-              />
-              <Menu.Item
-                onPress={() => {
-                  closeMenu();
-                  router.push(`/(teacher)/classes/${classId}/reports`);
-                }}
-                title="Reports"
-                leadingIcon="file-document"
-              />
-            </Menu>
-          ),
+                <Menu.Item
+                  onPress={() => {
+                    closeMenu();
+                    router.push(`/(teacher)/classes/${classId}/reports`);
+                  }}
+                  title="Reports"
+                  leadingIcon="file-document"
+                />
+              </Menu>
+            ),
+          }),
         }}
       />
 

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import * as Location from 'expo-location';
 import { Stack } from 'expo-router';
-import { Button, useUnsavedChanges } from '../common';
+import { Button, useUnsavedChanges, headerButtons } from '../common';
 import type { TimekeepingLocation } from '../../types';
 import { RADIUS_OPTIONS_M, errorMessage, locationNameFrom, radiusChoice } from '../../utils/timekeeping';
 import { colors, radius, spacing, typography } from '../../constants/theme';
@@ -200,7 +200,7 @@ export function LocationForm({
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      <Stack.Screen options={{ headerLeft: unsaved.headerLeft }} />
+      <Stack.Screen options={{ ...headerButtons({ left: unsaved.headerLeft }) }} />
       <KeyboardAwareScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

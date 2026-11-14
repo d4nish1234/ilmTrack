@@ -4,7 +4,8 @@ import { Stack } from 'expo-router';
 import { Text, List, Card, Divider } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
-import { colors, fontWeight, headerOptions, spacing, typography } from '../../constants/theme';
+import { colors, fontWeight, spacing, typography } from '../../constants/theme';
+import { headerOptions } from '../common';
 
 const SUPPORT_EMAIL = 'info@youngmomins.com';
 

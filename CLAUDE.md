@@ -164,7 +164,7 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   Paper Text, `fontSize.*` and `fontWeight.*`.
 - **Shape and space:** `radius.*` (8 is the default for buttons and cards;
   circles use half their size), `spacing.*`.
-- **Headers:** spread `headerOptions` into a stack's `screenOptions`.
+- **Headers:** spread `headerOptions` (`components/common/header.tsx`) into a stack's `screenOptions`, and add header buttons with `headerButtons()`, never `headerLeft` / `headerRight` directly (see "Headers" in `app/(teacher)/CLAUDE.md`).
 - **One component per job** (`src/components/common` unless noted):
   `Button` (never Paper's directly), `AddButton` (the round floating +), `Tappable` for anything tappable that
   isn't a button, list row or chip (never `TouchableOpacity`), `DateField` and

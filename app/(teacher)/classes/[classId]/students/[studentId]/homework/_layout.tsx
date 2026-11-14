@@ -1,7 +1,7 @@
 import React from 'react';
 import { Stack } from 'expo-router';
-import { HeaderClose, HeaderBack } from '../../../../../../../src/components/common';
-import { headerOptions, sheetOptions } from '../../../../../../../src/constants/theme';
+import { HeaderClose, HeaderBack, headerOptions, sheetOptions, headerButtons } from '../../../../../../../src/components/common';
+
 
 export default function HomeworkLayout() {
   return (
@@ -15,7 +15,7 @@ export default function HomeworkLayout() {
         name="index"
         options={{
           title: 'Homework History',
-          headerLeft: () => <HeaderBack />,
+          ...headerButtons({ left: () => <HeaderBack /> }),
         }}
       />
       <Stack.Screen
@@ -23,7 +23,7 @@ export default function HomeworkLayout() {
         options={{
           title: 'Edit Homework',
           ...sheetOptions,
-          headerRight: () => <HeaderClose />,
+          ...headerButtons({ right: () => <HeaderClose /> }),
         }}
       />
     </Stack>

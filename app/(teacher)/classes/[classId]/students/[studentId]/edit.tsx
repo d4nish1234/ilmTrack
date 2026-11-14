@@ -14,7 +14,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getStudent, updateStudent, deleteStudent } from '../../../../../../src/services/student.service';
-import { Button, Input, LoadingSpinner, AppSnackbar, HeaderBack } from '../../../../../../src/components/common';
+import { Button, Input, LoadingSpinner, AppSnackbar, HeaderBack, headerButtons } from '../../../../../../src/components/common';
 import { Student } from '../../../../../../src/types';
 import { colors, fontWeight, radius, spacing, typography } from '../../../../../../src/constants/theme';
 
@@ -134,7 +134,7 @@ export default function EditStudentScreen() {
       <Stack.Screen
         options={{
           title: 'Edit Student',
-          headerLeft: () => <HeaderBack />,
+          ...headerButtons({ left: () => <HeaderBack /> }),
         }}
       />
       <SafeAreaView style={styles.container} edges={['bottom']}>

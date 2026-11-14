@@ -6,7 +6,7 @@ import { subscribeToStudent, getUserById } from '../../../../../../src/services/
 import { subscribeToHomeworkAsTeacher } from '../../../../../../src/services/homework.service';
 import { subscribeToAttendanceAsTeacher } from '../../../../../../src/services/attendance.service';
 import { useAuth } from '../../../../../../src/contexts/AuthContext';
-import { LoadingSpinner, Button } from '../../../../../../src/components/common';
+import { LoadingSpinner, Button, headerButtons } from '../../../../../../src/components/common';
 import { Student, Homework, Attendance, Parent } from '../../../../../../src/types';
 import { format } from 'date-fns';
 import { colors, fontSize, spacing, statusColor, typography, headerButtonColor } from '../../../../../../src/constants/theme';
@@ -146,32 +146,34 @@ export default function StudentDetailScreen() {
       <Stack.Screen
         options={{
           title: `${student.firstName} ${student.lastName}`,
-          headerRight: () => (
-            <Menu
-              key={menuKey}
-              visible={menuVisible}
-              onDismiss={closeMenu}
-              anchor={
-                <IconButton
-                  icon="dots-vertical"
-                  iconColor={headerButtonColor}
-                  size={24}
-                  onPress={openMenu}
-                  style={styles.headerButton}
+          ...headerButtons({
+            right: () => (
+              <Menu
+                key={menuKey}
+                visible={menuVisible}
+                onDismiss={closeMenu}
+                anchor={
+                  <IconButton
+                    icon="dots-vertical"
+                    iconColor={headerButtonColor}
+                    size={24}
+                    onPress={openMenu}
+                    style={styles.headerButton}
+                  />
+                }
+                contentStyle={styles.menuContent}
+              >
+                <Menu.Item
+                  onPress={() => {
+                    closeMenu();
+                    router.push(`/(teacher)/classes/${classId}/students/${studentId}/edit`);
+                  }}
+                  title="Edit Student"
+                  leadingIcon="pencil"
                 />
-              }
-              contentStyle={styles.menuContent}
-            >
-              <Menu.Item
-                onPress={() => {
-                  closeMenu();
-                  router.push(`/(teacher)/classes/${classId}/students/${studentId}/edit`);
-                }}
-                title="Edit Student"
-                leadingIcon="pencil"
-              />
-            </Menu>
-          ),
+              </Menu>
+            ),
+          }),
         }}
       />
 

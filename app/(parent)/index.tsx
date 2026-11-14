@@ -4,7 +4,7 @@ import { Text, Card, Chip, IconButton } from 'react-native-paper';
 import { router, useNavigation } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { LoadingSpinner } from '../../src/components/common';
+import { LoadingSpinner, headerButtons } from '../../src/components/common';
 import { Student, Homework, Attendance } from '../../src/types';
 import { firestore } from '../../src/config/firebase';
 import { collection, doc, getDoc, getDocs, query, where, limit } from 'firebase/firestore';
@@ -163,15 +163,17 @@ export default function ParentHomeScreen() {
   const navigation = useNavigation();
   useEffect(() => {
     navigation.setOptions({
-      headerRight: () => (
-        <IconButton
-          icon="refresh"
-          iconColor={headerButtonColor}
-          size={24}
-          onPress={onRefresh}
-          disabled={refreshing}
-        />
-      ),
+      ...headerButtons({
+        right: () => (
+          <IconButton
+            icon="refresh"
+            iconColor={headerButtonColor}
+            size={24}
+            onPress={onRefresh}
+            disabled={refreshing}
+          />
+        ),
+      }),
     });
   }, [navigation, onRefresh, refreshing]);
 

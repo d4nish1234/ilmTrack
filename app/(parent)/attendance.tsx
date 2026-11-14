@@ -4,7 +4,7 @@ import { Text, Card, Chip, IconButton } from 'react-native-paper';
 import { useNavigation } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useChildFilter } from '../../src/contexts/ChildFilterContext';
-import { Button, LoadingSpinner } from '../../src/components/common';
+import { Button, LoadingSpinner, headerButtons } from '../../src/components/common';
 import { Student, Attendance } from '../../src/types';
 import { firestore } from '../../src/config/firebase';
 import { doc, getDoc, QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
@@ -124,15 +124,17 @@ export default function ParentAttendanceScreen() {
   const navigation = useNavigation();
   useEffect(() => {
     navigation.setOptions({
-      headerRight: () => (
-        <IconButton
-          icon="refresh"
-          iconColor={headerButtonColor}
-          size={24}
-          onPress={onRefresh}
-          disabled={refreshing}
-        />
-      ),
+      ...headerButtons({
+        right: () => (
+          <IconButton
+            icon="refresh"
+            iconColor={headerButtonColor}
+            size={24}
+            onPress={onRefresh}
+            disabled={refreshing}
+          />
+        ),
+      }),
     });
   }, [navigation, onRefresh, refreshing]);
 

@@ -3,7 +3,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SelectedClassProvider } from '../../src/contexts/SelectedClassContext';
 import { useOrganizations } from '../../src/contexts/OrganizationContext';
 import { TimeClockProvider } from '../../src/contexts/TimeClockContext';
-import { colors, headerOptions } from '../../src/constants/theme';
+import { colors } from '../../src/constants/theme';
+import { headerOptions } from '../../src/components/common';
 
 /**
  * Organization screens shown without the tab bar, so the action pinned to

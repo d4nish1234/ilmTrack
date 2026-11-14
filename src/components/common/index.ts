@@ -10,3 +10,4 @@ export { AddButton } from './AddButton';
 export { HeaderBack } from './HeaderBack';
 export { HeaderClose } from './HeaderClose';
 export { SheetFooter } from './SheetFooter';
+export { headerButtons, headerOptions, sheetOptions } from './header';

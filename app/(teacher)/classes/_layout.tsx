@@ -1,7 +1,7 @@
 import React from 'react';
 import { Stack } from 'expo-router';
-import { HeaderClose } from '../../../src/components/common';
-import { headerOptions, sheetOptions } from '../../../src/constants/theme';
+import { HeaderClose, headerOptions, sheetOptions, headerButtons } from '../../../src/components/common';
+
 
 export default function ClassesLayout() {
   return (
@@ -23,7 +23,7 @@ export default function ClassesLayout() {
         options={{
           title: 'Create Class',
           ...sheetOptions,
-          headerRight: () => <HeaderClose />,
+          ...headerButtons({ right: () => <HeaderClose /> }),
         }}
       />
       <Stack.Screen
@@ -31,7 +31,7 @@ export default function ClassesLayout() {
         options={{
           title: 'Time',
           ...sheetOptions,
-          headerRight: () => <HeaderClose />,
+          ...headerButtons({ right: () => <HeaderClose /> }),
         }}
       />
       <Stack.Screen
@@ -39,7 +39,7 @@ export default function ClassesLayout() {
         options={{
           title: 'Add Attendance',
           ...sheetOptions,
-          headerRight: () => <HeaderClose />,
+          ...headerButtons({ right: () => <HeaderClose /> }),
         }}
       />
       <Stack.Screen
@@ -47,7 +47,7 @@ export default function ClassesLayout() {
         options={{
           title: 'Evaluate Homework',
           ...sheetOptions,
-          headerRight: () => <HeaderClose />,
+          ...headerButtons({ right: () => <HeaderClose /> }),
         }}
       />
       <Stack.Screen
@@ -55,7 +55,7 @@ export default function ClassesLayout() {
         options={{
           title: 'Add Homework',
           ...sheetOptions,
-          headerRight: () => <HeaderClose />,
+          ...headerButtons({ right: () => <HeaderClose /> }),
         }}
       />
       <Stack.Screen

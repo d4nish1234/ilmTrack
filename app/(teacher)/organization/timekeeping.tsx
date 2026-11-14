@@ -13,7 +13,7 @@ import {
   subscribeToOrgWeekEntries,
   subscribeToTimekeeping,
 } from '../../../src/services/timekeeping.service';
-import { AppSnackbar, Button, HelpLink, LoadingSpinner } from '../../../src/components/common';
+import { AppSnackbar, Button, HelpLink, LoadingSpinner, headerButtons } from '../../../src/components/common';
 import { hasSeenHelp } from '../../../src/utils/storage';
 import { WeekGrid, WeekGridHeader, useGridColumn } from '../../../src/components/timekeeping/WeekGrid';
 import type { OrgTeacher, TimeEntry, TimekeepingSettings, WeekSchedule } from '../../../src/types';
@@ -311,42 +311,44 @@ export default function TimekeepingScreen() {
   const header = (
     <Stack.Screen
       options={{
-        headerRight: () => (
-          <Menu
-            key={menuKey}
-            visible={menuVisible}
-            onDismiss={closeMenu}
-            anchor={
-              <IconButton
-                icon="dots-vertical"
-                iconColor={headerButtonColor}
-                size={24}
-                style={{ margin: 0 }}
-                onPress={openMenu}
-                accessibilityLabel="More"
-              />
-            }
-          >
-            <Menu.Item
-              onPress={() => {
-                closeMenu();
-                router.push('/(teacher)/organization/timekeeping-settings');
-              }}
-              title="Settings"
-              leadingIcon="cog-outline"
-            />
-            {enabled && (
+        ...headerButtons({
+          right: () => (
+            <Menu
+              key={menuKey}
+              visible={menuVisible}
+              onDismiss={closeMenu}
+              anchor={
+                <IconButton
+                  icon="dots-vertical"
+                  iconColor={headerButtonColor}
+                  size={24}
+                  style={{ margin: 0 }}
+                  onPress={openMenu}
+                  accessibilityLabel="More"
+                />
+              }
+            >
               <Menu.Item
                 onPress={() => {
                   closeMenu();
-                  router.push({ pathname: '/(teacher)/organization/timesheet-export', params: { weekStart: viewWeek } });
+                  router.push('/(teacher)/organization/timekeeping-settings');
                 }}
-                title="Export timesheet"
-                leadingIcon="file-pdf-box"
+                title="Settings"
+                leadingIcon="cog-outline"
               />
-            )}
-          </Menu>
-        ),
+              {enabled && (
+                <Menu.Item
+                  onPress={() => {
+                    closeMenu();
+                    router.push({ pathname: '/(teacher)/organization/timesheet-export', params: { weekStart: viewWeek } });
+                  }}
+                  title="Export timesheet"
+                  leadingIcon="file-pdf-box"
+                />
+              )}
+            </Menu>
+          ),
+        }),
       }}
     />
   );

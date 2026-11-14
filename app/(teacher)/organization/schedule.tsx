@@ -15,7 +15,7 @@ import {
   subscribeToTimekeeping,
   type TemplateDraft,
 } from '../../../src/services/timekeeping.service';
-import { Button, LoadingSpinner, useUnsavedChanges } from '../../../src/components/common';
+import { Button, LoadingSpinner, useUnsavedChanges, headerButtons } from '../../../src/components/common';
 import { DateField } from '../../../src/components/timekeeping/DateField';
 import { TimeField } from '../../../src/components/timekeeping/TimeField';
 import { openPeoplePicker } from '../../../src/components/timekeeping/peoplePicker';
@@ -317,7 +317,7 @@ export default function ScheduleTemplateScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      <Stack.Screen options={{ title, headerLeft: unsaved.headerLeft }} />
+      <Stack.Screen options={{ title, ...headerButtons({ left: unsaved.headerLeft }) }} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant={typography.h4} style={[styles.heading, styles.first]}>
           Dates

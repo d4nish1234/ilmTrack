@@ -1,7 +1,8 @@
 import { Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ChildFilterProvider } from '../../src/contexts/ChildFilterContext';
-import { colors, headerOptions } from '../../src/constants/theme';
+import { colors } from '../../src/constants/theme';
+import { headerOptions } from '../../src/components/common';
 
 export default function ParentLayout() {
   return (
