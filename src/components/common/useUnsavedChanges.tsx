@@ -53,3 +53,27 @@ export function useUnsavedChanges(changed: boolean, onSave?: () => void) {
     ),
   };
 }
+
+/**
+ * Leaving after a save, for a screen guarded by useUnsavedChanges: call
+ * `finish()` when the save succeeds, pass `!done && changed` to the guard, and
+ * this leaves (`leave`, usually router.back) on the next render, once the
+ * guard is off, after `delayMs` if given (time to read a success message).
+ *
+ * It leaves from an effect, so if the screen has already gone (its sheet
+ * dragged away, or the X tapped while the save was running) it doesn't leave
+ * again, which would take the screen underneath with it.
+ */
+export function useFinish(leave: () => void, delayMs = 0) {
+  const [done, setDone] = useState(false);
+  const leaveRef = useRef(leave);
+  useEffect(() => {
+    leaveRef.current = leave;
+  });
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => leaveRef.current(), delayMs);
+    return () => clearTimeout(timer);
+  }, [done, delayMs]);
+  return { done, finish: () => setDone(true) };
+}

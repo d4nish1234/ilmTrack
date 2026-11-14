@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { doc, getDoc } from 'firebase/firestore';
 import { firestore } from '../../../../../../../src/config/firebase';
 import { updateHomework } from '../../../../../../../src/services/homework.service';
-import { Button, Input, AppSnackbar, LoadingSpinner, SheetFooter } from '../../../../../../../src/components/common';
+import { Button, Input, AppSnackbar, LoadingSpinner, SheetFooter, useFinish, useUnsavedChanges } from '../../../../../../../src/components/common';
 import { colors, spacing } from '../../../../../../../src/constants/theme';
 
 const schema = yup.object({
@@ -25,10 +25,17 @@ export default function EditHomeworkScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { control, handleSubmit, reset } = useForm<FormData>({
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { isDirty },
+  } = useForm<FormData>({
     resolver: yupResolver(schema),
     defaultValues: { title: '', description: '', notes: '' },
   });
+  // After a save, close the sheet (see useFinish).
+  const { done, finish } = useFinish(() => router.back());
 
   useEffect(() => {
     if (!homeworkId) return;
@@ -63,13 +70,17 @@ export default function EditHomeworkScreen() {
         description: data.description,
         notes: data.notes,
       });
-      router.back();
+      finish();
     } catch (err: any) {
       console.error('Error updating homework:', err);
       setError('Failed to update homework. Please try again.');
       setSaving(false);
     }
   };
+
+  // Closing with edits asks first (the X and a drag down both). The loaded
+  // homework is the form's starting point (reset), so isDirty means edited.
+  useUnsavedChanges(!done && isDirty, saving ? undefined : handleSubmit(onSubmit));
 
   if (loading) {
     return <LoadingSpinner message="Loading..." />;
@@ -116,9 +127,6 @@ export default function EditHomeworkScreen() {
         <SheetFooter>
           <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={saving}>
             Save Changes
-          </Button>
-          <Button mode="outlined" onPress={() => router.back()}>
-            Cancel
           </Button>
         </SheetFooter>
       </KeyboardAvoidingView>

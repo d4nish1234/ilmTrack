@@ -3,6 +3,13 @@ import { ChildFilterProvider } from '../../src/contexts/ChildFilterContext';
 import { colors } from '../../src/constants/theme';
 import { headerOptions, tabIcon } from '../../src/components/common';
 
+
+// Tab icons: outlined, filled on the tab you're on. Made once, not per render.
+const homeIcon = tabIcon('home');
+const bookOpenIcon = tabIcon('book-open');
+const clipboardCheckIcon = tabIcon('clipboard-check');
+const cogIcon = tabIcon('cog');
+
 export default function ParentLayout() {
   return (
     <ChildFilterProvider>
@@ -18,21 +25,21 @@ export default function ParentLayout() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: tabIcon('home'),
+          tabBarIcon: homeIcon,
         }}
       />
       <Tabs.Screen
         name="homework"
         options={{
           title: 'Homework',
-          tabBarIcon: tabIcon('book-open'),
+          tabBarIcon: bookOpenIcon,
         }}
       />
       <Tabs.Screen
         name="attendance"
         options={{
           title: 'Attendance',
-          tabBarIcon: tabIcon('clipboard-check'),
+          tabBarIcon: clipboardCheckIcon,
         }}
       />
       <Tabs.Screen
@@ -40,7 +47,7 @@ export default function ParentLayout() {
         options={{
           title: 'Settings',
           headerShown: false,
-          tabBarIcon: tabIcon('cog'),
+          tabBarIcon: cogIcon,
         }}
       />
       </Tabs>

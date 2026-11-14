@@ -7,7 +7,7 @@ import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { createClass } from '../../../src/services/class.service';
-import { Button, Input, AppSnackbar, SheetFooter } from '../../../src/components/common';
+import { Button, Input, AppSnackbar, SheetFooter, useFinish, useUnsavedChanges } from '../../../src/components/common';
 import { colors, spacing } from '../../../src/constants/theme';
 
 const schema = yup.object({
@@ -22,13 +22,19 @@ export default function CreateClassScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { control, handleSubmit } = useForm<FormData>({
+  const {
+    control,
+    handleSubmit,
+    formState: { isDirty },
+  } = useForm<FormData>({
     resolver: yupResolver(schema),
     defaultValues: {
       name: '',
       description: '',
     },
   });
+  // After a save, close the sheet (see useFinish).
+  const { done, finish } = useFinish(() => router.dismiss(), 500);
 
   const onSubmit = async (data: FormData) => {
     if (!user) return;
@@ -41,13 +47,16 @@ export default function CreateClassScreen() {
         name: data.name,
         description: data.description,
       });
-      setTimeout(() => router.dismiss(), 500);
+      finish();
     } catch (err: any) {
       console.error('Error creating class:', err);
       setError('Failed to create class. Please try again.');
       setLoading(false);
     }
   };
+
+  // Closing with something typed asks first (the X and a drag down both).
+  useUnsavedChanges(!done && isDirty, loading ? undefined : handleSubmit(onSubmit));
 
   return (
     <SafeAreaView style={styles.container} edges={[]}>
@@ -81,9 +90,6 @@ export default function CreateClassScreen() {
         <SheetFooter>
           <Button onPress={handleSubmit(onSubmit)} loading={loading} disabled={loading}>
             Create Class
-          </Button>
-          <Button mode="outlined" onPress={() => router.dismiss()}>
-            Cancel
           </Button>
         </SheetFooter>
       </KeyboardAvoidingView>

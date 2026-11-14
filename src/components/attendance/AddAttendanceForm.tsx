@@ -12,7 +12,7 @@ import {
   updateAttendance,
 } from '../../services/attendance.service';
 import { getStudent, getInvitedTeacherIds } from '../../services/student.service';
-import { Button, Input, AppSnackbar, SheetFooter } from '../common';
+import { Button, Input, AppSnackbar, SheetFooter, useFinish, useUnsavedChanges } from '../common';
 import { DateField } from '../timekeeping/DateField';
 import { AttendanceStatus, Student } from '../../types';
 import { format, addDays, isSameDay, parseISO } from 'date-fns';
@@ -27,7 +27,7 @@ type FormData = yup.InferType<typeof schema>;
 interface AddAttendanceFormProps {
   classId: string | undefined;
   studentId: string | undefined;
-  /** Called after attendance is saved, and on Cancel. */
+  /** Called after attendance is saved: close the sheet. */
   onDone: () => void;
 }
 
@@ -42,6 +42,8 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
   const [status, setStatus] = useState<AttendanceStatus>('present');
   const [date, setDate] = useState(new Date());
   const [student, setStudent] = useState<Student | null>(null);
+  // After a save, close the sheet (see useFinish).
+  const { done, finish } = useFinish(onDone);
 
   useEffect(() => {
     if (studentId) {
@@ -49,7 +51,11 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
     }
   }, [studentId]);
 
-  const { control, handleSubmit } = useForm<FormData>({
+  const {
+    control,
+    handleSubmit,
+    formState: { isDirty },
+  } = useForm<FormData>({
     resolver: yupResolver(schema),
     defaultValues: {
       notes: '',
@@ -85,7 +91,7 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
                     status,
                     notes: data.notes || undefined,
                   });
-                  onDone();
+                  finish();
                 } catch (err) {
                   console.error('Error updating attendance:', err);
                   setError('Failed to update attendance. Please try again.');
@@ -104,7 +110,7 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
         status,
         notes: data.notes,
       }, student?.parentUserIds || [], freshTeacherIds);
-      onDone();
+      finish();
     } catch (err) {
       console.error('Error creating attendance:', err);
       setError('Failed to add attendance. Please try again.');
@@ -112,6 +118,9 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
       setLoading(false);
     }
   };
+
+  // Closing with notes typed asks first (the X and a drag down both).
+  useUnsavedChanges(!done && isDirty, loading ? undefined : handleSubmit(onSubmit));
 
   const quickDates = [
     { label: 'Today', offset: 0 },
@@ -186,9 +195,6 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
         <SheetFooter>
           <Button onPress={handleSubmit(onSubmit)} loading={loading}>
             Add Attendance
-          </Button>
-          <Button mode="outlined" onPress={onDone}>
-            Cancel
           </Button>
         </SheetFooter>
       </KeyboardAvoidingView>

@@ -8,7 +8,7 @@ import { Switch, Text } from 'react-native-paper';
 import { useAuth } from '../../contexts/AuthContext';
 import { createHomework, getHomeworkAssignedToday } from '../../services/homework.service';
 import { getStudent, getInvitedTeacherIds, updateStudentSurahAyahMode } from '../../services/student.service';
-import { AppSnackbar, Button, Input, SheetFooter, Tappable } from '../common';
+import { AppSnackbar, Button, Input, SheetFooter, Tappable, useFinish, useUnsavedChanges } from '../common';
 import { SurahAyahInput, SurahAyahSelection } from './SurahAyahInput';
 import { surahAyahRangeProblem } from '../../data/quranSurahs';
 import { Student } from '../../types';
@@ -25,7 +25,7 @@ type FormData = yup.InferType<typeof schema>;
 interface AddHomeworkFormProps {
   classId: string | undefined;
   studentId: string | undefined;
-  /** Called after the homework is saved, and on Cancel. */
+  /** Called after the homework is saved: close the sheet. */
   onDone: () => void;
 }
 
@@ -42,6 +42,8 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [student, setStudent] = useState<Student | null>(null);
+  // After a save, close the sheet (see useFinish).
+  const { done, finish } = useFinish(onDone);
 
   // Quran Mode state
   const [quranMode, setQuranMode] = useState(false);
@@ -66,7 +68,12 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
     }
   }, [studentId]);
 
-  const { control, handleSubmit, setValue } = useForm<FormData>({
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    formState: { isDirty },
+  } = useForm<FormData>({
     resolver: yupResolver(schema),
     defaultValues: {
       title: '',
@@ -118,7 +125,7 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
         description: data.description,
         notes: data.notes,
       }, student?.parentUserIds || [], freshTeacherIds);
-      onDone();
+      finish();
     } catch (err: any) {
       console.error('Error creating homework:', err);
       setError('Failed to add homework. Please try again.');
@@ -167,6 +174,11 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
     }
     handleSubmit(onSubmit)();
   };
+
+  // Closing with something typed (or a surah picked) asks first: the X and a
+  // drag down both go through this.
+  const changed = isDirty || (quranMode && surahAyah.fromSurah != null);
+  useUnsavedChanges(!done && changed, loading ? undefined : submit);
 
   return (
     <SafeAreaView style={styles.container} edges={[]}>
@@ -236,9 +248,6 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
         <SheetFooter>
           <Button onPress={submit} loading={loading}>
             Add Homework
-          </Button>
-          <Button mode="outlined" onPress={onDone}>
-            Cancel
           </Button>
         </SheetFooter>
       </KeyboardAvoidingView>

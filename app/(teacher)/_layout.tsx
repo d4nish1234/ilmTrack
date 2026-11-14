@@ -6,17 +6,29 @@ import { colors } from '../../src/constants/theme';
 import { headerOptions, tabIcon } from '../../src/components/common';
 
 /**
- * Organization screens shown without the tab bar, so the action pinned to
- * their bottom (Save, Export, Continue) sits where the tabs were. Add every
- * edit screen here: see "Edit screens" in app/(teacher)/CLAUDE.md. (Sheets
- * opened with presentation: 'modal' already cover the tabs.)
+ * Screens shown without the tab bar, so the action pinned to their bottom
+ * (Save, Export, Continue) sits where the tabs were: the route path under the
+ * tab. Add every edit screen here: see "Edit screens" in
+ * app/(teacher)/CLAUDE.md. (Sheets already cover the tabs.)
  */
-const NO_TAB_BAR = new Set(['schedule', 'timesheet-export', 'choose-people', 'location']);
+const NO_TAB_BAR = new Set([
+  'organization/schedule',
+  'organization/timesheet-export',
+  'organization/choose-people',
+  'organization/location',
+  'classes/[classId]/edit',
+]);
+
+
+// Tab icons: outlined, filled on the tab you're on. Made once, not per render.
+const schoolIcon = tabIcon('school');
+const officeBuildingIcon = tabIcon('office-building');
+const cogIcon = tabIcon('cog');
 
 export default function TeacherLayout() {
   const { organizations } = useOrganizations();
   const segments = useSegments() as string[];
-  const hideTabBar = segments[1] === 'organization' && NO_TAB_BAR.has(segments[2] ?? '');
+  const hideTabBar = NO_TAB_BAR.has(segments.slice(1).join('/'));
 
   return (
     <SelectedClassProvider>
@@ -39,7 +51,8 @@ export default function TeacherLayout() {
             name="classes"
             options={{
               title: 'Classes',
-              tabBarIcon: tabIcon('school'),
+              tabBarStyle: hideTabBar ? { display: 'none' } : undefined,
+              tabBarIcon: schoolIcon,
               headerShown: false,
             }}
             listeners={{
@@ -55,7 +68,7 @@ export default function TeacherLayout() {
               // Only for people who administer an organization.
               href: organizations.length > 0 ? undefined : null,
               tabBarStyle: hideTabBar ? { display: 'none' } : undefined,
-              tabBarIcon: tabIcon('office-building'),
+              tabBarIcon: officeBuildingIcon,
               headerShown: false,
             }}
           />
@@ -64,7 +77,7 @@ export default function TeacherLayout() {
             options={{
               title: 'Settings',
               headerShown: false,
-              tabBarIcon: tabIcon('cog'),
+              tabBarIcon: cogIcon,
             }}
           />
         </Tabs>

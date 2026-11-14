@@ -21,7 +21,16 @@ import {
   removeAdmin,
   deleteClass,
 } from '../../../../src/services/class.service';
-import { Button, Input, LoadingSpinner, AppSnackbar } from '../../../../src/components/common';
+import {
+  Button,
+  Input,
+  LoadingSpinner,
+  AppSnackbar,
+  SheetFooter,
+  headerButtons,
+  useFinish,
+  useUnsavedChanges,
+} from '../../../../src/components/common';
 import { Class, Admin } from '../../../../src/types';
 import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../../../src/constants/theme';
 
@@ -40,6 +49,12 @@ const schema = yup.object({
 
 type FormData = yup.InferType<typeof schema>;
 
+/**
+ * Edit Class, an edit screen (see "Edit screens" in app/(teacher)/CLAUDE.md):
+ * the class's name and description save with the pinned Save, shown once
+ * they've changed, and then it goes back. Teacher access changes as soon as
+ * a teacher is added or removed. Delete is at the end.
+ */
 export default function EditClassScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
   const { user } = useAuth();
@@ -49,9 +64,12 @@ export default function EditClassScreen() {
   const [saving, setSaving] = useState(false);
   const [addingAdmin, setAddingAdmin] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [showAddAdmin, setShowAddAdmin] = useState(false);
+  // After a save, go back (see useFinish).
+  const { done, finish } = useFinish(() => router.back());
 
   const { control, handleSubmit, reset, watch, setValue } = useForm<FormData>({
     resolver: yupResolver(schema),
@@ -108,24 +126,13 @@ export default function EditClassScreen() {
         name: data.name,
         description: data.description,
       });
-      // Update local classData so hasClassChanges becomes false
-      setClassData({ ...classData, name: data.name!, description: data.description || '' });
-      setSuccess('Class details updated');
+      finish();
     } catch (err: any) {
       console.error('Error updating class:', err);
       setError('Failed to update class. Please try again.');
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleCancelEdit = () => {
-    if (!classData) return;
-    reset({
-      name: classData.name,
-      description: classData.description || '',
-      newAdminEmail: '',
-    });
   };
 
   const handleAddAdmin = async () => {
@@ -217,6 +224,7 @@ export default function EditClassScreen() {
             setDeleting(true);
             try {
               await deleteClass(classId);
+              setDeleted(true);
               Alert.alert('Class Deleted', 'The class and all its records have been deleted.', [
                 { text: 'OK', onPress: () => router.replace('/(teacher)/classes') },
               ]);
@@ -230,6 +238,12 @@ export default function EditClassScreen() {
       ]
     );
   };
+
+  // Leaving with unsaved class details asks first: Keep editing, Discard, or Save.
+  const unsaved = useUnsavedChanges(
+    !done && !deleted && hasClassChanges,
+    saving ? undefined : handleSubmit(onSubmit)
+  );
 
   if (loading) {
     return <LoadingSpinner message="Loading..." />;
@@ -248,9 +262,10 @@ export default function EditClassScreen() {
       <Stack.Screen
         options={{
           title: 'Edit Class',
+          ...headerButtons({ left: unsaved.headerLeft }),
         }}
       />
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <KeyboardAvoidingView
           style={styles.keyboardView}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -282,17 +297,6 @@ export default function EditClassScreen() {
                 multiline
                 numberOfLines={3}
               />
-
-              {hasClassChanges && (
-                <View style={styles.classActions}>
-                  <Button onPress={handleSubmit(onSubmit)} loading={saving}>
-                    Save Changes
-                  </Button>
-                  <Button mode="outlined" onPress={handleCancelEdit}>
-                    Cancel
-                  </Button>
-                </View>
-              )}
             </View>
 
             <Divider style={styles.divider} />
@@ -408,6 +412,14 @@ export default function EditClassScreen() {
               </>
             )}
           </ScrollView>
+
+          {hasClassChanges && !done && (
+            <SheetFooter>
+              <Button onPress={handleSubmit(onSubmit)} loading={saving}>
+                Save
+              </Button>
+            </SheetFooter>
+          )}
         </KeyboardAvoidingView>
 
         <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
@@ -498,9 +510,6 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: fontSize.xs,
     textTransform: 'capitalize',
-  },
-  classActions: {
-    marginTop: spacing.sm,
   },
   dangerDivider: {
     marginTop: 32,

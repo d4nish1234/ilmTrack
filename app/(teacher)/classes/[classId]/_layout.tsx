@@ -29,8 +29,9 @@ export default function ClassDetailLayout() {
         name="edit"
         options={{
           title: 'Edit Class',
-          ...sheetOptions,
-          ...headerButtons({ right: () => <HeaderClose /> }),
+          // An edit screen, pushed (see "Edit screens"); the screen swaps in
+          // the guarded back button once loaded.
+          ...headerButtons({ left: () => <HeaderBack /> }),
         }}
       />
       <Stack.Screen

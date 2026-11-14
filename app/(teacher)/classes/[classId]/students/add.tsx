@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../../src/contexts/AuthContext';
 import { createStudent, linkExistingStudentToClass } from '../../../../../src/services/student.service';
 import { getClass } from '../../../../../src/services/class.service';
-import { AppSnackbar, Button, Input, Tappable, SheetFooter } from '../../../../../src/components/common';
+import { AppSnackbar, Button, Input, Tappable, SheetFooter, useFinish, useUnsavedChanges } from '../../../../../src/components/common';
 import { firestore } from '../../../../../src/config/firebase';
 import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { Student, User } from '../../../../../src/types';
@@ -122,6 +122,16 @@ export default function AddStudentScreen() {
     },
   });
 
+  // After adding, close the sheet (see useFinish); a new student waits 2s so
+  // the "invite sent" message can be read.
+  const [leaveDelay, setLeaveDelay] = useState(0);
+  const { done, finish } = useFinish(() => router.back(), leaveDelay);
+  // Closing part-way through asks first (the X and a drag down both): past the
+  // email step, or with something typed.
+  const changed =
+    step !== 'email' || emailForm.formState.isDirty || studentForm.formState.isDirty;
+  useUnsavedChanges(!done && changed);
+
   const { fields, append, remove } = useFieldArray({
     control: studentForm.control,
     name: 'parents',
@@ -203,7 +213,7 @@ export default function AddStudentScreen() {
 
     try {
       await linkExistingStudentToClass(selectedStudentId, classId);
-      router.back();
+      finish();
     } catch (err: any) {
       console.error('Error linking student:', err);
       if (err.message?.includes('already in this class')) {
@@ -229,7 +239,8 @@ export default function AddStudentScreen() {
       });
       const parentNames = (data.parents || []).map((p) => p.firstName).join(' & ');
       setSuccess(`Student added! Invite sent to ${parentNames}`);
-      setTimeout(() => router.back(), 2000);
+      setLeaveDelay(2000);
+      finish();
     } catch (err: any) {
       console.error('Error creating student:', err);
       setError('Failed to add student. Please try again.');
@@ -320,9 +331,6 @@ export default function AddStudentScreen() {
               loading={loading}
             >
               Continue
-            </Button>
-            <Button mode="outlined" onPress={() => router.back()}>
-              Cancel
             </Button>
           </SheetFooter>
         </KeyboardAvoidingView>
