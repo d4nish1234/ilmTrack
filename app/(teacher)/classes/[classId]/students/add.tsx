@@ -285,7 +285,7 @@ export default function AddStudentScreen() {
   // Step 1: Email lookup
   if (step === 'email') {
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <KeyboardAvoidingView
           style={styles.keyboardView}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -335,7 +335,7 @@ export default function AddStudentScreen() {
   // Step 2: Select existing or add new
   if (step === 'select-or-add') {
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.scrollContent}>
           <Text variant={typography.h3} style={styles.stepTitle}>
             Existing Children Found
@@ -417,7 +417,7 @@ export default function AddStudentScreen() {
 
   // Step 3: Add new student form
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <KeyboardAvoidingView
         style={styles.keyboardView}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

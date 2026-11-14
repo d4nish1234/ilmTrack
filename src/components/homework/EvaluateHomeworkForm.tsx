@@ -139,7 +139,7 @@ export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkForm
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <KeyboardAwareScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}

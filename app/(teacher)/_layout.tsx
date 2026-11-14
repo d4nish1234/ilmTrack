@@ -1,10 +1,9 @@
 import { Tabs, router, useSegments } from 'expo-router';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SelectedClassProvider } from '../../src/contexts/SelectedClassContext';
 import { useOrganizations } from '../../src/contexts/OrganizationContext';
 import { TimeClockProvider } from '../../src/contexts/TimeClockContext';
 import { colors } from '../../src/constants/theme';
-import { headerOptions } from '../../src/components/common';
+import { headerOptions, tabIcon } from '../../src/components/common';
 
 /**
  * Organization screens shown without the tab bar, so the action pinned to
@@ -40,15 +39,7 @@ export default function TeacherLayout() {
             name="classes"
             options={{
               title: 'Classes',
-              // Cast: @expo/vector-icons' types predate React Native 0.88's ColorValue;
-              // tab colours are always strings here.
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons
-                  name="google-classroom"
-                  size={size}
-                  color={color as string}
-                />
-              ),
+              tabBarIcon: tabIcon('school'),
               headerShown: false,
             }}
             listeners={{
@@ -64,9 +55,7 @@ export default function TeacherLayout() {
               // Only for people who administer an organization.
               href: organizations.length > 0 ? undefined : null,
               tabBarStyle: hideTabBar ? { display: 'none' } : undefined,
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons name="office-building" size={size} color={color as string} />
-              ),
+              tabBarIcon: tabIcon('office-building'),
               headerShown: false,
             }}
           />
@@ -75,9 +64,7 @@ export default function TeacherLayout() {
             options={{
               title: 'Settings',
               headerShown: false,
-              tabBarIcon: ({ color, size }) => (
-                <MaterialCommunityIcons name="cog" size={size} color={color as string} />
-              ),
+              tabBarIcon: tabIcon('cog'),
             }}
           />
         </Tabs>

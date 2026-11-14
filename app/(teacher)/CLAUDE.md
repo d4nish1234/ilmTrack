@@ -30,7 +30,7 @@ Anything that slides up over a screen (Add Homework, Evaluate, Add Attendance, t
 - **Route options:** `...sheetOptions, ...headerButtons({ right: () => <HeaderClose /> })` in the layout (all three in `components/common`). On iOS that's a full-height form sheet with the grabber line, dragged down to close; Android gets a full-screen modal (closed by the X or back). In the layout, not the screen, so the X is there while it loads.
 - **The X is top right**; nothing on the left.
 - **Scroll views start below the header:** on iOS a form sheet's header sits over its content, so the sheet's main ScrollView (or KeyboardAwareScrollView) sets `contentInsetAdjustmentBehavior="automatic"`. Without it the first lines hide under the header. A sheet's content is always in a scroll view for this reason, even a short form.
-- **Its buttons are pinned to the bottom** in a `SheetFooter`, after the ScrollView (inside the KeyboardAvoidingView if there is one): the main action and Cancel, or Close. Section buttons inside the page (Edit Class's Save Changes, Reports' generate buttons) stay where they are.
+- **Its buttons are pinned to the bottom** in a `SheetFooter`, after the ScrollView (inside the KeyboardAvoidingView if there is one). The footer runs to the screen's bottom edge and takes the home-indicator space itself, so the sheet's SafeAreaView uses `edges={[]}`; with `edges={['bottom']}` the scrolling content shows through below the buttons: the main action and Cancel, or Close. Section buttons inside the page (Edit Class's Save Changes, Reports' generate buttons) stay where they are.
 - **Unsaved work:** a sheet that can lose work uses `useUnsavedChanges`; a drag can't close a sheet whose removal is prevented, so it asks first like the X does.
 
 ## Headers
