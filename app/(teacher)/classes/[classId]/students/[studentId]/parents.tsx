@@ -15,7 +15,7 @@ import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../../../src/contexts/AuthContext';
 import { getStudent, updateStudent, backfillParentUserIds, getParentUserIds } from '../../../../../../src/services/student.service';
-import { Button, Input, LoadingSpinner, AppSnackbar, HeaderBack, headerButtons } from '../../../../../../src/components/common';
+import { Button, Input, LoadingSpinner, AppSnackbar, HeaderBack, headerButtons, useFinish } from '../../../../../../src/components/common';
 import { firestore } from '../../../../../../src/config/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { Student, Parent } from '../../../../../../src/types';
@@ -52,6 +52,9 @@ export default function EditParentsScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  // After saving, go back (see useFinish); with a message, after 2s to read it.
+  const [leaveDelay, setLeaveDelay] = useState(0);
+  const { finish } = useFinish(() => router.back(), leaveDelay);
 
   const { control, handleSubmit, reset } = useForm<FormData>({
     resolver: yupResolver(schema),
@@ -164,10 +167,9 @@ export default function EditParentsScreen() {
       }
       if (messages.length > 0) {
         setSuccess(messages.join('. '));
-        setTimeout(() => router.back(), 2000);
-      } else {
-        router.back();
+        setLeaveDelay(2000);
       }
+      finish();
     } catch (err: any) {
       console.error('Error updating parents:', err);
       setError('Failed to update parents. Please try again.');
