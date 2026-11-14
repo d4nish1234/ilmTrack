@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getStudent, updateStudent, deleteStudent } from '../../../../../../src/services/student.service';
 import { Button, Input, LoadingSpinner, AppSnackbar } from '../../../../../../src/components/common';
 import { Student } from '../../../../../../src/types';
-import { colors, fontWeight, radius, spacing, typography } from '../../../../../../src/constants/theme';
+import { colors, fontWeight, radius, spacing, typography, headerButtonColor } from '../../../../../../src/constants/theme';
 
 const schema = yup.object({
   firstName: yup.string().required('First name is required'),
@@ -137,7 +137,7 @@ export default function EditStudentScreen() {
           headerLeft: () => (
             <IconButton
               icon="arrow-left"
-              iconColor={colors.onPrimary}
+              iconColor={headerButtonColor}
               size={24}
               style={{ margin: 0 }}
               onPress={() => router.back()}

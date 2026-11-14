@@ -7,7 +7,7 @@ import { subscribeToStudents, subscribeToStudentsAsAdmin } from '../../../../src
 import { AddButton, LoadingSpinner, Tappable } from '../../../../src/components/common';
 import { useAuth } from '../../../../src/contexts/AuthContext';
 import { Class, Student } from '../../../../src/types';
-import { colors, fontWeight, spacing, typography } from '../../../../src/constants/theme';
+import { colors, fontWeight, spacing, typography, headerButtonColor } from '../../../../src/constants/theme';
 
 export default function ClassDetailScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
@@ -111,7 +111,7 @@ export default function ClassDetailScreen() {
               anchor={
                 <IconButton
                   icon="dots-vertical"
-                  iconColor={colors.onPrimary}
+                  iconColor={headerButtonColor}
                   size={24}
                   style={{ margin: 0 }}
                   onPress={openMenu}

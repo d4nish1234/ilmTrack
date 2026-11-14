@@ -10,7 +10,7 @@ import { firestore } from '../../src/config/firebase';
 import { doc, getDoc, QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { getAttendancePaginatedForParent } from '../../src/services/attendance.service';
 import { format } from 'date-fns';
-import { colors, spacing, statusColor, typography } from '../../src/constants/theme';
+import { colors, spacing, statusColor, typography, headerButtonColor } from '../../src/constants/theme';
 
 // Deduplicate students by name (same child in multiple classes)
 function deduplicateStudentsByName(students: Student[]): Student[] {
@@ -127,7 +127,7 @@ export default function ParentAttendanceScreen() {
       headerRight: () => (
         <IconButton
           icon="refresh"
-          iconColor={colors.onPrimary}
+          iconColor={headerButtonColor}
           size={24}
           onPress={onRefresh}
           disabled={refreshing}

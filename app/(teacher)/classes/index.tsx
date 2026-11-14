@@ -33,7 +33,7 @@ import {
   toggleAttendance,
 } from '../../../src/services/attendance.service';
 import { getInvitedTeacherIds } from '../../../src/services/student.service';
-import { colors, fontSize, fontWeight, radius, spacing, statusColor, statusSoftColor, typography } from '../../../src/constants/theme';
+import { colors, fontSize, fontWeight, radius, spacing, statusColor, statusSoftColor, typography, headerButtonColor } from '../../../src/constants/theme';
 
 interface TodayAttendance {
   [studentId: string]: AttendanceStatus | null;
@@ -378,7 +378,7 @@ export default function ClassesScreen() {
           headerRight: () => (
             <IconButton
               icon="refresh"
-              iconColor={colors.onPrimary}
+              iconColor={headerButtonColor}
               size={24}
               onPress={handleRefresh}
               disabled={refreshing}

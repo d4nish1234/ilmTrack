@@ -1,6 +1,6 @@
 import { Stack, router } from 'expo-router';
 import { IconButton } from 'react-native-paper';
-import { colors, headerOptions } from '../../../../../../../src/constants/theme';
+import { headerOptions, headerButtonColor } from '../../../../../../../src/constants/theme';
 
 export default function HomeworkLayout() {
   return (
@@ -17,7 +17,7 @@ export default function HomeworkLayout() {
           headerLeft: () => (
             <IconButton
               icon="arrow-left"
-              iconColor={colors.onPrimary}
+              iconColor={headerButtonColor}
               size={24}
               style={{ margin: 0 }}
               onPress={() => router.back()}

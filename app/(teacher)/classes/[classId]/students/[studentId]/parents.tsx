@@ -20,7 +20,7 @@ import { firestore } from '../../../../../../src/config/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { Student, Parent } from '../../../../../../src/types';
 import { unlinkParentsFromStudent } from '../../../../../../src/utils/parentLinkCleanup';
-import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../../../../../src/constants/theme';
+import { colors, fontSize, fontWeight, radius, spacing, typography, headerButtonColor } from '../../../../../../src/constants/theme';
 
 const parentSchema = yup.object({
   firstName: yup.string().required('First name is required'),
@@ -220,7 +220,7 @@ export default function EditParentsScreen() {
           headerLeft: () => (
             <IconButton
               icon="arrow-left"
-              iconColor={colors.onPrimary}
+              iconColor={headerButtonColor}
               size={24}
               style={{ margin: 0 }}
               onPress={() => router.back()}

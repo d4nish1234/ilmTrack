@@ -13,7 +13,7 @@ import { AppSnackbar, Button, Input, Tappable } from '../common';
 import { SurahAyahInput, SurahAyahSelection } from './SurahAyahInput';
 import { surahAyahRangeProblem } from '../../data/quranSurahs';
 import { Student } from '../../types';
-import { colors, fontSize, radius, spacing, typography } from '../../constants/theme';
+import { colors, fontSize, radius, spacing, typography, headerButtonColor } from '../../constants/theme';
 
 const schema = yup.object({
   title: yup.string().required('Title is required'),
@@ -201,7 +201,7 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
             <View ref={menuAnchorRef}>
               <IconButton
                 icon="dots-vertical"
-                iconColor={colors.onPrimary}
+                iconColor={headerButtonColor}
                 size={24}
                 onPress={openMenu}
                 style={styles.headerButton}

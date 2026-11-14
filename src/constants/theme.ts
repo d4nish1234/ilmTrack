@@ -203,11 +203,19 @@ export const spacing = {
   xl: 24,
 } as const;
 
-/** Every stack's header: the brand colour with white text. Spread into screenOptions. */
+/**
+ * Buttons in the header (back, refresh, ⋮). From iOS 26 they sit on light
+ * glass, which iOS draws black, so every header button is black there to
+ * match. Android and older iOS have no glass: white on the brand colour.
+ */
+const liquidGlass = Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 26;
+export const headerButtonColor = liquidGlass ? '#000000' : colors.onPrimary;
+
+/** Every stack's header: the brand colour with a white title. Spread into screenOptions. */
 export const headerOptions = {
   headerStyle: { backgroundColor: colors.brand },
-  headerTintColor: colors.onPrimary,
-  headerTitleStyle: { fontWeight: fontWeight.semibold },
+  headerTintColor: headerButtonColor,
+  headerTitleStyle: { fontWeight: fontWeight.semibold, color: colors.onPrimary },
 } as const;
 
 /**

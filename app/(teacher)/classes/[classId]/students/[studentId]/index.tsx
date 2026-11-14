@@ -9,7 +9,7 @@ import { useAuth } from '../../../../../../src/contexts/AuthContext';
 import { LoadingSpinner, Button } from '../../../../../../src/components/common';
 import { Student, Homework, Attendance, Parent } from '../../../../../../src/types';
 import { format } from 'date-fns';
-import { colors, fontSize, spacing, statusColor, typography } from '../../../../../../src/constants/theme';
+import { colors, fontSize, spacing, statusColor, typography, headerButtonColor } from '../../../../../../src/constants/theme';
 
 interface ParentDisplayInfo {
   firstName: string;
@@ -149,7 +149,7 @@ export default function StudentDetailScreen() {
           headerLeft: () => (
             <IconButton
               icon="arrow-left"
-              iconColor={colors.onPrimary}
+              iconColor={headerButtonColor}
               size={24}
               onPress={() => router.back()}
               style={styles.headerButton}
@@ -163,7 +163,7 @@ export default function StudentDetailScreen() {
               anchor={
                 <IconButton
                   icon="dots-vertical"
-                  iconColor={colors.onPrimary}
+                  iconColor={headerButtonColor}
                   size={24}
                   onPress={openMenu}
                   style={styles.headerButton}

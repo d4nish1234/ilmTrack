@@ -123,6 +123,9 @@ const styles = StyleSheet.create({
   search: {
     marginHorizontal: spacing.lg,
     marginBottom: spacing.sm,
+    // Paper fills a Searchbar with the card colour, white on this white
+    // screen; grey like the Classes search so the box shows.
+    backgroundColor: colors.surface,
   },
   label: {
     textAlign: 'left',

@@ -22,7 +22,7 @@ import {
   type StatusTone,
   type WorkedTimes,
 } from '../../utils/shiftSheet';
-import { colors, fontWeight, radius, spacing, typography } from '../../constants/theme';
+import { colors, fontWeight, radius, spacing, typography, headerButtonColor } from '../../constants/theme';
 
 interface ShiftSheetProps {
   title: string;
@@ -318,7 +318,7 @@ export function ShiftSheet({
           headerLeft: () => (
             <IconButton
               icon="close"
-              iconColor={colors.onPrimary}
+              iconColor={headerButtonColor}
               size={24}
               style={styles.close}
               onPress={() => router.back()}

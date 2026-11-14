@@ -38,7 +38,7 @@ import {
   buildHomeworkRows,
   generateHomeworkHtml,
 } from '../../../../src/utils/reportUtils';
-import { colors, fontWeight, radius, spacing, typography } from '../../../../src/constants/theme';
+import { colors, fontWeight, radius, spacing, typography, headerButtonColor } from '../../../../src/constants/theme';
 
 const ATTENDANCE_COLUMNS: ReportColumn[] = [
   { key: 'date', label: 'Date', width: 100, align: 'left' },
@@ -284,7 +284,7 @@ export default function ReportsScreen() {
           headerLeft: () => (
             <IconButton
               icon="close"
-              iconColor={colors.onPrimary}
+              iconColor={headerButtonColor}
               size={24}
               style={{ margin: 0 }}
               onPress={() => router.back()}

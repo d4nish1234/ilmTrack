@@ -20,7 +20,7 @@ import type { OrgTeacher, TimeEntry, TimekeepingSettings, WeekSchedule } from '.
 import { currentWeekStart, formatTime, shiftWeek, todayIn, weekDates } from '../../../src/utils/timekeeping';
 import { clockedInNow, timesheetRows, workedOfScheduled } from '../../../src/utils/timesheet';
 import { gridDates, weekRangeLabel, type GridCell } from '../../../src/utils/weekGrid';
-import { colors, fontWeight, spacing, typography } from '../../../src/constants/theme';
+import { colors, fontWeight, spacing, typography, headerButtonColor } from '../../../src/constants/theme';
 
 function deviceTimezone(): string {
   try {
@@ -319,7 +319,7 @@ export default function TimekeepingScreen() {
             anchor={
               <IconButton
                 icon="dots-vertical"
-                iconColor={colors.onPrimary}
+                iconColor={headerButtonColor}
                 size={24}
                 style={{ margin: 0 }}
                 onPress={openMenu}
