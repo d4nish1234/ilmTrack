@@ -223,6 +223,54 @@ never from the caller's own user profile. `users/{uid}.adminClassIds` and
 - A co-teacher may update a class but not its `teacherId`, `admins` or
   `adminUserIds`.
 
+## Running locally
+
+Local Firebase (Auth, Firestore, Cloud Functions, with `firestore.rules`) and
+a made-up demo school, for development, demos and screen recordings.
+ilmtrack-admin connects to the same emulators (`npm run dev:local` there).
+
+```bash
+npm run emulators     # terminal 1. Emulator UI: http://127.0.0.1:4000
+npm run seed:demo     # wipe the local data and load the demo school
+npm run start:local   # the app, connected to the emulators
+```
+
+- **Project `demo-ilmtrack`, never production.** `.firebaserc` defaults to
+  production, so `scripts/emulators.sh` always passes `--project
+  demo-ilmtrack`. A `demo-` project has no cloud side: anything not emulated
+  fails rather than reaching prod. `seed-demo.mjs` refuses any other id.
+- **Email is blanked by `functions/.env.local`** (gitignored). `functions/.env`
+  holds the real Resend key; the emulator loads `.env.local` on top, and
+  `sendEmail` returns early when the key is empty. `firebase deploy` never
+  reads `.env.local`. `emulators.sh` refuses to start if the file is missing.
+- **`start:local` sets the emulator flag and project id on the command line**,
+  not in `.env`. Expo never overrides a variable already set, and EAS builds
+  take theirs from `eas.json`/EAS secrets (local `.env` is gitignored, so it is
+  not uploaded either). Never put `EXPO_PUBLIC_USE_EMULATOR` in `.env` or
+  `eas.json`: a build carrying it would point every user at `127.0.0.1`.
+  Metro caches inlined env values, so `start:local` passes `--clear`; do the
+  same with `npx expo start --clear` when going back to production locally.
+- **Demo accounts**, all password `demo1234`, all on `example.com`:
+  `maryam.siddiqui@` (org owner, also teaches), `yusuf.rahman@`,
+  `aisha.karim@`, `ibrahim.hassan@` (teachers), `sana.malik@` (tutor, no
+  org), `omar.ahmed@` (parent of two). The seed prints the full cast.
+- **Timekeeping is seeded** in the machine's timezone: four past weeks of
+  shifts with finished entries (a few missed), this week and next. The shift
+  location is the iOS Simulator's default (Features > Location > Apple), so
+  Start shift passes the location check there.
+- **A physical phone** needs your Mac's LAN IP: run with
+  `EXPO_PUBLIC_EMULATOR_HOST=192.168.x.x npm run start:local`. `firebase.json`
+  already binds the emulators to `0.0.0.0`.
+- **The seed writes fixtures, not features.** It writes documents in the
+  shapes the app and functions produce; everything you do afterwards runs
+  through the real app and functions. With functions running, the seed's
+  writes fire the real triggers (invite emails, enrollment backfill,
+  `syncClassAdminUserIds`). `closeFinishedShiftsJob` is a schedule, which the
+  emulator does not run.
+- Data is saved to `.emulator-data/` (gitignored) on Ctrl+C and reloaded on
+  the next start. Requires Java 21+; the script finds one via
+  `/usr/libexec/java_home`.
+
 ## Releases
 
 **When asked to "push a release", ask whether `version` should be bumped before

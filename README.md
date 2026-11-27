@@ -247,34 +247,31 @@ firebase deploy --only functions
 
 ## Testing with Firebase Emulators
 
-You can run the app against local Firebase emulators instead of production — useful for testing without affecting real data.
-
-### 1. Enable emulator mode
-
-In your `.env`, set:
-
-```env
-EXPO_PUBLIC_USE_EMULATOR=true
-# Physical device: set this to your machine's LAN IP (e.g. 192.168.1.5)
-# Simulator: leave as 127.0.0.1
-EXPO_PUBLIC_EMULATOR_HOST=127.0.0.1
-```
-
-### 2. Start emulators and the app
+You can run the app against local Firebase emulators, loaded with a made-up demo school, instead of production. Useful for testing, demos and screen recordings.
 
 ```bash
-# Terminal 1 — start Firebase emulators
-firebase emulators:start --only auth,firestore,functions
-
-# Terminal 2 — start Expo
-npm run start -- --clear
+npm run emulators     # Terminal 1: Auth, Firestore and Functions, on project demo-ilmtrack
+npm run seed:demo     # Terminal 2: wipe local data and load the demo school
+npm run start:local   # the app, connected to the emulators
 ```
 
-The emulator UI (Firestore browser, Auth users, Function logs) is at `http://127.0.0.1:4000`.
+Sign in as any demo account, for example `yusuf.rahman@example.com` (teacher) or `omar.ahmed@example.com` (parent). Every password is `demo1234`, and the seed prints the full list. The emulator UI (Firestore browser, Auth users, function logs) is at `http://127.0.0.1:4000`.
 
-> **Physical device:** find your machine's LAN IP with `ifconfig | grep "inet "` and set it as `EXPO_PUBLIC_EMULATOR_HOST`.
+**Your `.env` does not change.** `start:local` sets `EXPO_PUBLIC_USE_EMULATOR` and the project id on the command line. Do not put `EXPO_PUBLIC_USE_EMULATOR=true` in `.env` or `eas.json`: a build that carries it would point every user at `127.0.0.1`.
 
-> **Back to production:** set `EXPO_PUBLIC_USE_EMULATOR=false` (or remove it) and restart Metro with `--clear`. Production is never touched when the flag is absent or false.
+**No real email.** `functions/.env.local` (gitignored, local only) blanks the Resend key for the emulator. `npm run emulators` refuses to start without it. If it is missing, create it with:
+
+```env
+RESEND_API_KEY=
+RESEND_FROM_EMAIL=
+ADMIN_EMAIL=
+```
+
+> **Physical device:** find your machine's LAN IP with `ifconfig | grep "inet "` and run `EXPO_PUBLIC_EMULATOR_HOST=<that IP> npm run start:local`.
+
+> **Back to production:** stop Metro and run `npx expo start --clear`. The `--clear` drops the cached emulator settings.
+
+More detail, including what the seed contains and why it is safe, is in "Running locally" in `CLAUDE.md`.
 
 ### Running unit tests (emulator required for rules/cleanup tests)
 

@@ -4,6 +4,9 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
+    "start:local": "EXPO_PUBLIC_USE_EMULATOR=true EXPO_PUBLIC_FIREBASE_PROJECT_ID=demo-ilmtrack expo start --clear",
+    "emulators": "sh scripts/emulators.sh",
+    "seed:demo": "node scripts/seed-demo.mjs",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
