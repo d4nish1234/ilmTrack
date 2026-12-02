@@ -16,7 +16,7 @@
       "Bash(done)",
       "Bash(firebase --version)",
       "Bash(firebase emulators:start --only firestore --project ilmtrack-test)",
-      "Bash(curl -s http://127.0.0.1:8080 -m 2 -o /dev/null -w \"%{http_code}\\\\n\")"
+      "Bash(curl -s http://127.0.0.1:8280 -m 2 -o /dev/null -w \"%{http_code}\\\\n\")"
     ]
   }
 }

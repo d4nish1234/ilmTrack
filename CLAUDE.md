@@ -170,8 +170,12 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   isn't a button, list row or chip (never `TouchableOpacity`), `DateField` and
   `TimeField` (`components/timekeeping`) for every date and time (on iOS a
   `PickerSheet`: the calendar or time wheel in a bottom sheet with Confirm /
-  Cancel; on Android the system dialog), `AppSnackbar` for
-  messages (not a one-button alert; in a sheet presented as a modal pass
+  Cancel; on Android the system dialog), `FormError` with
+  `useFormError(watch)` for the error from submitting a form (inline above the
+  main button, stays until a field changes; a snackbar is easy to miss and
+  times out), `AppSnackbar` for
+  confirmations and other messages (not a one-button alert; it rises above the
+  keyboard by itself; in a sheet presented as a modal pass
   `wrapInPortal={false}`, or the sheet hides it; inside a pop-up keep an
   alert, which shows above it),
   `HelpSheet` / `HelpLink`, `useUnsavedChanges`. Teacher and parent share
@@ -230,11 +234,17 @@ a made-up demo school, for development, demos and screen recordings.
 ilmtrack-admin connects to the same emulators (`npm run dev:local` there).
 
 ```bash
-npm run emulators     # terminal 1. Emulator UI: http://127.0.0.1:4000
+npm run emulators     # terminal 1. Emulator UI: http://127.0.0.1:4200
 npm run seed:demo     # wipe the local data and load the demo school
-npm run start:local   # the app, connected to the emulators
+npm run start:local   # the app, connected to the emulators (Metro on 8082)
 ```
 
+- **Own ports, so other projects' emulators can run alongside:** Auth 9299,
+  Firestore 8280, Functions 5201, UI 4200, hub 4402, logging 4502 (set in
+  `firebase.json`), and Metro 8082 for `start:local`. They are also written
+  in `src/config/firebase.ts`, `scripts/seed-demo.mjs`, the tests (`tests/`,
+  `functions/tests/`), and ilmtrack-admin (`src/lib/firebase-admin.ts`,
+  `firebase-client.ts`, `scripts/`, `tests/`). Change them all together.
 - **Project `demo-ilmtrack`, never production.** `.firebaserc` defaults to
   production, so `scripts/emulators.sh` always passes `--project
   demo-ilmtrack`. A `demo-` project has no cloud side: anything not emulated

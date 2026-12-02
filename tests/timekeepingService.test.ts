@@ -4,7 +4,7 @@
  * shifts a schedule template wrote: editing one makes that day the admin's
  * own, and deleting one is remembered so the template doesn't re-add it.
  *
- * Needs the Firestore emulator on 127.0.0.1:8080.
+ * Needs the Firestore emulator on 127.0.0.1:8280.
  */
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -40,7 +40,7 @@ const week = async (weekStart = WEEK) => (await getDoc(weekRef(weekStart))).data
 beforeAll(async () => {
   testEnv = await initializeTestEnvironment({
     projectId: 'ilmtrack-timekeeping-service-test',
-    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8280 },
   });
   holder.firestore = testEnv.authenticatedContext(ADMIN).firestore();
   svc = await import('../src/services/timekeeping.service');

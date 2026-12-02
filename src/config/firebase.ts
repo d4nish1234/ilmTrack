@@ -28,9 +28,9 @@ if (process.env.EXPO_PUBLIC_USE_EMULATOR === 'true') {
   // Use 10.0.2.2 on Android emulator (maps to host machine localhost),
   // or your machine's LAN IP when testing on a physical device.
   const host = process.env.EXPO_PUBLIC_EMULATOR_HOST || '127.0.0.1';
-  connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
-  connectFirestoreEmulator(firestore, host, 8080);
-  connectFunctionsEmulator(functions, host, 5001);
+  connectAuthEmulator(auth, `http://${host}:9299`, { disableWarnings: true });
+  connectFirestoreEmulator(firestore, host, 8280);
+  connectFunctionsEmulator(functions, host, 5201);
 }
 
 export { app, auth, firestore, functions };

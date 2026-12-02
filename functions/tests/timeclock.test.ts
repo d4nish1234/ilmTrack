@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import functionsTest from 'firebase-functions-test';
 
 const PROJECT_ID = 'ilmtrack-functions-test';
-const EMULATOR = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
+const EMULATOR = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8280';
 process.env.FIRESTORE_EMULATOR_HOST = EMULATOR;
 process.env.GCLOUD_PROJECT = PROJECT_ID;
 

@@ -39,8 +39,8 @@ const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 
 const PROJECT_ID = process.env.DEMO_PROJECT_ID || 'demo-ilmtrack';
 const HOST = '127.0.0.1';
-const FIRESTORE = `${HOST}:8080`;
-const AUTH = `${HOST}:9099`;
+const FIRESTORE = `${HOST}:8280`;
+const AUTH = `${HOST}:9299`;
 
 if (!PROJECT_ID.startsWith('demo-')) {
   console.error(`Refusing to seed "${PROJECT_ID}": the project id must start with "demo-".`);
@@ -520,7 +520,7 @@ async function main() {
   console.log(`  tutor, no org         ${T_SANA.email}`);
   console.log(`  parent                ${parentAccounts[0].email}   (two children)`);
   console.log(`  console super-admin   ${ADMIN.email}   (ilmtrack-admin only)`);
-  console.log('\nEmulator UI: http://127.0.0.1:4000');
+  console.log('\nEmulator UI: http://127.0.0.1:4200');
   process.exit(0);
 }
 

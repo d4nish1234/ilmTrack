@@ -6,7 +6,7 @@
  * function runs against real Firestore semantics (queries, arrayRemove, etc.)
  * without needing the production Firebase project.
  *
- * Run requirements: the firestore emulator must be running on 127.0.0.1:8080
+ * Run requirements: the firestore emulator must be running on 127.0.0.1:8280
  * (matches firebase.json).
  */
 import {
@@ -44,7 +44,7 @@ beforeAll(async () => {
     firestore: {
       rules: readFileSync('firestore.rules', 'utf8'),
       host: '127.0.0.1',
-      port: 8080,
+      port: 8280,
     },
   });
   // Pick any authenticated client — rules allow authenticated users to update
