@@ -12,7 +12,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { Button, Input, AppSnackbar } from '../../src/components/common';
+import { Button, Input, FormError, useFormError } from '../../src/components/common';
 import { UserRole } from '../../src/types';
 import { getAuthErrorMessage } from '../../src/utils/authErrors';
 import { getInvitedParentInfo } from '../../src/services/student.service';
@@ -40,11 +40,10 @@ type FormData = yup.InferType<typeof schema>;
 export default function SignupScreen() {
   const { signUp } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [role, setRole] = useState<UserRole>('parent');
   const [inviteFound, setInviteFound] = useState(false);
 
-  const { control, handleSubmit, setValue, getValues } = useForm<FormData>({
+  const { control, handleSubmit, setValue, getValues, watch } = useForm<FormData>({
     resolver: yupResolver(schema),
     defaultValues: {
       firstName: '',
@@ -54,6 +53,7 @@ export default function SignupScreen() {
       confirmPassword: '',
     },
   });
+  const [error, setError] = useFormError(watch);
 
   // Watch email field to check for invites when role is parent
   const emailValue = useWatch({ control, name: 'email' });
@@ -198,6 +198,7 @@ export default function SignupScreen() {
             autoComplete="password"
           />
 
+          <FormError message={error} />
           <Button onPress={handleSubmit(onSubmit)} loading={loading}>
             Create Account
           </Button>
@@ -211,7 +212,6 @@ export default function SignupScreen() {
         </View>
       </ScrollView>
 
-      <AppSnackbar message={error} onDismiss={() => setError(null)} />
     </KeyboardAvoidingView>
   );
 }

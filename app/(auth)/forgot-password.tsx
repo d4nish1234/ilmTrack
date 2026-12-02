@@ -12,7 +12,7 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { Button, Input, AppSnackbar } from '../../src/components/common';
+import { Button, Input, FormError, useFormError } from '../../src/components/common';
 import { getAuthErrorMessage } from '../../src/utils/authErrors';
 import { colors, fontWeight, spacing, typography } from '../../src/constants/theme';
 
@@ -28,15 +28,15 @@ type FormData = yup.InferType<typeof schema>;
 export default function ForgotPasswordScreen() {
   const { resetPassword } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const { control, handleSubmit } = useForm<FormData>({
+  const { control, handleSubmit, watch } = useForm<FormData>({
     resolver: yupResolver(schema),
     defaultValues: {
       email: '',
     },
   });
+  const [error, setError] = useFormError(watch);
 
   const onSubmit = async (data: FormData) => {
     setLoading(true);
@@ -103,6 +103,7 @@ export default function ForgotPasswordScreen() {
             autoComplete="email"
           />
 
+          <FormError message={error} />
           <Button onPress={handleSubmit(onSubmit)} loading={loading}>
             Send Reset Link
           </Button>
@@ -117,7 +118,6 @@ export default function ForgotPasswordScreen() {
         </View>
       </ScrollView>
 
-      <AppSnackbar message={error} onDismiss={() => setError(null)} />
     </KeyboardAvoidingView>
   );
 }
