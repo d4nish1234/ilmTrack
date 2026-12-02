@@ -289,7 +289,7 @@ counters on its servers and the production profile has `autoIncrement: true`.
 | `android.versionCode` | remote (EAS) | EAS, automatically |
 
 The `buildNumber: '5'` and `versionCode: 3` still sitting in `app.config.js`
-are **ignored** — EAS is actually on iOS **20** / Android **14**. EAS itself
+are **ignored**: EAS is far past them (iOS **35+** / Android **27+** as of December 2026). EAS itself
 warns they should be deleted from the config. They are not the version to bump;
 editing them does nothing. Verify anytime with:
 
@@ -334,22 +334,36 @@ review turnaround into anything time-sensitive.
 Mac with `eas build --local`, not an EAS cloud build, unless the user says cloud.
 
 ```bash
-eas build --local --profile production --platform ios     --output builds/ilmtrack-<version>.ipa
-eas build --local --profile production --platform android --output builds/ilmtrack-<version>.aab
+npm run build:ios       # → builds/ilmtrack-<version>-<date>-<time>.ipa
+npm run build:android   # → builds/ilmtrack-<version>-<date>-<time>.aab
 ```
 
-- **Firebase config comes from `.env`.** The EAS variables are all "Secret",
-  and local builds never receive Secret variables. That is why the production
-  profile in `eas.json` has no `env` block: anything set there wins over
-  `.env`, so the old `"@EXPO_PUBLIC_…"` entries went into the bundle as literal
-  text. Keep it that way, and check that `.env` has the production project
-  (`ilmtrack-f6c8c`) and no `EXPO_PUBLIC_USE_EMULATOR`.
+Always build through `scripts/build-store.sh` (what those run), never a bare
+`eas build --local`:
+
+- **A local build copies the project as git sees it**, so gitignored `.env`
+  and `google-services.json` are left behind, and EAS "Secret" variables (all
+  of ours) are never sent to local builds. A bare `eas build --local` therefore
+  ships with **no Firebase config at all**. The script loads `.env` into the
+  environment, points `GOOGLE_SERVICES_JSON` at the local file, and refuses to
+  run unless `.env` is on the production project (`ilmtrack-f6c8c`).
+- **It checks the result:** it unzips the build and looks for the production
+  project id in the JS bundle. If it is missing, the file is renamed
+  `*.BROKEN`; never upload that.
+- The production profile in `eas.json` must have **no `env` block**: values
+  there win over the environment (the old `"@EXPO_PUBLIC_…"` entries would go
+  into the bundle as literal text).
 - **Android** needs `JAVA_HOME` on JDK 17 (React Native's recommendation; the
   Firebase emulators use 21 separately) and `ANDROID_HOME` set. No emulator is
   needed.
 - **One build at a time.** iOS builds share the signing profiles in
-  `~/Library/MobileDevice`. Stopping `eas build` doesn't always stop the
-  Xcode or Gradle processes under it: check `pgrep -fl "xcodebuild|gradle"`.
+  `~/Library/MobileDevice`; the script refuses to start while another local
+  EAS build runs. Stopping `eas build` doesn't always stop the Xcode or Gradle
+  processes under it: check `pgrep -fl "xcodebuild|gradlew"` (an idle
+  `GradleDaemon` is fine).
+- **Only the last two builds per platform are kept.** After a good build, the
+  script moves older `.ipa` / `.aab` files (and any `.BROKEN` ones) to the
+  macOS Trash, so they can still be recovered from there.
 - `builds/` is gitignored. Build numbers still go up on EAS for every build,
   local and failed ones too, so gaps are normal.
 - **Uploads are by hand:** the `.ipa` goes into Apple's Transporter app, and the
