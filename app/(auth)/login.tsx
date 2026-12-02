@@ -2,12 +2,10 @@ import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   Linking,
 } from 'react-native';
 import { Text } from 'react-native-paper';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Link } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -59,72 +57,73 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardAwareScrollView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      bottomOffset={16}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
-        <View style={styles.header}>
-          <Text variant={typography.display} style={styles.title}>
-            ilmTrack
+      <View style={styles.header}>
+        <Text variant={typography.display} style={styles.title}>
+          ilmTrack
+        </Text>
+        <Text variant={typography.caption} style={styles.byLine}>
+          by{' '}
+          <Text
+            style={styles.byLineLink}
+            onPress={() => Linking.openURL('https://youngmomins.com')}
+          >
+            Young Momins
           </Text>
-          <Text variant={typography.caption} style={styles.byLine}>
-            by{' '}
-            <Text
-              style={styles.byLineLink}
-              onPress={() => Linking.openURL('https://youngmomins.com')}
-            >
-              Young Momins
-            </Text>
-          </Text>
-          <Text variant={typography.bodyLarge} style={styles.subtitle}>
-            Sign in to continue
-          </Text>
-        </View>
+        </Text>
+        <Text variant={typography.bodyLarge} style={styles.subtitle}>
+          Sign in to continue
+        </Text>
+      </View>
 
-        <View style={styles.form}>
-          <Input
-            control={control}
-            name="email"
-            label="Email"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-          />
+      <View style={styles.form}>
+        <Input
+          control={control}
+          name="email"
+          label="Email"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+        />
 
-          <Input
-            control={control}
-            name="password"
-            label="Password"
-            secureTextEntry
-            autoComplete="password"
-          />
+        <Input
+          control={control}
+          name="password"
+          label="Password"
+          secureTextEntry
+          autoComplete="password"
+        />
 
-          <FormError message={formError} />
-          <Button onPress={handleSubmit(onSubmit)} loading={loading}>
-            Sign In
-          </Button>
+        <FormError message={formError} />
+        <Button onPress={handleSubmit(onSubmit)} loading={loading}>
+          Sign In
+        </Button>
 
-          <Link href="/(auth)/forgot-password" asChild>
-            <Button mode="text">Forgot Password?</Button>
-          </Link>
-        </View>
+        <Link href="/(auth)/forgot-password" asChild>
+          <Button mode="text">Forgot Password?</Button>
+        </Link>
+      </View>
 
-        <View style={styles.footer}>
-          <Text variant={typography.body}>Don&apos;t have an account?</Text>
-          <Link href="/(auth)/signup" asChild>
-            <Button mode="text">Sign Up</Button>
-          </Link>
-        </View>
-      </ScrollView>
-
-    </KeyboardAvoidingView>
+      <View style={styles.footer}>
+        <Text variant={typography.body}>Don&apos;t have an account?</Text>
+        <Link href="/(auth)/signup" asChild>
+          <Button mode="text">Sign Up</Button>
+        </Link>
+      </View>
+    </KeyboardAwareScrollView>
   );
 }
+
+// Raises the logo and form above the middle of the screen. The form is centred
+// with the footer, so adding LIFT below the form and below the content moves
+// the logo and form up by LIFT and leaves the footer where it was.
+const LIFT = 40;
 
 const styles = StyleSheet.create({
   container: {
@@ -135,6 +134,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     padding: spacing.xl,
+    paddingBottom: spacing.xl + LIFT,
   },
   header: {
     alignItems: 'center',
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   form: {
-    marginBottom: spacing.xl,
+    marginBottom: spacing.xl + LIFT,
   },
   footer: {
     alignItems: 'center',

@@ -2,11 +2,9 @@ import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   } from 'react-native';
 import { Text } from 'react-native-paper';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Link } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -74,53 +72,53 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardAwareScrollView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      bottomOffset={16}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
-        <View style={styles.header}>
-          <Text variant={typography.h1} style={styles.title}>
-            Reset Password
-          </Text>
-          <Text variant={typography.bodyLarge} style={styles.subtitle}>
-            Enter your email address and we&apos;ll send you a link to reset your
-            password.
-          </Text>
-        </View>
+      <View style={styles.header}>
+        <Text variant={typography.h1} style={styles.title}>
+          Reset Password
+        </Text>
+        <Text variant={typography.bodyLarge} style={styles.subtitle}>
+          Enter your email address and we&apos;ll send you a link to reset your
+          password.
+        </Text>
+      </View>
 
-        <View style={styles.form}>
-          <Input
-            control={control}
-            name="email"
-            label="Email"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-          />
+      <View style={styles.form}>
+        <Input
+          control={control}
+          name="email"
+          label="Email"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+        />
 
-          <FormError message={formError} />
-          <Button onPress={handleSubmit(onSubmit)} loading={loading}>
-            Send Reset Link
+        <FormError message={formError} />
+        <Button onPress={handleSubmit(onSubmit)} loading={loading}>
+          Send Reset Link
+        </Button>
+      </View>
+
+      <View style={styles.footer}>
+        <Link href="/(auth)/login" asChild>
+          <Button mode="text" icon="arrow-left">
+            Back to Sign In
           </Button>
-        </View>
-
-        <View style={styles.footer}>
-          <Link href="/(auth)/login" asChild>
-            <Button mode="text" icon="arrow-left">
-              Back to Sign In
-            </Button>
-          </Link>
-        </View>
-      </ScrollView>
-
-    </KeyboardAvoidingView>
+        </Link>
+      </View>
+    </KeyboardAwareScrollView>
   );
 }
+
+// Raises the screen above the middle by LIFT, as on sign in (login.tsx). The
+// content is centred, so extra padding below it moves it up by half that.
+const LIFT = 40;
 
 const styles = StyleSheet.create({
   container: {
@@ -131,13 +129,14 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     padding: spacing.xl,
+    paddingBottom: spacing.xl + 2 * LIFT,
   },
   header: {
     marginBottom: 32,
   },
   title: {
     fontWeight: fontWeight.bold,
-    color: colors.text,
+    color: colors.primary,
     marginBottom: spacing.sm,
   },
   subtitle: {

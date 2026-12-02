@@ -395,6 +395,7 @@ Always build through `scripts/build-store.sh` (what those run), never a bare
 
 ## Common Gotchas
 - A text field with a floating `label` goes through `Input` (`components/common`). If it has to be Paper's `TextInput` directly and also has a `placeholder`, spread `usePlaceholderAfterLabel(placeholder)` into it, as `ShiftSheet` does. Paper shows the placeholder 50ms after focus, while the label is still moving up, so the hint appears before the animation finishes. Use a placeholder only for a real hint (`e.g., Math 101`), never to repeat the label.
+- A screen whose form is centred vertically (sign in, sign up, reset password) scrolls in `KeyboardAwareScrollView` (react-native-keyboard-controller), not `KeyboardAvoidingView`. The avoiding view shrinks the screen when the keyboard opens, so the centred form jumps up while the field's label is still animating; the aware scroll view leaves the layout alone and only scrolls, in step with the keyboard, if the field would be covered.
 - `orderBy` removed from Firestore queries to avoid composite indexes; sorting is done client-side
 - When creating student/homework/attendance docs, always include `parentUserIds` and `invitedTeacherIds`
 - `homework`/`attendance` store `teacherId` = **the creator**, but `students` store the **class owner** (`add.tsx` fetches it deliberately). Any backfill that filters on `teacherId == classOwner` therefore silently misses everything a co-teacher authored — this caused 243 unreachable records; see `todo.md` #6. Filter on `classId` alone.

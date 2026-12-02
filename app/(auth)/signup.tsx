@@ -2,11 +2,9 @@ import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   } from 'react-native';
 import { Text, SegmentedButtons } from 'react-native-paper';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Link } from 'expo-router';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -113,105 +111,101 @@ export default function SignupScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardAwareScrollView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      bottomOffset={16}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
-        <View style={styles.header}>
-          <Text variant={typography.display} style={styles.title}>
-            ilmTrack
-          </Text>
-          <Text variant={typography.bodyLarge} style={styles.subtitle}>
-            Create your account
-          </Text>
-        </View>
+      <View style={styles.header}>
+        <Text variant={typography.display} style={styles.title}>
+          ilmTrack
+        </Text>
+        <Text variant={typography.bodyLarge} style={styles.subtitle}>
+          Create your account
+        </Text>
+      </View>
 
-        <View style={styles.form}>
-          <Text variant={typography.h4} style={styles.roleLabel}>
-            I am a:
-          </Text>
-          <SegmentedButtons
-            value={role}
-            onValueChange={(value) => setRole(value as UserRole)}
-            buttons={[
-              { value: 'parent', label: 'Parent' },
-              { value: 'teacher', label: 'Teacher' },
-            ]}
-            style={styles.segmentedButtons}
-          />
+      <View style={styles.form}>
+        <Text variant={typography.h4} style={styles.roleLabel}>
+          I am a:
+        </Text>
+        <SegmentedButtons
+          value={role}
+          onValueChange={(value) => setRole(value as UserRole)}
+          buttons={[
+            { value: 'parent', label: 'Parent' },
+            { value: 'teacher', label: 'Teacher' },
+          ]}
+          style={styles.segmentedButtons}
+        />
 
-          <View style={styles.nameRow}>
-            <View style={styles.nameField}>
-              <Input
-                control={control}
-                name="firstName"
-                label="First Name"
-                autoCapitalize="words"
-                autoComplete="name"
-              />
-            </View>
-            <View style={styles.nameField}>
-              <Input
-                control={control}
-                name="lastName"
-                label="Last Name"
-                autoCapitalize="words"
-                autoComplete="name"
-              />
-            </View>
+        <View style={styles.nameRow}>
+          <View style={styles.nameField}>
+            <Input
+              control={control}
+              name="firstName"
+              label="First Name"
+              autoCapitalize="words"
+              autoComplete="name"
+            />
           </View>
-
-          <Input
-            control={control}
-            name="email"
-            label="Email"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-          />
-
-          {role === 'parent' && inviteFound && (
-            <Text style={styles.inviteFound}>
-              ✓ We found your invitation! Your name has been pre-filled.
-            </Text>
-          )}
-
-          <Input
-            control={control}
-            name="password"
-            label="Password"
-            secureTextEntry
-            autoComplete="password"
-          />
-
-          <Input
-            control={control}
-            name="confirmPassword"
-            label="Confirm Password"
-            secureTextEntry
-            autoComplete="password"
-          />
-
-          <FormError message={formError} />
-          <Button onPress={handleSubmit(onSubmit)} loading={loading}>
-            Create Account
-          </Button>
+          <View style={styles.nameField}>
+            <Input
+              control={control}
+              name="lastName"
+              label="Last Name"
+              autoCapitalize="words"
+              autoComplete="name"
+            />
+          </View>
         </View>
 
-        <View style={styles.footer}>
-          <Text variant={typography.body}>Already have an account?</Text>
-          <Link href="/(auth)/login" asChild>
-            <Button mode="text">Sign In</Button>
-          </Link>
-        </View>
-      </ScrollView>
+        <Input
+          control={control}
+          name="email"
+          label="Email"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+        />
 
-    </KeyboardAvoidingView>
+        {role === 'parent' && inviteFound && (
+          <Text style={styles.inviteFound}>
+            ✓ We found your invitation! Your name has been pre-filled.
+          </Text>
+        )}
+
+        <Input
+          control={control}
+          name="password"
+          label="Password"
+          secureTextEntry
+          autoComplete="password"
+        />
+
+        <Input
+          control={control}
+          name="confirmPassword"
+          label="Confirm Password"
+          secureTextEntry
+          autoComplete="password"
+        />
+
+        <FormError message={formError} />
+        <Button onPress={handleSubmit(onSubmit)} loading={loading}>
+          Create Account
+        </Button>
+      </View>
+
+      <View style={styles.footer}>
+        <Text variant={typography.body}>Already have an account?</Text>
+        <Link href="/(auth)/login" asChild>
+          <Button mode="text">Sign In</Button>
+        </Link>
+      </View>
+    </KeyboardAwareScrollView>
   );
 }
 
