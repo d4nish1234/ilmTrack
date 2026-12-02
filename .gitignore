@@ -60,3 +60,6 @@ phase4.md
 
 # Local emulator data (npm run emulators saves here on exit)
 /.emulator-data/
+
+# Local store builds (.ipa / .aab)
+/builds/

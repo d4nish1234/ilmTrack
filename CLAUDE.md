@@ -328,12 +328,40 @@ unparseable version. A config mistake must never brick every install.
 change needs a store build and review. There is no way to hotfix. Factor the
 review turnaround into anything time-sensitive.
 
+### Store builds are built locally
+
+**"Prod build", "store build" or "release build" means a local build** on this
+Mac with `eas build --local`, not an EAS cloud build, unless the user says cloud.
+
+```bash
+eas build --local --profile production --platform ios     --output builds/ilmtrack-<version>.ipa
+eas build --local --profile production --platform android --output builds/ilmtrack-<version>.aab
+```
+
+- **Firebase config comes from `.env`.** The EAS variables are all "Secret",
+  and local builds never receive Secret variables. That is why the production
+  profile in `eas.json` has no `env` block: anything set there wins over
+  `.env`, so the old `"@EXPO_PUBLIC_…"` entries went into the bundle as literal
+  text. Keep it that way, and check that `.env` has the production project
+  (`ilmtrack-f6c8c`) and no `EXPO_PUBLIC_USE_EMULATOR`.
+- **Android** needs `JAVA_HOME` on JDK 17 (React Native's recommendation; the
+  Firebase emulators use 21 separately) and `ANDROID_HOME` set. No emulator is
+  needed.
+- **One build at a time.** iOS builds share the signing profiles in
+  `~/Library/MobileDevice`. Stopping `eas build` doesn't always stop the
+  Xcode or Gradle processes under it: check `pgrep -fl "xcodebuild|gradle"`.
+- `builds/` is gitignored. Build numbers still go up on EAS for every build,
+  local and failed ones too, so gaps are normal.
+- **Uploads are by hand:** the `.ipa` goes into Apple's Transporter app, and the
+  `.aab` goes to Play Console → Test and release → Create new release. Not
+  `eas submit`.
+
 ### Checklist
 
 1. Ask whether `version` needs bumping; bump it in `app.config.js`
 2. `npx vitest run` (needs the Firestore emulator)
-3. `eas build --platform ios --profile production` (and/or android)
-4. `eas submit --platform ios --profile production`
+3. Local builds, iOS then Android (above)
+4. User uploads the `.ipa` and `.aab` by hand
 5. Wait for review, release, and real propagation
 6. Only then, if old builds must be cut off: `npm run min-version -- <version>`
 
