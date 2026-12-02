@@ -173,7 +173,11 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   Cancel; on Android the system dialog), `FormError` with
   `useFormError(watch)` for the error from submitting a form (inline above the
   main button, stays until a field changes; a snackbar is easy to miss and
-  times out), `AppSnackbar` for
+  times out). A submit error about one field goes on that field instead
+  (react-hook-form's `setError`), so it looks like the field's own validation;
+  for auth errors `showAuthError(err, flow, setError, setFormError)`
+  (`utils/authErrors.ts`) decides, and sign-in and reset password never reveal
+  whether an email has an account. `AppSnackbar` for
   confirmations and other messages (not a one-button alert; it rises above the
   keyboard by itself; in a sheet presented as a modal pass
   `wrapInPortal={false}`, or the sheet hides it; inside a pop-up keep an

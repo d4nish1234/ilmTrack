@@ -13,7 +13,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Button, Input, FormError, useFormError } from '../../src/components/common';
-import { getAuthErrorMessage } from '../../src/utils/authErrors';
+import { showAuthError } from '../../src/utils/authErrors';
 import { colors, fontWeight, spacing, typography } from '../../src/constants/theme';
 
 const schema = yup.object({
@@ -30,25 +30,25 @@ export default function ForgotPasswordScreen() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
-  const { control, handleSubmit, watch } = useForm<FormData>({
+  const { control, handleSubmit, setError, watch } = useForm<FormData>({
     resolver: yupResolver(schema),
     defaultValues: {
       email: '',
     },
   });
-  const [error, setError] = useFormError(watch);
+  const [formError, setFormError] = useFormError(watch);
 
   const onSubmit = async (data: FormData) => {
     setLoading(true);
-    setError(null);
+    setFormError(null);
 
     try {
       await resetPassword(data.email);
       setSuccess(true);
     } catch (err: unknown) {
       console.error('Password reset error:', err);
-      const errorMessage = getAuthErrorMessage(err as { code?: string; message?: string });
-      setError(errorMessage);
+      // An unknown email shows the same screen as a known one.
+      if (!showAuthError(err, 'resetPassword', setError, setFormError)) setSuccess(true);
     } finally {
       setLoading(false);
     }
@@ -62,8 +62,8 @@ export default function ForgotPasswordScreen() {
             Check your email
           </Text>
           <Text variant={typography.bodyLarge} style={styles.successMessage}>
-            We&apos;ve sent a password reset link to your email address. Please check
-            your inbox and follow the instructions.
+            If there&apos;s an account with that email, we&apos;ve sent it a link to
+            reset your password. Check your inbox, and your spam folder too.
           </Text>
           <Link href="/(auth)/login" asChild>
             <Button>Back to Sign In</Button>
@@ -103,7 +103,7 @@ export default function ForgotPasswordScreen() {
             autoComplete="email"
           />
 
-          <FormError message={error} />
+          <FormError message={formError} />
           <Button onPress={handleSubmit(onSubmit)} loading={loading}>
             Send Reset Link
           </Button>

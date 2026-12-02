@@ -14,7 +14,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Button, Input, FormError, useFormError } from '../../src/components/common';
-import { getAuthErrorMessage } from '../../src/utils/authErrors';
+import { showAuthError } from '../../src/utils/authErrors';
 import { colors, fontWeight, spacing, typography } from '../../src/constants/theme';
 
 const schema = yup.object({
@@ -34,18 +34,18 @@ export default function LoginScreen() {
   const { signIn } = useAuth();
   const [loading, setLoading] = useState(false);
 
-  const { control, handleSubmit, watch } = useForm<FormData>({
+  const { control, handleSubmit, setError, watch } = useForm<FormData>({
     resolver: yupResolver(schema),
     defaultValues: {
       email: '',
       password: '',
     },
   });
-  const [error, setError] = useFormError(watch);
+  const [formError, setFormError] = useFormError(watch);
 
   const onSubmit = async (data: FormData) => {
     setLoading(true);
-    setError(null);
+    setFormError(null);
 
     try {
       // Resolves once the account has loaded. The root layout then moves on
@@ -53,8 +53,7 @@ export default function LoginScreen() {
       await signIn(data.email, data.password);
     } catch (err: unknown) {
       console.error('Login error:', err);
-      const errorMessage = getAuthErrorMessage(err as { code?: string; message?: string });
-      setError(errorMessage);
+      showAuthError(err, 'signIn', setError, setFormError);
       setLoading(false);
     }
   };
@@ -105,7 +104,7 @@ export default function LoginScreen() {
             autoComplete="password"
           />
 
-          <FormError message={error} />
+          <FormError message={formError} />
           <Button onPress={handleSubmit(onSubmit)} loading={loading}>
             Sign In
           </Button>

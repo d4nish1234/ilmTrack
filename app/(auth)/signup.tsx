@@ -14,7 +14,7 @@ import * as yup from 'yup';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Button, Input, FormError, useFormError } from '../../src/components/common';
 import { UserRole } from '../../src/types';
-import { getAuthErrorMessage } from '../../src/utils/authErrors';
+import { showAuthError } from '../../src/utils/authErrors';
 import { getInvitedParentInfo } from '../../src/services/student.service';
 import { colors, fontSize, fontWeight, spacing, typography } from '../../src/constants/theme';
 
@@ -43,7 +43,7 @@ export default function SignupScreen() {
   const [role, setRole] = useState<UserRole>('parent');
   const [inviteFound, setInviteFound] = useState(false);
 
-  const { control, handleSubmit, setValue, getValues, watch } = useForm<FormData>({
+  const { control, handleSubmit, setValue, getValues, setError, watch } = useForm<FormData>({
     resolver: yupResolver(schema),
     defaultValues: {
       firstName: '',
@@ -53,7 +53,7 @@ export default function SignupScreen() {
       confirmPassword: '',
     },
   });
-  const [error, setError] = useFormError(watch);
+  const [formError, setFormError] = useFormError(watch);
 
   // Watch email field to check for invites when role is parent
   const emailValue = useWatch({ control, name: 'email' });
@@ -93,7 +93,7 @@ export default function SignupScreen() {
 
   const onSubmit = async (data: FormData) => {
     setLoading(true);
-    setError(null);
+    setFormError(null);
 
     try {
       await signUp(
@@ -106,8 +106,7 @@ export default function SignupScreen() {
       // Navigation is handled by the root layout based on user role
     } catch (err: unknown) {
       console.error('Signup error:', err);
-      const errorMessage = getAuthErrorMessage(err as { code?: string; message?: string });
-      setError(errorMessage);
+      showAuthError(err, 'signUp', setError, setFormError);
     } finally {
       setLoading(false);
     }
@@ -198,7 +197,7 @@ export default function SignupScreen() {
             autoComplete="password"
           />
 
-          <FormError message={error} />
+          <FormError message={formError} />
           <Button onPress={handleSubmit(onSubmit)} loading={loading}>
             Create Account
           </Button>
