@@ -5,7 +5,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Chip, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format, parseISO } from 'date-fns';
-import { Button, Tappable, useUnsavedChanges } from '../common';
+import { Button, Tappable, useUnsavedChanges, usePlaceholderAfterLabel } from '../common';
 import { TimeField } from './TimeField';
 import type { Shift, TimekeepingLocation } from '../../types';
 import type { TimesheetRow } from '../../utils/timesheet';
@@ -96,6 +96,9 @@ export function ShiftSheet({
     row && row.status === 'worked' ? initialWorked(row) : null
   );
   const [reason, setReason] = useState('');
+  const reasonHint = usePlaceholderAfterLabel(
+    row?.entry ? 'e.g. Forgot to end the shift' : 'e.g. Phone died, worked the full shift'
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -282,7 +285,7 @@ export function ShiftSheet({
           {workedChanged && (
             <TextInput
               label="Reason for the change (required)"
-              placeholder={row.entry ? 'e.g. Forgot to end the shift' : 'e.g. Phone died, worked the full shift'}
+              {...reasonHint}
               value={reason}
               onChangeText={setReason}
               mode="outlined"

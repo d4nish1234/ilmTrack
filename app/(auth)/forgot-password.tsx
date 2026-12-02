@@ -98,7 +98,6 @@ export default function ForgotPasswordScreen() {
             control={control}
             name="email"
             label="Email"
-            placeholder="Enter your email"
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"

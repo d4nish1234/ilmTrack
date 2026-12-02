@@ -92,7 +92,6 @@ export default function LoginScreen() {
             control={control}
             name="email"
             label="Email"
-            placeholder="Enter your email"
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
@@ -102,7 +101,6 @@ export default function LoginScreen() {
             control={control}
             name="password"
             label="Password"
-            placeholder="Enter your password"
             secureTextEntry
             autoComplete="password"
           />

@@ -81,7 +81,6 @@ export default function CreateClassScreen() {
             control={control}
             name="description"
             label="Description (Optional)"
-            placeholder="Brief description of the class"
             multiline
             numberOfLines={3}
           />

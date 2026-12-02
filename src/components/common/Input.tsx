@@ -8,6 +8,7 @@ import {
 import { TextInput, HelperText } from 'react-native-paper';
 import { Control, Controller, FieldValues, Path } from 'react-hook-form';
 import { colors, spacing } from '../../constants/theme';
+import { usePlaceholderAfterLabel } from './usePlaceholderAfterLabel';
 
 interface InputProps<T extends FieldValues> {
   control: Control<T>;
@@ -38,6 +39,8 @@ export function Input<T extends FieldValues>({
   disabled = false,
   returnKeyType = 'done',
 }: InputProps<T>) {
+  const hint = usePlaceholderAfterLabel(placeholder);
+
   return (
     <Controller
       control={control}
@@ -49,10 +52,14 @@ export function Input<T extends FieldValues>({
         <View style={styles.container}>
           <TextInput
             label={label}
-            placeholder={placeholder}
+            placeholder={hint.placeholder}
             value={value}
             onChangeText={onChange}
-            onBlur={onBlur}
+            onFocus={hint.onFocus}
+            onBlur={() => {
+              hint.onBlur();
+              onBlur();
+            }}
             mode="outlined"
             secureTextEntry={secureTextEntry}
             keyboardType={keyboardType}

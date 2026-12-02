@@ -156,7 +156,6 @@ export default function EditStudentScreen() {
                 control={control}
                 name="firstName"
                 label="First Name"
-                placeholder="Enter first name"
                 autoCapitalize="words"
               />
 
@@ -164,7 +163,6 @@ export default function EditStudentScreen() {
                 control={control}
                 name="lastName"
                 label="Last Name"
-                placeholder="Enter last name"
                 autoCapitalize="words"
               />
             </View>

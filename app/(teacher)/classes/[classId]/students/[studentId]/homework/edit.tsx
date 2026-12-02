@@ -109,7 +109,6 @@ export default function EditHomeworkScreen() {
             control={control}
             name="description"
             label="Description (Optional)"
-            placeholder="Detailed description of the homework"
             multiline
             numberOfLines={4}
           />

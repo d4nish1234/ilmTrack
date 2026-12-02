@@ -195,7 +195,6 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
             control={control}
             name="notes"
             label="Notes (Optional)"
-            placeholder="Any additional notes"
             multiline
             numberOfLines={3}
           />

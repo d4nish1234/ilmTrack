@@ -171,7 +171,6 @@ export default function SignupScreen() {
             control={control}
             name="email"
             label="Email"
-            placeholder="Enter your email"
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
@@ -187,7 +186,6 @@ export default function SignupScreen() {
             control={control}
             name="password"
             label="Password"
-            placeholder="Create a password"
             secureTextEntry
             autoComplete="password"
           />
@@ -196,7 +194,6 @@ export default function SignupScreen() {
             control={control}
             name="confirmPassword"
             label="Confirm Password"
-            placeholder="Confirm your password"
             secureTextEntry
             autoComplete="password"
           />
