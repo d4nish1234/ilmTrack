@@ -140,6 +140,11 @@ export default function SignupScreen() {
           ]}
           style={styles.segmentedButtons}
         />
+        <Text variant={typography.caption} style={styles.roleHint}>
+          {role === 'parent'
+            ? "Use the email your child's teacher has for you, so your children show up."
+            : "You'll create classes and add your students."}
+        </Text>
 
         <View style={styles.nameRow}>
           <View style={styles.nameField}>
@@ -239,6 +244,10 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   segmentedButtons: {
+    marginBottom: spacing.sm,
+  },
+  roleHint: {
+    color: colors.textSecondary,
     marginBottom: spacing.lg,
   },
   nameRow: {

@@ -5,9 +5,8 @@ import { Text, List, Card, Divider } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { colors, fontWeight, spacing, typography } from '../../constants/theme';
+import { SUPPORT_EMAIL } from '../../constants/contact';
 import { headerOptions } from '../common';
-
-const SUPPORT_EMAIL = 'info@youngmomins.com';
 
 export interface GuideStep {
   title: string;

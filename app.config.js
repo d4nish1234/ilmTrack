@@ -74,6 +74,8 @@ module.exports = {
       'expo-status-bar',
       // Opens Quran Mode homework on quran.com in an in-app browser sheet.
       'expo-web-browser',
+      // Plays the demo video from the login screen's How ilmTrack works.
+      'expo-video',
     ],
     experiments: {
       typedRoutes: true,

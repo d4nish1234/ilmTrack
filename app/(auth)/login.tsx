@@ -6,12 +6,12 @@ import {
 } from 'react-native';
 import { Text } from 'react-native-paper';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { Button, Input, FormError, useFormError } from '../../src/components/common';
+import { Button, HelpLink, Input, FormError, useFormError } from '../../src/components/common';
 import { showAuthError } from '../../src/utils/authErrors';
 import { colors, fontWeight, spacing, typography } from '../../src/constants/theme';
 
@@ -115,6 +115,11 @@ export default function LoginScreen() {
         <Link href="/(auth)/signup" asChild>
           <Button mode="text">Sign Up</Button>
         </Link>
+        <HelpLink
+          label="How ilmTrack works"
+          onPress={() => router.push('/(auth)/how-it-works')}
+          style={styles.howItWorks}
+        />
       </View>
     </KeyboardAwareScrollView>
   );
@@ -161,5 +166,9 @@ const styles = StyleSheet.create({
   },
   footer: {
     alignItems: 'center',
+  },
+  howItWorks: {
+    alignSelf: 'center',
+    marginTop: spacing.sm,
   },
 });

@@ -85,6 +85,8 @@ export const colors = {
   shadow: '#000000',
   /** The dimmed screen behind a pop-up. */
   scrim: 'rgba(0, 0, 0, 0.5)',
+  /** Behind a full-screen video (the login screen's demo). */
+  video: '#000000',
 } as const;
 
 type Status = 'present' | 'absent' | 'late' | 'excused' | 'assigned' | 'completed' | 'incomplete';

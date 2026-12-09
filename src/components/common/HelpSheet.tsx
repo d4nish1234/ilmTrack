@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +18,10 @@ interface HelpSheetProps {
   intro?: string;
   items: HelpItem[];
   onDone: () => void;
+  /** Shown between the intro and the items, e.g. a toggle that picks the items. */
+  controls?: React.ReactNode;
+  /** Shown below the items, above Got it, e.g. links to more. */
+  children?: React.ReactNode;
 }
 
 /**
@@ -28,7 +32,7 @@ interface HelpSheetProps {
  * fit-to-contents sheet can't scroll). See "Feature help" in
  * app/(teacher)/CLAUDE.md.
  */
-export function HelpSheet({ title, intro, items, onDone }: HelpSheetProps) {
+export function HelpSheet({ title, intro, items, onDone, controls, children }: HelpSheetProps) {
   return (
     <SafeAreaView edges={['bottom']} style={styles.container}>
       <Text variant={typography.h3} style={styles.title}>
@@ -39,6 +43,7 @@ export function HelpSheet({ title, intro, items, onDone }: HelpSheetProps) {
           {intro}
         </Text>
       )}
+      {controls}
       {items.map((item) => (
         <View key={item.title} style={styles.item}>
           <MaterialCommunityIcons
@@ -57,6 +62,7 @@ export function HelpSheet({ title, intro, items, onDone }: HelpSheetProps) {
           </View>
         </View>
       ))}
+      {children}
       <Button onPress={onDone} style={styles.done}>
         Got it
       </Button>
@@ -67,14 +73,15 @@ export function HelpSheet({ title, intro, items, onDone }: HelpSheetProps) {
 interface HelpLinkProps {
   label: string;
   onPress: () => void;
+  style?: StyleProp<ViewStyle>;
 }
 
 /** The way back to a feature's HelpSheet after the first visit: bold indigo text with an info icon. */
-export function HelpLink({ label, onPress }: HelpLinkProps) {
+export function HelpLink({ label, onPress, style }: HelpLinkProps) {
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.link, style, pressed && styles.pressed]}
       accessibilityRole="button"
       hitSlop={8}
     >
