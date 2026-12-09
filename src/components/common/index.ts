@@ -7,6 +7,7 @@ export { useUnsavedChanges, useFinish } from './useUnsavedChanges';
 export { usePlaceholderAfterLabel } from './usePlaceholderAfterLabel';
 export { HelpLink, HelpSheet, type HelpItem } from './HelpSheet';
 export { Tappable } from './Tappable';
+export { SegmentedToggle } from './SegmentedToggle';
 export { PickerFieldButton, PickerSheet } from './PickerSheet';
 export { AddButton } from './AddButton';
 export { HeaderBack } from './HeaderBack';

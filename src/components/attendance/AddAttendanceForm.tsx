@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
-import { Text, SegmentedButtons } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
@@ -12,7 +12,7 @@ import {
   updateAttendance,
 } from '../../services/attendance.service';
 import { getStudent, getInvitedTeacherIds } from '../../services/student.service';
-import { Button, Input, AppSnackbar, SheetFooter, useFinish, useUnsavedChanges } from '../common';
+import { Button, Input, AppSnackbar, SegmentedToggle, SheetFooter, useFinish, useUnsavedChanges } from '../common';
 import { useDatePicker } from '../timekeeping/DateField';
 import { AttendanceStatus, Student } from '../../types';
 import { format, addDays, isSameDay, parseISO } from 'date-fns';
@@ -152,7 +152,7 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
             <Text variant={typography.h4} style={styles.label}>
               Date
             </Text>
-            <SegmentedButtons
+            <SegmentedToggle
               value={dateChoice}
               onValueChange={(value) => {
                 if (value === 'today') setDate(new Date());
@@ -178,7 +178,7 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
             <Text variant={typography.h4} style={styles.label}>
               Attendance Status
             </Text>
-            <SegmentedButtons
+            <SegmentedToggle
               value={status}
               onValueChange={(value) => setStatus(value as AttendanceStatus)}
               buttons={[

@@ -3,14 +3,14 @@ import {
   StyleSheet,
   View,
   } from 'react-native';
-import { Text, SegmentedButtons } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Link } from 'expo-router';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { Button, Input, FormError, useFormError } from '../../src/components/common';
+import { Button, Input, FormError, SegmentedToggle, useFormError } from '../../src/components/common';
 import { UserRole } from '../../src/types';
 import { showAuthError } from '../../src/utils/authErrors';
 import { getInvitedParentInfo } from '../../src/services/student.service';
@@ -131,7 +131,7 @@ export default function SignupScreen() {
         <Text variant={typography.h4} style={styles.roleLabel}>
           I am a:
         </Text>
-        <SegmentedButtons
+        <SegmentedToggle
           value={role}
           onValueChange={(value) => setRole(value as UserRole)}
           buttons={[

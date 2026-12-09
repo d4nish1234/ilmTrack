@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { SegmentedButtons, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 import { router } from 'expo-router';
-import { HelpSheet, type HelpItem } from '../../src/components/common';
+import { HelpSheet, SegmentedToggle, type HelpItem } from '../../src/components/common';
 import { SUPPORT_EMAIL } from '../../src/constants/contact';
 import { colors, fontWeight, spacing, typography } from '../../src/constants/theme';
 
@@ -74,7 +74,7 @@ export default function HowItWorksScreen() {
       items={ITEMS[who]}
       onDone={() => router.back()}
       controls={
-        <SegmentedButtons
+        <SegmentedToggle
           value={who}
           onValueChange={(value) => setWho(value as Who)}
           buttons={[

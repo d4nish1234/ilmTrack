@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
-import { IconButton, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { IconButton, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import * as Location from 'expo-location';
 import { Stack } from 'expo-router';
-import { Button, useUnsavedChanges, headerButtons } from '../common';
+import { Button, SegmentedToggle, useUnsavedChanges, headerButtons } from '../common';
 import type { TimekeepingLocation } from '../../types';
 import { RADIUS_OPTIONS_M, errorMessage, locationNameFrom, radiusChoice } from '../../utils/timekeeping';
 import { colors, radius, spacing, typography } from '../../constants/theme';
@@ -266,7 +266,7 @@ export function LocationForm({
         <Text variant={typography.bodyLarge} style={styles.radiusLabel}>
           How close teachers must be
         </Text>
-        <SegmentedButtons
+        <SegmentedToggle
           value={String(radiusM)}
           onValueChange={(v) => setRadiusM(Number(v))}
           buttons={RADIUS_OPTIONS_M.map((m) => ({ value: String(m), label: `${m} m` }))}

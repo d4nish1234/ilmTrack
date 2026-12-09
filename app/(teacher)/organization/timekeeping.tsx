@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, ScrollView, RefreshControl, View, Pressable, type ScrollViewInstance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, router } from 'expo-router';
-import { Dialog, Divider, IconButton, List, Menu, Portal, SegmentedButtons, Text } from 'react-native-paper';
+import { Dialog, Divider, IconButton, List, Menu, Portal, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
@@ -13,7 +13,7 @@ import {
   subscribeToOrgWeekEntries,
   subscribeToTimekeeping,
 } from '../../../src/services/timekeeping.service';
-import { AppSnackbar, Button, HelpLink, LoadingSpinner, headerButtons } from '../../../src/components/common';
+import { AppSnackbar, Button, HelpLink, LoadingSpinner, SegmentedToggle, headerButtons } from '../../../src/components/common';
 import { hasSeenHelp } from '../../../src/utils/storage';
 import { WeekGrid, WeekGridHeader, useGridColumn } from '../../../src/components/timekeeping/WeekGrid';
 import type { OrgTeacher, TimeEntry, TimekeepingSettings, WeekSchedule } from '../../../src/types';
@@ -431,7 +431,7 @@ export default function TimekeepingScreen() {
             />
           ) : (
             <>
-              <SegmentedButtons
+              <SegmentedToggle
                 value={view}
                 onValueChange={(v) => chooseView(v as GridView)}
                 buttons={[

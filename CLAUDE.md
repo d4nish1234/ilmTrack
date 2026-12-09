@@ -220,6 +220,20 @@ firestore.rules   # Security rules
 tests/            # Firestore rules unit tests (vitest + emulator)
 ```
 
+## File names
+One style per kind of file, checked by `tests/fileNames.test.ts`:
+- **Screens in `app/`: kebab-case** (`forgot-password.tsx`, `how-it-works.tsx`),
+  because expo-router turns them into links (`/how-it-works`). `_layout`,
+  `index` and `[param]` are expo-router's own.
+- **Components and contexts: PascalCase**, named after what they export
+  (`HelpSheet.tsx`, `AuthContext.tsx`). A file in `components/` that exports
+  functions rather than a component is camelCase (`header.tsx`, `tabIcon.tsx`).
+- **Everything else in `src/`, `functions/src/` and `tests/`: camelCase**,
+  with the kind as a suffix where the folder uses one (`class.service.ts`,
+  `user.types.ts`, `reportUtils.test.ts`). Hooks start with `use`.
+- **Shell and node scripts in `scripts/`: kebab-case** (`seed-demo.mjs`), like
+  the npm scripts that run them.
+
 ## Access control (post-2026-09-26)
 
 `firestore.rules` decides access **only from the document being accessed** —
