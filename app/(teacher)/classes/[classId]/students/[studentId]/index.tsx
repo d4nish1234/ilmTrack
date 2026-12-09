@@ -7,6 +7,7 @@ import { subscribeToHomeworkAsTeacher } from '../../../../../../src/services/hom
 import { subscribeToAttendanceAsTeacher } from '../../../../../../src/services/attendance.service';
 import { useAuth } from '../../../../../../src/contexts/AuthContext';
 import { LoadingSpinner, Button, headerButtons } from '../../../../../../src/components/common';
+import { HomeworkCard } from '../../../../../../src/components/homework/HomeworkCard';
 import { Student, Homework, Attendance, Parent } from '../../../../../../src/types';
 import { format } from 'date-fns';
 import { colors, fontSize, spacing, statusColor, typography, headerButtonColor } from '../../../../../../src/constants/theme';
@@ -311,17 +312,7 @@ export default function StudentDetailScreen() {
           <Card.Content>
             {recentHomework.length > 0 ? (
               recentHomework.map((hw) => (
-                <View key={hw.id} style={styles.homeworkItem}>
-                  <View style={styles.homeworkInfo}>
-                    <Text variant={typography.h5}>{hw.title}</Text>
-                    <Text variant={typography.caption} style={styles.date}>
-                      {hw.createdAt ? format(hw.createdAt.toDate(), 'MMM d, yyyy') : 'Just now'}
-                    </Text>
-                  </View>
-                  <Chip compact mode="outlined">
-                    {hw.status}
-                  </Chip>
-                </View>
+                <HomeworkCard key={hw.id} homework={hw} variant="row" showDetails={false} />
               ))
             ) : (
               <Text style={styles.emptyText}>No homework assigned yet</Text>
@@ -388,21 +379,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
-  },
-  homeworkItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-  },
-  homeworkInfo: {
-    flex: 1,
-  },
-  date: {
-    color: colors.textSecondary,
-    marginTop: 2,
   },
   emptyText: {
     color: colors.textSecondary,

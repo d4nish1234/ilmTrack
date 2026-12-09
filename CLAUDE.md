@@ -166,7 +166,10 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   circles use half their size), `spacing.*`.
 - **Headers:** spread `headerOptions` (`components/common/header.tsx`) into a stack's `screenOptions`, and add header buttons with `headerButtons()`, never `headerLeft` / `headerRight` directly (see "Headers" in `app/(teacher)/CLAUDE.md`).
 - **One component per job** (`src/components/common` unless noted):
-  `Button` (never Paper's directly), `AddButton` (the round floating +), `Tappable` for anything tappable that
+  `HomeworkCard` (`components/homework`) for every homework shown in a list,
+  teacher or parent, so the layout and the Quran book icon sit in the same
+  place on every screen (title and date left, book then ⋮ right, status chip
+  underneath; `variant="row"` inside a section card), `Button` (never Paper's directly), `AddButton` (the round floating +), `Tappable` for anything tappable that
   isn't a button, list row or chip (never `TouchableOpacity`), `DateField` and
   `TimeField` (`components/timekeeping`) for every date and time (on iOS a
   `PickerSheet`: the calendar or time wheel in a bottom sheet with Confirm /

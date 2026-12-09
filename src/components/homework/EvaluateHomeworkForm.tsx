@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Card, IconButton, Text, TextInput } from 'react-native-paper';
+import { IconButton, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import { getRecentPendingHomeworkAsTeacher, updateHomework } from '../../services/homework.service';
 import { getStudent } from '../../services/student.service';
 import { AppSnackbar, Button, Tappable, SheetFooter } from '../common';
+import { HomeworkCard } from './HomeworkCard';
 import type { Homework, HomeworkEvaluation, HomeworkStatus, Student } from '../../types';
 import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../constants/theme';
 
@@ -165,37 +165,32 @@ export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkForm
         ) : (
           <View style={styles.homeworkList}>
             {pendingHomework.map((hw) => (
-              <Card key={hw.id} style={styles.homeworkCard}>
-                <Card.Content style={styles.homeworkCardContent}>
-                  <View style={styles.homeworkHeader}>
-                    <Text variant={typography.h4} style={styles.homeworkTitleText}>
-                      {hw.title}
-                    </Text>
-                    <Text variant={typography.caption} style={styles.homeworkDate}>
-                      {hw.createdAt ? format(hw.createdAt.toDate(), 'MMM d') : 'Today'}
-                    </Text>
-                  </View>
+              <HomeworkCard
+                key={hw.id}
+                homework={hw}
+                showStatus={false}
+                showDetails={false}
+                style={styles.homeworkCard}
+              >
+                {renderStars(hw.id)}
 
-                  {renderStars(hw.id)}
+                <TextInput
+                  placeholder="Comment (optional)"
+                  value={homeworkComments[hw.id] || ''}
+                  onChangeText={(text) =>
+                    setHomeworkComments((prev) => ({ ...prev, [hw.id]: text }))
+                  }
+                  mode="outlined"
+                  dense
+                  style={styles.commentInput}
+                />
 
-                  <TextInput
-                    placeholder="Comment (optional)"
-                    value={homeworkComments[hw.id] || ''}
-                    onChangeText={(text) =>
-                      setHomeworkComments((prev) => ({ ...prev, [hw.id]: text }))
-                    }
-                    mode="outlined"
-                    dense
-                    style={styles.commentInput}
-                  />
-
-                  <View style={styles.statusButtons}>
-                    {statusButton(hw, 'completed', 'Complete', 'check', styles.statusComplete)}
-                    {statusButton(hw, 'late', 'Late', 'clock-outline', styles.statusLate)}
-                    {statusButton(hw, 'incomplete', 'Incomplete', 'close', styles.statusIncomplete)}
-                  </View>
-                </Card.Content>
-              </Card>
+                <View style={styles.statusButtons}>
+                  {statusButton(hw, 'completed', 'Complete', 'check', styles.statusComplete)}
+                  {statusButton(hw, 'late', 'Late', 'clock-outline', styles.statusLate)}
+                  {statusButton(hw, 'incomplete', 'Incomplete', 'close', styles.statusIncomplete)}
+                </View>
+              </HomeworkCard>
             ))}
           </View>
         )}
@@ -243,24 +238,6 @@ const styles = StyleSheet.create({
   },
   homeworkCard: {
     backgroundColor: colors.surface,
-  },
-  homeworkCardContent: {
-    flexDirection: 'column',
-    paddingVertical: spacing.md,
-    gap: spacing.md,
-  },
-  homeworkHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  homeworkTitleText: {
-    fontWeight: fontWeight.semibold,
-    flex: 1,
-  },
-  homeworkDate: {
-    color: colors.textSecondary,
-    marginLeft: spacing.sm,
   },
   starsContainer: {
     flexDirection: 'row',

@@ -1,24 +1,22 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { StyleSheet, View, FlatList, Keyboard, TouchableWithoutFeedback } from 'react-native';
-import { Text, Card, Chip, Menu, IconButton, Portal, Modal, Divider, TextInput } from 'react-native-paper';
+import { Text, Menu, IconButton, Portal, Modal, Divider, TextInput } from 'react-native-paper';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { getHomeworkPaginatedAsTeacher, updateHomework, deleteHomework } from '../../../../../../../src/services/homework.service';
 import { useAuth } from '../../../../../../../src/contexts/AuthContext';
 import { AddButton, Button, LoadingSpinner, Tappable } from '../../../../../../../src/components/common';
+import { HomeworkCard } from '../../../../../../../src/components/homework/HomeworkCard';
 import { Homework, HomeworkStatus, HomeworkEvaluation, EVALUATION_LABELS } from '../../../../../../../src/types';
-import { format } from 'date-fns';
 import { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
-import { colors, fontSize, fontWeight, radius, spacing, statusColor, typography } from '../../../../../../../src/constants/theme';
+import { colors, fontWeight, radius, spacing, typography } from '../../../../../../../src/constants/theme';
 
-// Star rating component
+// Star rating picker for the Evaluate pop-up.
 function StarRating({
   rating,
   onRatingChange,
-  readonly = false,
 }: {
   rating?: HomeworkEvaluation;
-  onRatingChange?: (rating: HomeworkEvaluation) => void;
-  readonly?: boolean;
+  onRatingChange: (rating: HomeworkEvaluation) => void;
 }) {
   const stars = [1, 2, 3, 4, 5] as HomeworkEvaluation[];
 
@@ -28,24 +26,20 @@ function StarRating({
         {stars.map((star) => (
           <Tappable
             key={star}
-            onPress={() => !readonly && onRatingChange?.(star)}
-            disabled={readonly}
+            onPress={() => onRatingChange(star)}
             style={starStyles.starButton}
           >
             <IconButton
               icon={rating && star <= rating ? 'star' : 'star-outline'}
               iconColor={rating && star <= rating ? colors.star : colors.disabled}
-              size={readonly ? 16 : 32}
+              size={32}
               style={{ margin: 0 }}
             />
           </Tappable>
         ))}
       </View>
       {rating && (
-        <Text
-          variant={readonly ? 'bodySmall' : 'bodyMedium'}
-          style={[starStyles.label, readonly && starStyles.labelSmall]}
-        >
+        <Text variant={typography.body} style={starStyles.label}>
           {EVALUATION_LABELS[rating]}
         </Text>
       )}
@@ -68,10 +62,6 @@ const starStyles = StyleSheet.create({
     marginTop: spacing.sm,
     color: colors.textSecondary,
     fontWeight: fontWeight.medium,
-  },
-  labelSmall: {
-    marginTop: 2,
-    fontSize: fontSize.xs,
   },
 });
 
@@ -219,103 +209,59 @@ export default function HomeworkListScreen() {
 
 
   const renderHomework = ({ item }: { item: Homework }) => (
-    <Card style={styles.card}>
-      <Card.Content>
-        <View style={styles.header}>
-          <View style={styles.titleContainer}>
-            <Text variant={typography.h4} style={styles.title}>
-              {item.title}
-            </Text>
-            <Text variant={typography.caption} style={styles.date}>
-              {item.createdAt ? format(item.createdAt.toDate(), 'MMM d, yyyy') : 'Just now'}
-            </Text>
-          </View>
-          <Menu
-            key={menuId === item.id ? menuKey : undefined}
-            visible={menuId === item.id}
-            onDismiss={closeMenu}
-            anchor={
-              <IconButton
-                icon="dots-vertical"
-                size={20}
-                onPress={() => openMenu(item.id)}
-              />
-            }
-          >
-            <Menu.Item
-              title="Edit Homework"
-              onPress={() => handleEdit(item)}
-              leadingIcon="pencil"
+    <HomeworkCard
+      homework={item}
+      style={styles.card}
+      menu={
+        <Menu
+          key={menuId === item.id ? menuKey : undefined}
+          visible={menuId === item.id}
+          onDismiss={closeMenu}
+          anchor={
+            <IconButton
+              icon="dots-vertical"
+              size={20}
+              style={styles.menuButton}
+              accessibilityLabel="More actions"
+              onPress={() => openMenu(item.id)}
             />
-            <Menu.Item
-                title={item.evaluation ? 'Edit Evaluation' : 'Add Evaluation'}
-                onPress={() => openEvaluationModal(item)}
-                leadingIcon="star"
-              />
-            <Menu.Item
-              title="Mark Completed"
-              onPress={() => handleStatusChange(item.id, 'completed')}
-              leadingIcon="check"
+          }
+        >
+          <Menu.Item
+            title="Edit Homework"
+            onPress={() => handleEdit(item)}
+            leadingIcon="pencil"
+          />
+          <Menu.Item
+              title={item.evaluation ? 'Edit Evaluation' : 'Add Evaluation'}
+              onPress={() => openEvaluationModal(item)}
+              leadingIcon="star"
             />
-            <Menu.Item
-              title="Mark Incomplete"
-              onPress={() => handleStatusChange(item.id, 'incomplete')}
-              leadingIcon="close"
-            />
-            <Menu.Item
-              title="Mark Late"
-              onPress={() => handleStatusChange(item.id, 'late')}
-              leadingIcon="clock-alert"
-            />
-            <Divider />
-            <Menu.Item
-              title="Delete"
-              onPress={() => handleDelete(item.id)}
-              leadingIcon="delete"
-              titleStyle={{ color: colors.danger }}
-            />
-          </Menu>
-        </View>
-
-        {item.description && (
-          <Text variant={typography.body} style={styles.description}>
-            {item.description}
-          </Text>
-        )}
-
-        <View style={styles.footer}>
-          <Chip
-            compact
-            style={{ backgroundColor: statusColor(item.status) }}
-            textStyle={{ color: colors.onPrimary }}
-          >
-            {item.status}
-          </Chip>
-          {item.dueDate && (
-            <Text variant={typography.caption} style={styles.dueDate}>
-              Due: {format(item.dueDate.toDate(), 'MMM d, yyyy')}
-            </Text>
-          )}
-        </View>
-
-        {item.notes && (
-          <Text variant={typography.caption} style={styles.notes}>
-            Note: {item.notes}
-          </Text>
-        )}
-
-        {item.evaluation && (
-          <View style={styles.evaluationContainer}>
-            <StarRating rating={item.evaluation} readonly />
-            {item.evaluationNotes && (
-              <Text variant={typography.caption} style={styles.evaluationNotes}>
-                {item.evaluationNotes}
-              </Text>
-            )}
-          </View>
-        )}
-      </Card.Content>
-    </Card>
+          <Menu.Item
+            title="Mark Completed"
+            onPress={() => handleStatusChange(item.id, 'completed')}
+            leadingIcon="check"
+          />
+          <Menu.Item
+            title="Mark Incomplete"
+            onPress={() => handleStatusChange(item.id, 'incomplete')}
+            leadingIcon="close"
+          />
+          <Menu.Item
+            title="Mark Late"
+            onPress={() => handleStatusChange(item.id, 'late')}
+            leadingIcon="clock-alert"
+          />
+          <Divider />
+          <Menu.Item
+            title="Delete"
+            onPress={() => handleDelete(item.id)}
+            leadingIcon="delete"
+            titleStyle={{ color: colors.danger }}
+          />
+        </Menu>
+      }
+    />
   );
 
   if (loading) {
@@ -429,51 +375,9 @@ const styles = StyleSheet.create({
   },
   card: {
     marginBottom: spacing.md,
-    backgroundColor: colors.card,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  titleContainer: {
-    flex: 1,
-  },
-  title: {
-    fontWeight: fontWeight.semibold,
-  },
-  date: {
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  description: {
-    marginTop: spacing.sm,
-    color: colors.text,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.md,
-    gap: spacing.md,
-  },
-  dueDate: {
-    color: colors.textSecondary,
-  },
-  evaluationContainer: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-  },
-  evaluationNotes: {
-    marginTop: 6,
-    color: colors.textSecondary,
-    fontStyle: 'italic',
-  },
-  notes: {
-    marginTop: spacing.sm,
-    color: colors.textSecondary,
-    fontStyle: 'italic',
+  menuButton: {
+    margin: 0,
   },
   emptyState: {
     flex: 1,

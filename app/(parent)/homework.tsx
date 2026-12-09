@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { StyleSheet, View, FlatList, RefreshControl, ScrollView } from 'react-native';
-import { Text, Card, Chip, IconButton } from 'react-native-paper';
+import { Text, Chip, IconButton } from 'react-native-paper';
 import { useNavigation } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useChildFilter } from '../../src/contexts/ChildFilterContext';
 import { Button, LoadingSpinner, headerButtons } from '../../src/components/common';
-import { Student, Homework, HomeworkEvaluation, EVALUATION_LABELS } from '../../src/types';
+import { HomeworkCard } from '../../src/components/homework/HomeworkCard';
+import { Student, Homework } from '../../src/types';
 import { firestore } from '../../src/config/firebase';
 import { doc, getDoc, QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { getHomeworkPaginatedForParent } from '../../src/services/homework.service';
-import { format } from 'date-fns';
-import { colors, fontWeight, spacing, statusColor, typography, headerButtonColor } from '../../src/constants/theme';
+import { colors, spacing, typography, headerButtonColor } from '../../src/constants/theme';
 
 // Deduplicate students by name (same child in multiple classes)
 function deduplicateStudentsByName(students: Student[]): Student[] {
@@ -36,48 +36,6 @@ function getStudentIdsForChild(students: Student[], childId: string): string[] {
     )
     .map(s => s.id);
 }
-
-// Star display component for parent view
-function EvaluationDisplay({ evaluation }: { evaluation: HomeworkEvaluation }) {
-  const stars = [1, 2, 3, 4, 5] as HomeworkEvaluation[];
-
-  return (
-    <View style={evaluationStyles.container}>
-      <View style={evaluationStyles.starsRow}>
-        {stars.map((star) => (
-          <IconButton
-            key={star}
-            icon={star <= evaluation ? 'star' : 'star-outline'}
-            iconColor={star <= evaluation ? colors.star : colors.disabled}
-            size={18}
-            style={{ margin: 0, padding: 0 }}
-          />
-        ))}
-      </View>
-      <Text variant={typography.caption} style={evaluationStyles.label}>
-        {EVALUATION_LABELS[evaluation]}
-      </Text>
-    </View>
-  );
-}
-
-const evaluationStyles = StyleSheet.create({
-  container: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-  },
-  starsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  label: {
-    color: colors.textSecondary,
-    fontWeight: fontWeight.medium,
-    marginTop: 2,
-  },
-});
 
 export default function ParentHomeworkScreen() {
   const { user, checkForNewInvites } = useAuth();
@@ -233,59 +191,7 @@ export default function ParentHomeworkScreen() {
 
 
   const renderHomework = ({ item }: { item: Homework }) => (
-    <Card style={styles.card}>
-      <Card.Content>
-        <View style={styles.header}>
-          <View style={styles.titleContainer}>
-            <Text variant={typography.h4} style={styles.title}>
-              {item.title}
-            </Text>
-            <Text variant={typography.caption} style={styles.studentName}>
-              {getStudentName(item.studentId)}
-            </Text>
-            <Text variant={typography.caption} style={styles.date}>
-              {item.createdAt ? format(item.createdAt.toDate(), 'MMM d, yyyy') : 'Just now'}
-            </Text>
-          </View>
-          <Chip
-            compact
-            style={{ backgroundColor: statusColor(item.status) }}
-            textStyle={{ color: colors.onPrimary }}
-          >
-            {item.status}
-          </Chip>
-        </View>
-
-        {item.description && (
-          <Text variant={typography.body} style={styles.description}>
-            {item.description}
-          </Text>
-        )}
-
-        {item.dueDate && (
-          <Text variant={typography.caption} style={styles.dueDate}>
-            Due: {format(item.dueDate.toDate(), 'MMM d, yyyy')}
-          </Text>
-        )}
-
-        {item.notes && (
-          <Text variant={typography.caption} style={styles.notes}>
-            Note: {item.notes}
-          </Text>
-        )}
-
-        {item.evaluation && (
-          <>
-            <EvaluationDisplay evaluation={item.evaluation} />
-            {item.evaluationNotes && (
-              <Text variant={typography.caption} style={styles.evaluationNotes}>
-                {item.evaluationNotes}
-              </Text>
-            )}
-          </>
-        )}
-      </Card.Content>
-    </Card>
+    <HomeworkCard homework={item} studentName={getStudentName(item.studentId)} style={styles.card} />
   );
 
   if (loading) {
@@ -385,45 +291,6 @@ const styles = StyleSheet.create({
   },
   card: {
     marginBottom: spacing.md,
-    backgroundColor: colors.card,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  titleContainer: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  title: {
-    fontWeight: fontWeight.semibold,
-  },
-  studentName: {
-    color: colors.primary,
-    marginTop: 2,
-  },
-  date: {
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  description: {
-    marginTop: spacing.md,
-    color: colors.text,
-  },
-  dueDate: {
-    marginTop: spacing.sm,
-    color: colors.textSecondary,
-  },
-  notes: {
-    marginTop: spacing.sm,
-    color: colors.textSecondary,
-    fontStyle: 'italic',
-  },
-  evaluationNotes: {
-    marginTop: 6,
-    color: colors.textSecondary,
-    fontStyle: 'italic',
   },
   emptyContainer: {
     flex: 1,

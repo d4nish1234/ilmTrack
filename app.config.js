@@ -72,6 +72,8 @@ module.exports = {
       'expo-font',
       'expo-sharing',
       'expo-status-bar',
+      // Opens Quran Mode homework on quran.com in an in-app browser sheet.
+      'expo-web-browser',
     ],
     experiments: {
       typedRoutes: true,

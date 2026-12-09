@@ -5,6 +5,7 @@ import { router, useNavigation } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { LoadingSpinner, headerButtons } from '../../src/components/common';
+import { HomeworkCard } from '../../src/components/homework/HomeworkCard';
 import { Student, Homework, Attendance } from '../../src/types';
 import { firestore } from '../../src/config/firebase';
 import { collection, doc, getDoc, getDocs, query, where, limit } from 'firebase/firestore';
@@ -288,22 +289,13 @@ export default function ParentHomeScreen() {
         <Card.Content>
           {recentHomework.length > 0 ? (
             recentHomework.map((hw) => (
-              <View key={hw.id} style={styles.listItem}>
-                <View style={styles.itemInfo}>
-                  <Text variant={typography.h5}>{hw.title}</Text>
-                  <Text variant={typography.caption} style={styles.subtext}>
-                    {getStudentName(hw.studentId)} -{' '}
-                    {hw.createdAt ? format(hw.createdAt.toDate(), 'MMM d') : 'Just now'}
-                  </Text>
-                </View>
-                <Chip
-                  compact
-                  style={{ backgroundColor: statusColor(hw.status) }}
-                  textStyle={{ color: colors.onPrimary, fontSize: fontSize.xs }}
-                >
-                  {hw.status}
-                </Chip>
-              </View>
+              <HomeworkCard
+                key={hw.id}
+                homework={hw}
+                studentName={getStudentName(hw.studentId)}
+                variant="row"
+                showDetails={false}
+              />
             ))
           ) : (
             <Text style={styles.noData}>No homework assigned yet</Text>
