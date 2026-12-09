@@ -88,8 +88,8 @@ function pick(weights) {
 // ── The cast ──────────────────────────────────────────────────────────────
 const email = (first, last) =>
   `${first}.${last}`.toLowerCase().replace(/[^a-z.]/g, '') + `@${DOMAIN}`;
-const person = (uid, firstName, lastName) => ({
-  uid, firstName, lastName, email: email(firstName, lastName),
+const person = (uid, firstName, lastName, address = email(firstName, lastName)) => ({
+  uid, firstName, lastName, email: address,
 });
 
 /** Super-admin of ilmtrack-admin. Not a teacher, so no users/{uid} doc. */
@@ -100,9 +100,23 @@ const T_YUSUF = person('t-yusuf', 'Yusuf', 'Rahman');
 const T_AISHA = person('t-aisha', 'Aisha', 'Karim');
 const T_IBRAHIM = person('t-ibrahim', 'Ibrahim', 'Hassan');
 const T_SANA = person('t-sana', 'Sana', 'Malik'); // independent tutor, no org
-const TEACHERS = [PRINCIPAL, T_YUSUF, T_AISHA, T_IBRAHIM, T_SANA];
+
+// A second school whose addresses are easy to remember. admin@ is taken by
+// the console super-admin, so its org admin is orgadmin@.
+const CRESCENT_ADMIN = person('t-crescent-admin', 'Khadija', 'Noor', `orgadmin@${DOMAIN}`); // org owner, also teaches
+const T_TEACHER = person('t-crescent-teacher', 'Hassan', 'Ali', `teacher@${DOMAIN}`);
+const T_TEACHER_1 = person('t-crescent-teacher1', 'Zahra', 'Hussein', `teacher1@${DOMAIN}`);
+
+const TEACHERS = [PRINCIPAL, T_YUSUF, T_AISHA, T_IBRAHIM, T_SANA, CRESCENT_ADMIN, T_TEACHER, T_TEACHER_1];
 
 const ORG_ID = 'org-sunrise';
+const ORG2_ID = 'org-crescent';
+const ORG2_NAME = 'Crescent Quran Institute';
+/** Each org and the teacher who owns it (its one admin). */
+const ORGS = [
+  { id: ORG_ID, name: ORG_NAME, owner: PRINCIPAL },
+  { id: ORG2_ID, name: ORG2_NAME, owner: CRESCENT_ADMIN },
+];
 
 /**
  * `days` are the days of the week the class meets (0 = Sunday); the first is
@@ -152,6 +166,33 @@ const CLASSES = [
     homework: ['Revise Surah Al-Kahf 1–10', 'Tajweed: makharij drill', 'Memorize Ayat al-Kursi',
       'Listen to and repeat Surah Yasin 1–12'],
   },
+
+  // Crescent Quran Institute. The Hifz class is in Quran Mode: its students
+  // have it switched on and its titles are exactly what Quran Mode writes
+  // (composeSurahAyahTitle), so they get the book icon.
+  {
+    id: 'c-crescent-hifz', name: 'Hifz Juz Amma', orgId: ORG2_ID, quranMode: true,
+    description: 'Memorization from An-Naba onwards, with weekly revision.',
+    owner: T_TEACHER, coTeachers: [CRESCENT_ADMIN], days: [1, 3],
+    homework: ['An-Naba 78:1 - An-Naba 78:16', 'An-Naba 78:17 - An-Naba 78:40',
+      "An-Nazi'at 79:1 - An-Nazi'at 79:14", 'Al-Mulk 67:1 - Al-Mulk 67:10',
+      'Abasa 80:1 - Abasa 80:23', 'Al-Baqarah 2:255 - Al-Baqarah 2:257',
+      'An-Nas 114:1 - Al-Falaq 113:5'],
+  },
+  {
+    id: 'c-crescent-arabic', name: 'Arabic Foundations', orgId: ORG2_ID,
+    description: 'Letters, reading and first words.',
+    owner: T_TEACHER_1, days: [2, 4],
+    homework: ['Read page 6 aloud twice', 'Vocabulary list: numbers 1–10', 'Write the letters with kasra',
+      'Practise the sukoon worksheet', 'Vocabulary list: in the classroom'],
+  },
+  {
+    id: 'c-crescent-studies', name: 'Weekend Islamic Studies', orgId: ORG2_ID,
+    description: 'Seerah, duas and adab for all ages.',
+    owner: CRESCENT_ADMIN, coTeachers: [T_TEACHER_1], days: [0],
+    homework: ['Learn the dua for leaving home', 'Seerah: the year of the elephant', 'Write three ways to help at home',
+      'Ad-Duha 93:1 - Ad-Duha 93:11', 'Adab of greeting worksheet'],
+  },
 ];
 
 /** Families. Siblings share parents; a child appears once, in one class. */
@@ -191,6 +232,19 @@ const FAMILIES = [
     children: [{ firstName: 'Rayyan', classId: 'c-tutoring' }, { firstName: 'Anaya', classId: 'c-studies-3' }] },
   { lastName: 'Hussain', parents: [{ firstName: 'Junaid', registered: true }],
     children: [{ firstName: 'Maryam', classId: 'c-tajweed' }, { firstName: 'Umar', classId: 'c-hifz-1' }] },
+
+  // Crescent Quran Institute. parent@ has a child in each of its classes.
+  { lastName: 'Rahim', parents: [{ firstName: 'Asma', registered: true, email: `parent@${DOMAIN}` }],
+    children: [{ firstName: 'Yusra', classId: 'c-crescent-hifz' }, { firstName: 'Bilal', classId: 'c-crescent-arabic' },
+      { firstName: 'Sami', classId: 'c-crescent-studies' }] },
+  { lastName: 'Daud', parents: [{ firstName: 'Rehana', registered: true }],
+    children: [{ firstName: 'Amir', classId: 'c-crescent-hifz' }, { firstName: 'Sofia', classId: 'c-crescent-arabic' }] },
+  { lastName: 'Karimi', parents: [{ firstName: 'Javed', registered: false }],
+    children: [{ firstName: 'Nabil', classId: 'c-crescent-hifz' }] },
+  { lastName: 'Lateef', parents: [{ firstName: 'Mariam', registered: true }],
+    children: [{ firstName: 'Taha', classId: 'c-crescent-studies' }, { firstName: 'Aisha', classId: 'c-crescent-hifz' }] },
+  { lastName: 'Siraj', parents: [{ firstName: 'Omar', registered: false }],
+    children: [{ firstName: 'Hiba', classId: 'c-crescent-arabic' }, { firstName: 'Zaki', classId: 'c-crescent-studies' }] },
 ];
 
 /**
@@ -271,8 +325,11 @@ async function main() {
   // Auth accounts. All verified: the app and the console both require it.
   const parentUid = (f, first) => `p-${f.lastName}-${first}`.toLowerCase();
   const parentAccounts = FAMILIES.flatMap((f) =>
-    f.parents.filter((p) => p.registered).map((p) => person(parentUid(f, p.firstName), p.firstName, f.lastName))
+    f.parents.filter((p) => p.registered)
+      .map((p) => person(parentUid(f, p.firstName), p.firstName, f.lastName, p.email))
   );
+  /** A parent's address: the family's own, or first.last@. */
+  const parentEmail = (f, p) => p.email ?? email(p.firstName, f.lastName);
   await auth.createUser({
     uid: ADMIN.uid, email: ADMIN.email, displayName: ADMIN.displayName,
     emailVerified: true, password: DEMO_PASSWORD,
@@ -285,13 +342,15 @@ async function main() {
     });
   }
 
-  // Organization.
-  w.set(`organizations/${ORG_ID}`, {
-    name: ORG_NAME,
-    members: [{ userId: PRINCIPAL.uid, email: PRINCIPAL.email, role: 'owner' }],
-    memberUserIds: [PRINCIPAL.uid],
-    createdAt: createdTs, updatedAt: createdTs,
-  });
+  // Organizations.
+  for (const org of ORGS) {
+    w.set(`organizations/${org.id}`, {
+      name: org.name,
+      members: [{ userId: org.owner.uid, email: org.owner.email, role: 'owner' }],
+      memberUserIds: [org.owner.uid],
+      createdAt: createdTs, updatedAt: createdTs,
+    });
+  }
 
   // Class membership: owner + accepted co-teachers.
   const classMembers = new Map(
@@ -315,7 +374,7 @@ async function main() {
       const parents = f.parents.map((p) => ({
         firstName: p.firstName,
         lastName: f.lastName,
-        email: email(p.firstName, f.lastName),
+        email: parentEmail(f, p),
         ...(p.registered ? { userId: parentUid(f, p.firstName) } : {}),
         inviteStatus: p.registered ? 'accepted' : 'sent',
         inviteSentAt: createdTs,
@@ -328,6 +387,8 @@ async function main() {
         classId: cls.id, teacherId: cls.owner.uid,
         parents, parentUserIds,
         invitedTeacherIds: classMembers.get(cls.id),
+        // Add Homework opens in Quran Mode for them, as if switched on before.
+        ...(cls.quranMode ? { surahAyahMode: true } : {}),
         createdAt: createdTs, updatedAt: createdTs,
       });
       // Same id backfillEnrollmentOnStudentCreate derives, so the trigger and
@@ -337,7 +398,7 @@ async function main() {
       });
       for (const p of f.parents.filter((p) => !p.registered)) {
         w.set(`invites/invite-${id}-${p.firstName.toLowerCase()}`, {
-          email: email(p.firstName, f.lastName), studentId: id, teacherId: cls.owner.uid,
+          email: parentEmail(f, p), studentId: id, teacherId: cls.owner.uid,
           status: 'pending', createdAt: createdTs,
         });
       }
@@ -441,67 +502,69 @@ async function main() {
   // Shapes follow functions/src/timeclock.ts (startShift, closeEntry). Every
   // org teacher gets a shift for each meeting of a class they own.
   const nowTs = Timestamp.now();
-  w.set(`timekeeping/${ORG_ID}`, {
-    orgId: ORG_ID, enabled: true, timezone: TIMEZONE, weekStartsOn: 1,
-    locations: [LOCATION], updatedAt: nowTs, updatedBy: PRINCIPAL.uid,
-  });
-
-  const orgTeachers = TEACHERS.filter((t) => CLASSES.some((c) => c.orgId === ORG_ID && c.owner.uid === t.uid));
   const firstMonday = mondayOf(dayStart(SHIFT_WEEKS_BACK * 7));
   const now = Date.now();
   let shifts = 0;
   let entries = 0;
-  for (let week = 0; week <= SHIFT_WEEKS_BACK + 1; week++) {
-    const monday = new Date(firstMonday);
-    monday.setDate(monday.getDate() + week * 7);
-    const weekStart = ymd(monday);
+  for (const { id: orgId, owner } of ORGS) {
+    w.set(`timekeeping/${orgId}`, {
+      orgId, enabled: true, timezone: TIMEZONE, weekStartsOn: 1,
+      locations: [LOCATION], updatedAt: nowTs, updatedBy: owner.uid,
+    });
 
-    for (const t of orgTeachers) {
-      const weekShifts = [];
-      for (let offset = 0; offset < 7; offset++) {
-        const day = new Date(monday);
-        day.setDate(day.getDate() + offset);
-        for (const c of CLASSES.filter((c) => c.orgId === ORG_ID && c.owner.uid === t.uid)) {
-          if (!c.days.includes(day.getDay())) continue;
-          const weekend = day.getDay() === 0 || day.getDay() === 6;
-          const [start, end] = weekend ? ['10:00', '12:00'] : ['16:00', '18:00'];
-          const date = ymd(day);
-          const shift = { id: `sh-${c.id}-${date}`, date, start, end, locationId: LOCATION.id };
-          weekShifts.push(shift);
-          shifts++;
+    const orgTeachers = TEACHERS.filter((t) => CLASSES.some((c) => c.orgId === orgId && c.owner.uid === t.uid));
+    for (let week = 0; week <= SHIFT_WEEKS_BACK + 1; week++) {
+      const monday = new Date(firstMonday);
+      monday.setDate(monday.getDate() + week * 7);
+      const weekStart = ymd(monday);
 
-          // Past shifts mostly got worked; a few were missed ("Not started").
-          const startAt = instant(day, start);
-          const endAt = instant(day, end);
-          if (endAt > now || rand() < 0.08) continue;
-          const began = startAt + Math.round((rand() * 13 - 5) * 60_000);
-          const ended = endAt - Math.round(rand() * 6 * 60_000);
-          const segments = rand() < 0.3
-            ? [ // took a 10-minute break mid-shift
-                { start: began, end: startAt + 55 * 60_000 },
-                { start: startAt + 65 * 60_000, end: ended },
-              ]
-            : [{ start: began, end: ended }];
-          let workedMs = 0;
-          for (const s of segments) workedMs += Math.max(0, Math.min(s.end, endAt) - Math.max(s.start, startAt));
+      for (const t of orgTeachers) {
+        const weekShifts = [];
+        for (let offset = 0; offset < 7; offset++) {
+          const day = new Date(monday);
+          day.setDate(day.getDate() + offset);
+          for (const c of CLASSES.filter((c) => c.orgId === orgId && c.owner.uid === t.uid)) {
+            if (!c.days.includes(day.getDay())) continue;
+            const weekend = day.getDay() === 0 || day.getDay() === 6;
+            const [start, end] = weekend ? ['10:00', '12:00'] : ['16:00', '18:00'];
+            const date = ymd(day);
+            const shift = { id: `sh-${c.id}-${date}`, date, start, end, locationId: LOCATION.id };
+            weekShifts.push(shift);
+            shifts++;
 
-          const entryId = `${ORG_ID}_${t.uid}_${date}_${shift.id}`;
-          w.set(`timeEntries/${entryId}`, {
-            orgId: ORG_ID, teacherId: t.uid, shiftId: shift.id, date, weekStart,
-            startAt: Timestamp.fromMillis(startAt), endAt: Timestamp.fromMillis(endAt),
-            timezone: TIMEZONE, locationId: LOCATION.id, locationName: LOCATION.name,
-            status: 'done', endedBy: 'teacher',
-            segments: segments.map((s) => ({ start: Timestamp.fromMillis(s.start), end: Timestamp.fromMillis(s.end) })),
-            workedMinutes: Math.floor(workedMs / 60_000),
-            createdAt: Timestamp.fromMillis(began), updatedAt: Timestamp.fromMillis(ended),
-          });
-          entries++;
+            // Past shifts mostly got worked; a few were missed ("Not started").
+            const startAt = instant(day, start);
+            const endAt = instant(day, end);
+            if (endAt > now || rand() < 0.08) continue;
+            const began = startAt + Math.round((rand() * 13 - 5) * 60_000);
+            const ended = endAt - Math.round(rand() * 6 * 60_000);
+            const segments = rand() < 0.3
+              ? [ // took a 10-minute break mid-shift
+                  { start: began, end: startAt + 55 * 60_000 },
+                  { start: startAt + 65 * 60_000, end: ended },
+                ]
+              : [{ start: began, end: ended }];
+            let workedMs = 0;
+            for (const s of segments) workedMs += Math.max(0, Math.min(s.end, endAt) - Math.max(s.start, startAt));
+
+            const entryId = `${orgId}_${t.uid}_${date}_${shift.id}`;
+            w.set(`timeEntries/${entryId}`, {
+              orgId, teacherId: t.uid, shiftId: shift.id, date, weekStart,
+              startAt: Timestamp.fromMillis(startAt), endAt: Timestamp.fromMillis(endAt),
+              timezone: TIMEZONE, locationId: LOCATION.id, locationName: LOCATION.name,
+              status: 'done', endedBy: 'teacher',
+              segments: segments.map((s) => ({ start: Timestamp.fromMillis(s.start), end: Timestamp.fromMillis(s.end) })),
+              workedMinutes: Math.floor(workedMs / 60_000),
+              createdAt: Timestamp.fromMillis(began), updatedAt: Timestamp.fromMillis(ended),
+            });
+            entries++;
+          }
         }
+        w.set(`schedules/${orgId}_${t.uid}_${weekStart}`, {
+          orgId, teacherId: t.uid, weekStart, shifts: weekShifts,
+          updatedAt: nowTs, updatedBy: owner.uid,
+        });
       }
-      w.set(`schedules/${ORG_ID}_${t.uid}_${weekStart}`, {
-        orgId: ORG_ID, teacherId: t.uid, weekStart, shifts: weekShifts,
-        updatedAt: nowTs, updatedBy: PRINCIPAL.uid,
-      });
     }
   }
 
@@ -510,7 +573,7 @@ async function main() {
   await w.done();
 
   const students = FAMILIES.reduce((n, f) => n + f.children.length, 0);
-  console.log(`Seeded ${PROJECT_ID}: 1 organization, ${CLASSES.length} classes, ${students} students, ` +
+  console.log(`Seeded ${PROJECT_ID}: ${ORGS.length} organizations, ${CLASSES.length} classes, ${students} students, ` +
     `${TEACHERS.length} teachers, ${parentAccounts.length} parent accounts, ` +
     `${attendance} attendance and ${homework} homework records, ` +
     `${shifts} shifts with ${entries} finished time entries (timezone ${TIMEZONE}).\n`);
@@ -520,6 +583,11 @@ async function main() {
   console.log(`  tutor, no org         ${T_SANA.email}`);
   console.log(`  parent                ${parentAccounts[0].email}   (two children)`);
   console.log(`  console super-admin   ${ADMIN.email}   (ilmtrack-admin only)`);
+  console.log(`\n  ${ORG2_NAME}, the easy-to-remember logins:`);
+  console.log(`  org admin + teacher   ${CRESCENT_ADMIN.email}`);
+  console.log(`  teacher               ${T_TEACHER.email}   (Hifz class, Quran Mode homework)`);
+  console.log(`  teacher               ${T_TEACHER_1.email}`);
+  console.log(`  parent                parent@${DOMAIN}   (three children)`);
   console.log('\nEmulator UI: http://127.0.0.1:4200');
   process.exit(0);
 }

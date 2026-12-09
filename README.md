@@ -255,7 +255,7 @@ npm run seed:demo     # Terminal 2: wipe local data and load the demo school
 npm run start:local   # the app, connected to the emulators
 ```
 
-Sign in as any demo account, for example `yusuf.rahman@example.com` (teacher) or `omar.ahmed@example.com` (parent). Every password is `demo1234`, and the seed prints the full list. The emulator UI (Firestore browser, Auth users, function logs) is at `http://127.0.0.1:4200`.
+Sign in as any demo account, for example `yusuf.rahman@example.com` (teacher) or `omar.ahmed@example.com` (parent). A second school has easy-to-remember logins: `orgadmin@example.com` (org admin), `teacher@example.com`, `teacher1@example.com` and `parent@example.com`. Every password is `demo1234`, and the seed prints the full list. The emulator UI (Firestore browser, Auth users, function logs) is at `http://127.0.0.1:4200`.
 
 **Your `.env` does not change.** `start:local` sets `EXPO_PUBLIC_USE_EMULATOR` and the project id on the command line. Do not put `EXPO_PUBLIC_USE_EMULATOR=true` in `.env` or `eas.json`: a build that carries it would point every user at `127.0.0.1`.
 

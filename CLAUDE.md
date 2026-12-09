@@ -270,7 +270,11 @@ npm run start:local   # the app, connected to the emulators (Metro on 8082)
 - **Demo accounts**, all password `demo1234`, all on `example.com`:
   `maryam.siddiqui@` (org owner, also teaches), `yusuf.rahman@`,
   `aisha.karim@`, `ibrahim.hassan@` (teachers), `sana.malik@` (tutor, no
-  org), `omar.ahmed@` (parent of two). The seed prints the full cast.
+  org), `omar.ahmed@` (parent of two). A second school, Crescent Quran
+  Institute, has easy-to-remember logins: `orgadmin@` (org owner, also
+  teaches), `teacher@` (Hifz class, Quran Mode homework), `teacher1@` and
+  `parent@` (three children). `admin@` is the console super-admin, which is
+  why the org admin is `orgadmin@`. The seed prints the full cast.
 - **Timekeeping is seeded** in the machine's timezone: four past weeks of
   shifts with finished entries (a few missed), this week and next. The shift
   location is the iOS Simulator's default (Features > Location > Apple), so
