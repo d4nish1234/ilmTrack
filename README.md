@@ -221,15 +221,20 @@ The app uses [Resend](https://resend.com) to send two types of emails:
 
 ### 2. Configure Environment Variables
 
-Edit `functions/.env` and fill in your values:
+Store the Resend API key as a Firebase secret (it is kept in Google Secret Manager, never in a file):
+
+```bash
+firebase functions:secrets:set RESEND_API_KEY
+```
+
+Then edit `functions/.env` for the non-secret values:
 
 ```env
-RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxx
 RESEND_FROM_EMAIL=noreply@yourdomain.com   # must use your verified Resend domain
 ADMIN_EMAIL=you@youremail.com              # receives new teacher signup alerts
 ```
 
-> **Note:** `functions/.env` is gitignored. Never commit real keys to version control.
+> **Note:** Do not put `RESEND_API_KEY` in `functions/.env`. Plain env values are copied into each function's config, where the Firebase CLI writes them into `firebase-debug.log`. That is how an earlier key leaked. To rotate the key, run `secrets:set` again and redeploy.
 
 ### 3. Install and Deploy
 

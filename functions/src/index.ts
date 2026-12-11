@@ -1,5 +1,6 @@
 import { onDocumentCreated, onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { defineSecret } from 'firebase-functions/params';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { initializeApp } from 'firebase-admin/app';
 import { Expo, ExpoPushMessage } from 'expo-server-sdk';
@@ -8,6 +9,15 @@ import { Resend } from 'resend';
 initializeApp();
 const db = getFirestore();
 const expo = new Expo();
+
+// The Resend key lives in Secret Manager, not functions/.env: a plain env var is
+// copied into every function's config, where it leaked through a committed
+// firebase-debug.log. Only functions that list it in `secrets` can read it, and
+// it reaches them as process.env.RESEND_API_KEY. Set it with
+// `firebase functions:secrets:set RESEND_API_KEY`. The emulator runs on
+// demo-ilmtrack, which has no Secret Manager, so the secret never loads there
+// and functions/.env.local's blank value stands.
+const resendApiKey = defineSecret('RESEND_API_KEY');
 
 // Resend client — initialised lazily so missing keys don't crash unrelated functions
 function getResend(): Resend | null {
@@ -280,7 +290,7 @@ interface InviteData {
 
 // Send a parent invite email when an invite document is created
 export const sendParentInviteEmail = onDocumentCreated(
-  { document: 'invites/{inviteId}', region: 'us-central1' },
+  { document: 'invites/{inviteId}', region: 'us-central1', secrets: [resendApiKey] },
   async (event) => {
     const snap = event.data;
     if (!snap) return;
@@ -327,7 +337,7 @@ export const sendParentInviteEmail = onDocumentCreated(
 
 // Send a teacher invite email when an admin invite document is created
 export const sendTeacherInviteEmail = onDocumentCreated(
-  { document: 'adminInvites/{inviteId}', region: 'us-central1' },
+  { document: 'adminInvites/{inviteId}', region: 'us-central1', secrets: [resendApiKey] },
   async (event) => {
     const snap = event.data;
     if (!snap) return;
@@ -386,7 +396,7 @@ interface NewUserData {
 
 // Notify admin when a teacher verifies their email address
 export const notifyAdminOnTeacherSignup = onDocumentUpdated(
-  { document: 'users/{userId}', region: 'us-central1' },
+  { document: 'users/{userId}', region: 'us-central1', secrets: [resendApiKey] },
   async (event) => {
     const before = event.data?.before.data();
     const after = event.data?.after.data();

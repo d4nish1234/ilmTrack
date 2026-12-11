@@ -46,6 +46,6 @@ Pure logic (timezones, distance, location verdict, worked minutes, shift validat
 - Tests: `tests/timeclockCore.test.ts` (pure) and `tests/timeclock.test.ts` (callables against the emulator, `Date` faked)
 
 ## Environment Variables
-- `RESEND_API_KEY` — Resend API key for emails
+- `RESEND_API_KEY` — Resend API key for emails. A Secret Manager secret (`defineSecret` in `index.ts`), not a `.env` value: set it with `firebase functions:secrets:set RESEND_API_KEY`. Only functions that list it in `secrets` can read it, so a new function that sends email must add `secrets: [resendApiKey]`
 - `RESEND_FROM_EMAIL` — From address (default: `noreply@ilmtrack.app`)
 - `ADMIN_EMAIL` — Admin notification recipient

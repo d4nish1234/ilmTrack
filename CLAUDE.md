@@ -270,10 +270,13 @@ npm run start:local   # the app, connected to the emulators (Metro on 8082)
   production, so `scripts/emulators.sh` always passes `--project
   demo-ilmtrack`. A `demo-` project has no cloud side: anything not emulated
   fails rather than reaching prod. `seed-demo.mjs` refuses any other id.
-- **Email is blanked by `functions/.env.local`** (gitignored). `functions/.env`
-  holds the real Resend key; the emulator loads `.env.local` on top, and
-  `sendEmail` returns early when the key is empty. `firebase deploy` never
-  reads `.env.local`. `emulators.sh` refuses to start if the file is missing.
+- **Email is blanked by `functions/.env.local`** (gitignored). The real Resend
+  key is a Secret Manager secret in production, not in `functions/.env`; the
+  emulator runs on `demo-ilmtrack`, which has no Secret Manager, so the secret
+  never loads and `.env.local`'s blank `RESEND_API_KEY` stands. `sendEmail`
+  returns early when the key is empty. `firebase deploy` never reads
+  `.env.local`. `emulators.sh` refuses to start if the file is missing. Never
+  create `functions/.secret.local` with a real key: the emulator would use it.
 - **`start:local` sets the emulator flag and project id on the command line**,
   not in `.env`. Expo never overrides a variable already set, and EAS builds
   take theirs from `eas.json`/EAS secrets (local `.env` is gitignored, so it is
