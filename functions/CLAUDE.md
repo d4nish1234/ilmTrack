@@ -34,6 +34,11 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 - Detects removed admin userIds by comparing before/after `admins[]`
 - Removes their userId from `invitedTeacherIds` on all student + homework + attendance docs
 
+## Student import (functions/src/importStudents.ts)
+Pure checks (row rules, duplicate test) are in `importStudentsCore.ts`, tested without the emulator.
+- `importStudents({classId, students, dryRun})` — adds up to 200 students to one class, called by the console (ilmTrack Admin) from a CSV upload. Each student is written as the app's `createStudent()` writes one (same fields, one `invites` doc per parent so `sendParentInviteEmail` emails them) plus its enrolment. **Change both together.** Allowed for the class owner, accepted co-teachers, and the class's org admins (org admins can't add students in the app yet; deliberate). `dryRun` returns every row's status without writing, for the console's preview. Re-runnable: a row with the same name and a shared parent email as a student already in the class is skipped; `studentCount` is set from a real count
+- Tests: `tests/importStudentsCore.test.ts` (pure) and `tests/importStudents.test.ts` (callable against the emulator)
+
 ## Time clock (functions/src/timeclock.ts)
 Pure logic (timezones, distance, location verdict, worked minutes, shift validation) is in `timeclockCore.ts`, tested without the emulator.
 - `getMyTimekeeping({orgIds})` — every org where timekeeping is on and the caller belongs (teaches a class in it or administers it), with their shifts this week — possibly none — and exact `startAt`/`endAt` ms. Orgs come from their schedules, the orgs they administer, and `orgIds` hints sent by the app from its classes (capped at 20, each verified) — so the server never reads every class a teacher owns

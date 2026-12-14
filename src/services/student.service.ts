@@ -45,6 +45,11 @@ export async function getInvitedTeacherIds(classId: string): Promise<string[]> {
   return teacherIds;
 }
 
+/**
+ * Add one student. The console's bulk import, the `importStudents` Cloud
+ * Function (functions/src/importStudents.ts), writes students the same way:
+ * change the two together.
+ */
 export async function createStudent(
   classId: string,
   teacherId: string,

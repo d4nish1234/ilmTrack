@@ -1,0 +1,137 @@
+/**
+ * importStudents, invoked for real against the Firestore emulator (see
+ * timeclock.test.ts for how to run them).
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import functionsTest from 'firebase-functions-test';
+
+const PROJECT_ID = 'ilmtrack-functions-test';
+const EMULATOR = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8280';
+process.env.FIRESTORE_EMULATOR_HOST = EMULATOR;
+process.env.GCLOUD_PROJECT = PROJECT_ID;
+
+const test = functionsTest({ projectId: PROJECT_ID });
+
+let fns: typeof import('../src/index');
+let db: FirebaseFirestore.Firestore;
+
+const OWNER = 'owner-uid';
+const CO = 'co-uid';
+const PENDING_CO = 'pending-co-uid';
+const ORG_ADMIN = 'org-admin-uid';
+const STRANGER = 'stranger-uid';
+
+type Wrapped = (req: unknown) => Promise<unknown>;
+const call = (uid: string, data: object) =>
+  (test.wrap(fns.importStudents as never) as unknown as Wrapped)({ data, auth: { uid, token: {} } }) as Promise<{
+    added: number;
+    skipped: number;
+    invalid: number;
+    invites: number;
+    rows: { row: number; status: string; studentId?: string }[];
+  }>;
+
+async function refusal(promise: Promise<unknown>) {
+  try {
+    await promise;
+  } catch (err) {
+    return (err as { code?: string }).code;
+  }
+  throw new Error('expected a refusal');
+}
+
+const parent = (email: string) => ({ firstName: 'Zainab', lastName: 'Ali', email });
+const students = [
+  { firstName: 'Fatima', lastName: 'Ali', parents: [parent('zainab@x.co')] },
+  { firstName: 'Ibrahim', lastName: 'Ali', parents: [parent('zainab@x.co'), { firstName: 'Omar', lastName: 'Ali', email: 'omar@x.co' }] },
+  { firstName: '', lastName: 'Nobody', parents: [parent('n@x.co')] },
+];
+
+beforeAll(async () => {
+  const admin = await import('firebase-admin');
+  fns = await import('../src/index');
+  db = admin.firestore();
+});
+
+beforeEach(async () => {
+  await fetch(`http://${EMULATOR}/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`, { method: 'DELETE' });
+  await db.collection('organizations').doc('org1').set({ name: 'School', memberUserIds: [ORG_ADMIN] });
+  await db.collection('classes').doc('c1').set({
+    name: 'Hifz A',
+    teacherId: OWNER,
+    orgId: 'org1',
+    studentCount: 0,
+    admins: [
+      { email: 'co@x.co', userId: CO, inviteStatus: 'accepted' },
+      { email: 'p@x.co', userId: PENDING_CO, inviteStatus: 'pending' },
+    ],
+  });
+});
+
+afterAll(() => test.cleanup());
+
+describe('importStudents', () => {
+  it('a dry run reports every row and writes nothing', async () => {
+    const result = await call(OWNER, { classId: 'c1', students, dryRun: true });
+    expect(result).toMatchObject({ added: 2, skipped: 0, invalid: 1, invites: 3 });
+    expect(result.rows.map((r) => r.status)).toEqual(['ready', 'ready', 'invalid']);
+    expect((await db.collection('students').get()).size).toBe(0);
+  });
+
+  it('writes students, enrolments and invites the way the app does', async () => {
+    const result = await call(OWNER, { classId: 'c1', students });
+    expect(result).toMatchObject({ added: 2, invalid: 1, invites: 3 });
+
+    const id = result.rows[1].studentId!;
+    const student = (await db.collection('students').doc(id).get()).data()!;
+    expect(student).toMatchObject({
+      firstName: 'Ibrahim',
+      classId: 'c1',
+      teacherId: OWNER,
+      parentUserIds: [],
+      invitedTeacherIds: [OWNER, CO],
+    });
+    expect(student.parents.map((p: { inviteStatus: string }) => p.inviteStatus)).toEqual(['pending', 'pending']);
+
+    expect((await db.collection('enrollments').doc(`${id}_c1`).get()).data()).toMatchObject({ studentId: id, classId: 'c1', active: true });
+    const invites = await db.collection('invites').where('studentId', '==', id).get();
+    expect(invites.docs.map((d) => d.data()).map((i) => [i.email, i.teacherId, i.status]).sort()).toEqual([
+      ['omar@x.co', OWNER, 'pending'],
+      ['zainab@x.co', OWNER, 'pending'],
+    ]);
+    expect((await db.collection('classes').doc('c1').get()).data()!.studentCount).toBe(2);
+  });
+
+  it('running the same file again adds nobody twice', async () => {
+    await call(OWNER, { classId: 'c1', students });
+    const again = await call(OWNER, { classId: 'c1', students });
+    expect(again).toMatchObject({ added: 0, skipped: 2, invites: 0 });
+    expect((await db.collection('students').get()).size).toBe(2);
+    expect((await db.collection('invites').get()).size).toBe(3);
+    expect((await db.collection('classes').doc('c1').get()).data()!.studentCount).toBe(2);
+  });
+
+  it.each([
+    ['an accepted co-teacher', CO],
+    ['an admin of the class organization', ORG_ADMIN],
+  ])('lets %s import', async (_, uid) => {
+    expect((await call(uid, { classId: 'c1', students: students.slice(0, 1) })).added).toBe(1);
+  });
+
+  it.each([
+    ['a stranger', STRANGER],
+    ['a co-teacher who has not accepted', PENDING_CO],
+  ])('refuses %s', async (_, uid) => {
+    expect(await refusal(call(uid, { classId: 'c1', students }))).toBe('permission-denied');
+  });
+
+  it('refuses a class that does not exist the same way', async () => {
+    expect(await refusal(call(OWNER, { classId: 'nope', students }))).toBe('permission-denied');
+  });
+
+  it('refuses an empty or oversized file', async () => {
+    expect(await refusal(call(OWNER, { classId: 'c1', students: [] }))).toBe('invalid-argument');
+    const many = Array.from({ length: 201 }, (_, i) => ({ firstName: `S${i}`, lastName: 'X', parents: [parent('z@x.co')] }));
+    expect(await refusal(call(OWNER, { classId: 'c1', students: many }))).toBe('invalid-argument');
+  });
+});
