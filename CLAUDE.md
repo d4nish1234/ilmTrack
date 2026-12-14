@@ -322,7 +322,7 @@ counters on its servers and the production profile has `autoIncrement: true`.
 
 | Field | Where | Who bumps it |
 | --- | --- | --- |
-| `version` (e.g. `1.3`) | `app.config.js` | **You, by hand.** User-facing, and what `VersionGate` compares |
+| `version` (e.g. `1.15.1`) | `app.config.js` | **You, by hand.** User-facing, and what `VersionGate` compares |
 | `ios.buildNumber` | remote (EAS) | EAS, automatically |
 | `android.versionCode` | remote (EAS) | EAS, automatically |
 
@@ -338,6 +338,18 @@ npx eas-cli build:version:get --platform ios
 Bump `version` when the release changes what users get. Only `version` matters
 to the gate, so a release you may later want to require must have a higher
 `version` than its predecessor.
+
+**`version` is MAJOR.MINOR.PATCH.** Pick the part by what the release holds:
+
+- **Patch** (`1.15.0` → `1.15.1`): fixes and small polish only, nothing new
+  for users to learn. Most releases.
+- **Minor** (`1.15.1` → `1.16.0`): a new feature or screen users will notice.
+- **Major** (`1.x` → `2.0.0`): a big change in how the app works. The user
+  decides this one.
+
+If unsure which, ask. Older two-part versions (`1.14`, `1.15`) compare as
+`.0` (`compareVersions` in `src/utils/appVersion.ts`), so the gate keeps
+working across the switch.
 
 ### The version gate
 
