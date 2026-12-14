@@ -28,6 +28,7 @@ const call = (uid: string, data: object) =>
     skipped: number;
     invalid: number;
     invites: number;
+    emails?: { sent: number; failed: number; disabled: boolean };
     rows: { row: number; status: string; studentId?: string }[];
   }>;
 
@@ -102,6 +103,30 @@ describe('importStudents', () => {
     expect((await db.collection('classes').doc('c1').get()).data()!.studentCount).toBe(2);
   });
 
+  it('sends the invite emails itself, so the per-invite trigger skips them', async () => {
+    const result = await call(OWNER, { classId: 'c1', students });
+    const invites = await db.collection('invites').get();
+    expect(invites.docs.every((d) => d.data().emailBatched === true)).toBe(true);
+    // No Resend key under test: reported, not thrown.
+    expect(result.emails).toEqual({ sent: 0, failed: 3, disabled: true });
+    expect((await db.collection('importLocks').doc('c1').get()).exists).toBe(false);
+  });
+
+  it('refuses a second import while one is running in the class', async () => {
+    const { Timestamp } = await import('firebase-admin/firestore');
+    await db.collection('importLocks').doc('c1').set({ uid: CO, expiresAt: Timestamp.fromMillis(Date.now() + 60_000) });
+    expect(await refusal(call(OWNER, { classId: 'c1', students }))).toBe('failed-precondition');
+    expect((await db.collection('students').get()).size).toBe(0);
+    // A dry run only reads, so it is never blocked.
+    expect((await call(OWNER, { classId: 'c1', students, dryRun: true })).added).toBe(2);
+  });
+
+  it('takes over a lock left behind by a run that died', async () => {
+    const { Timestamp } = await import('firebase-admin/firestore');
+    await db.collection('importLocks').doc('c1').set({ uid: CO, expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+    expect((await call(OWNER, { classId: 'c1', students })).added).toBe(2);
+  });
+
   it('running the same file again adds nobody twice', async () => {
     await call(OWNER, { classId: 'c1', students });
     const again = await call(OWNER, { classId: 'c1', students });
@@ -109,6 +134,15 @@ describe('importStudents', () => {
     expect((await db.collection('students').get()).size).toBe(2);
     expect((await db.collection('invites').get()).size).toBe(3);
     expect((await db.collection('classes').doc('c1').get()).data()!.studentCount).toBe(2);
+  });
+
+  it('counts a student enrolled in the class from another class as already there', async () => {
+    await db.collection('students').doc('s-other').set({
+      firstName: 'Fatima', lastName: 'Ali', classId: 'other', parents: [{ ...parent('zainab@x.co'), inviteStatus: 'accepted' }],
+    });
+    await db.collection('enrollments').doc('s-other_c1').set({ studentId: 's-other', classId: 'c1', active: true });
+    const result = await call(OWNER, { classId: 'c1', students: students.slice(0, 1), dryRun: true });
+    expect(result.rows[0]).toMatchObject({ status: 'duplicate', studentId: 's-other' });
   });
 
   it.each([

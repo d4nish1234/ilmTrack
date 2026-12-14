@@ -1,62 +1,13 @@
 import { onDocumentCreated, onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { defineSecret } from 'firebase-functions/params';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { initializeApp } from 'firebase-admin/app';
 import { Expo, ExpoPushMessage } from 'expo-server-sdk';
-import { Resend } from 'resend';
+import { parentInviteEmail, resendApiKey, sendEmail } from './email';
 
 initializeApp();
 const db = getFirestore();
 const expo = new Expo();
-
-// The Resend key lives in Secret Manager, not functions/.env: a plain env var is
-// copied into every function's config, where it leaked through a committed
-// firebase-debug.log. Only functions that list it in `secrets` can read it, and
-// it reaches them as process.env.RESEND_API_KEY. Set it with
-// `firebase functions:secrets:set RESEND_API_KEY`. The emulator runs on
-// demo-ilmtrack, which has no Secret Manager, so the secret never loads there
-// and functions/.env.local's blank value stands.
-const resendApiKey = defineSecret('RESEND_API_KEY');
-
-// Resend client — initialised lazily so missing keys don't crash unrelated functions
-function getResend(): Resend | null {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.warn('RESEND_API_KEY not set — email sending disabled');
-    return null;
-  }
-  return new Resend(apiKey);
-}
-
-function getFromEmail(): string {
-  return process.env.RESEND_FROM_EMAIL ?? 'noreply@ilmtrack.app';
-}
-
-async function sendEmail(params: {
-  to: string;
-  subject: string;
-  html: string;
-}): Promise<void> {
-  try {
-    const resend = getResend();
-    if (!resend) return;
-    const { data, error } = await resend.emails.send({
-      from: getFromEmail(),
-      to: params.to,
-      subject: params.subject,
-      html: params.html,
-    });
-    if (error) {
-      console.error('Email send failed (silent):', error);
-      return;
-    }
-    console.log(`Email sent: ${data?.id}`);
-  } catch (error) {
-    // Silently fail — email is best-effort and free tier limits apply
-    console.error('Email send failed (silent):', error);
-  }
-}
 
 interface Parent {
   email: string;
@@ -286,6 +237,8 @@ interface InviteData {
   email: string;
   studentId: string;
   teacherId: string;
+  /** Set by importStudents, which emails its invites itself, in batches. */
+  emailBatched?: boolean;
 }
 
 // Send a parent invite email when an invite document is created
@@ -296,6 +249,7 @@ export const sendParentInviteEmail = onDocumentCreated(
     if (!snap) return;
 
     const invite = snap.data() as InviteData;
+    if (invite.emailBatched) return;
 
     try {
       // Fetch student name
@@ -310,23 +264,7 @@ export const sendParentInviteEmail = onDocumentCreated(
         ? `${teacherDoc.data()!.firstName} ${teacherDoc.data()!.lastName}`
         : 'Your teacher';
 
-      await sendEmail({
-        to: invite.email,
-        subject: `You've been invited to view ${studentName}'s progress on ilmTrack`,
-        html: `
-          <p>Assalamu Alaikum,</p>
-          <p>${teacherName} has added you as a parent/guardian for <strong>${studentName}</strong> on ilmTrack.</p>
-          <p>ilmTrack lets you view your child's homework assignments and attendance records.</p>
-          <p>To get started, download the ilmTrack app and sign up with this email address (<strong>${invite.email}</strong>).</p>
-          <p>
-            <a href="https://apps.apple.com/us/app/ilmtrack/id6758573901">Download for iOS</a> &nbsp;|&nbsp;
-            <a href="https://play.google.com/store/apps/details?id=com.danishmahboob.ilmtrack">Download for Android</a>
-          </p>
-          <p>Once you sign in, ${studentName}'s records will appear automatically.</p>
-          <br/>
-          <p>JazakAllah Khair,<br/>The ilmTrack Team</p>
-        `,
-      });
+      await sendEmail(parentInviteEmail({ email: invite.email, studentName, teacherName }));
 
       console.log(`Invite email sent to ${invite.email} for student ${invite.studentId}`);
     } catch (error) {

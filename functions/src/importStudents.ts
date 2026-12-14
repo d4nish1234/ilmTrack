@@ -25,12 +25,16 @@
  * at the end, not incremented.
  */
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { randomUUID } from 'node:crypto';
+import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
+import { parentInviteEmail, resendApiKey, sendEmailBatch, type EmailMessage } from './email';
 import { IMPORT_LIMITS, planImport, type ExistingStudent, type RowResult } from './importStudentsCore';
 
 const REGION = 'us-central1';
 /** Students written at once. Each is its own batch. */
 const STUDENTS_AT_ONCE = 10;
+/** How long an import holds its class's lock before another may take it over. */
+const LOCK_MS = 10 * 60 * 1000;
 
 const db = () => getFirestore();
 
@@ -54,6 +58,28 @@ export interface ImportResult {
   invalid: number;
   /** Invite emails this import sends, one per parent of each added student. */
   invites: number;
+  /**
+   * Real run only: what happened to the invite emails. `disabled` means no
+   * email could be sent at all (no Resend key, as in the emulator).
+   */
+  emails?: { sent: number; failed: number; disabled: boolean };
+}
+
+/**
+ * One import per class at a time: the duplicate check reads the class and
+ * then writes, so two runs side by side would both add the same rows. The
+ * lock is its own collection, readable by no client (rules default to deny).
+ * Returns false if another import holds it.
+ */
+async function takeLock(classId: string, uid: string): Promise<boolean> {
+  const ref = db().collection('importLocks').doc(classId);
+  return db().runTransaction(async (t) => {
+    const snap = await t.get(ref);
+    const held = snap.exists && (snap.data()?.expiresAt as Timestamp).toMillis() > Date.now();
+    if (held) return false;
+    t.set(ref, { uid, expiresAt: Timestamp.fromMillis(Date.now() + LOCK_MS) });
+    return true;
+  });
 }
 
 /** Owner, accepted co-teacher, or an admin of the class's organization. */
@@ -65,7 +91,7 @@ async function mayImport(uid: string, cls: ClassDoc): Promise<boolean> {
   return ((org.data()?.memberUserIds as string[] | undefined) ?? []).includes(uid);
 }
 
-export const importStudents = onCall({ region: REGION, timeoutSeconds: 300 }, async (request): Promise<ImportResult> => {
+export const importStudents = onCall({ region: REGION, timeoutSeconds: 300, secrets: [resendApiKey] }, async (request): Promise<ImportResult> => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   const uid = request.auth.uid;
   const data = (request.data ?? {}) as { classId?: unknown; students?: unknown; dryRun?: unknown };
@@ -91,9 +117,40 @@ export const importStudents = onCall({ region: REGION, timeoutSeconds: 300 }, as
   }
   const cls = classSnap.data() as ClassDoc;
 
-  const existingSnap = await db().collection('students').where('classId', '==', classId).get();
-  const existing: ExistingStudent[] = existingSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ExistingStudent, 'id'>) }));
-  const plan = planImport(data.students, existing);
+  if (!dryRun && !(await takeLock(classId, uid))) {
+    throw new HttpsError('failed-precondition', 'Another import into this class is running. Try again in a few minutes.');
+  }
+  try {
+    return await runImport(classId, cls, data.students, dryRun);
+  } finally {
+    if (!dryRun) await db().collection('importLocks').doc(classId).delete();
+  }
+});
+
+/**
+ * Who is already in the class, for the duplicate check. The app's roster
+ * reads active enrolments (enrollment.service.ts); students.classId is read
+ * too, so a student whose enrolment the backfill trigger hasn't written yet
+ * still counts.
+ */
+async function studentsInClass(classId: string): Promise<ExistingStudent[]> {
+  const [enrolled, byClassId] = await Promise.all([
+    db().collection('enrollments').where('classId', '==', classId).where('active', '==', true).get(),
+    db().collection('students').where('classId', '==', classId).get(),
+  ]);
+  const byId = new Map<string, FirebaseFirestore.DocumentSnapshot>(byClassId.docs.map((d) => [d.id, d]));
+  const missing = [...new Set(enrolled.docs.map((d) => d.data().studentId as string))].filter((id) => id && !byId.has(id));
+  if (missing.length > 0) {
+    const docs = await db().getAll(...missing.map((id) => db().collection('students').doc(id)));
+    for (const d of docs) if (d.exists) byId.set(d.id, d);
+  }
+  return [...byId.values()].map((d) => ({ id: d.id, ...(d.data() as Omit<ExistingStudent, 'id'>) }));
+}
+
+async function runImport(classId: string, cls: ClassDoc, students: unknown[], dryRun: boolean): Promise<ImportResult> {
+  const classRef = db().collection('classes').doc(classId);
+  const existing = await studentsInClass(classId);
+  const plan = planImport(students, existing);
 
   const summarize = (rows: ImportRowResult[]): ImportResult => {
     const added = rows.filter((r) => r.status === 'ready' || r.status === 'created');
@@ -154,11 +211,14 @@ export const importStudents = onCall({ region: REGION, timeoutSeconds: 300 }, as
           createdAt: FieldValue.serverTimestamp(),
         });
         for (const parent of student.parents) {
+          // emailBatched: sendParentInviteEmail skips it; the email goes
+          // out below, with the rest, in batches.
           batch.set(db().collection('invites').doc(), {
             email: parent.email,
             studentId: studentRef.id,
             teacherId: cls.teacherId,
             status: 'pending',
+            emailBatched: true,
             createdAt: FieldValue.serverTimestamp(),
           });
         }
@@ -176,6 +236,16 @@ export const importStudents = onCall({ region: REGION, timeoutSeconds: 300 }, as
     );
   }
 
+  // The same email sendParentInviteEmail sends, naming the class owner.
+  const owner = (await db().collection('users').doc(cls.teacherId).get()).data();
+  const teacherName = owner ? `${owner.firstName} ${owner.lastName}` : 'Your teacher';
+  const messages: EmailMessage[] = ready.flatMap(({ r }) =>
+    r.student.parents.map((p) =>
+      parentInviteEmail({ email: p.email, studentName: `${r.student.firstName} ${r.student.lastName}`, teacherName })
+    )
+  );
+  const emails = await sendEmailBatch(messages, `import-${classId}-${randomUUID()}`);
+
   if (ready.length > 0) {
     // A real count rather than an increment, so it is right even after a
     // re-run or an earlier drift.
@@ -185,5 +255,5 @@ export const importStudents = onCall({ region: REGION, timeoutSeconds: 300 }, as
     });
   }
 
-  return summarize(results);
-});
+  return { ...summarize(results), emails };
+}

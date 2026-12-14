@@ -11,6 +11,8 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 ### sendParentInviteEmail
 - Trigger: `onDocumentCreated('invites/{inviteId}')`
 - Sends invite email via Resend to the parent's email address
+- Skips an invite with `emailBatched: true`: `importStudents` emails those itself, in batches
+- The email itself is `parentInviteEmail()` in `email.ts`, shared with `importStudents`, so the two send the same thing
 
 ### notifyAdminOnTeacherSignup
 - Trigger: `onDocumentUpdated('users/{userId}')`
@@ -36,8 +38,8 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 
 ## Student import (functions/src/importStudents.ts)
 Pure checks (row rules, duplicate test) are in `importStudentsCore.ts`, tested without the emulator.
-- `importStudents({classId, students, dryRun})` — adds up to 200 students to one class, called by the console (ilmTrack Admin) from a CSV upload. Each student is written as the app's `createStudent()` writes one (same fields, one `invites` doc per parent so `sendParentInviteEmail` emails them) plus its enrolment. **Change both together.** Allowed for the class owner, accepted co-teachers, and the class's org admins (org admins can't add students in the app yet; deliberate). `dryRun` returns every row's status without writing, for the console's preview. Re-runnable: a row with the same name and a shared parent email as a student already in the class is skipped; `studentCount` is set from a real count
-- Tests: `tests/importStudentsCore.test.ts` (pure) and `tests/importStudents.test.ts` (callable against the emulator)
+- `importStudents({classId, students, dryRun})` — adds up to 200 students to one class, called by the console (ilmTrack Admin) from a CSV upload. Each student is written as the app's `createStudent()` writes one (same fields, one `invites` doc per parent) plus its enrolment. The invites carry `emailBatched: true`, so `sendParentInviteEmail` skips them, and the function sends the same email itself through Resend's batch endpoint (`sendEmailBatch` in `email.ts`: 100 per request, one request at a time, retried with an idempotency key when Resend says too fast). One trigger per invite would fire hundreds of requests at once against Resend's 10 a second, and the excess would be dropped. The result's `emails` says how many went out. **Change both together.** Allowed for the class owner, accepted co-teachers, and the class's org admins (org admins can't add students in the app yet; deliberate). `dryRun` returns every row's status without writing, for the console's preview. Re-runnable: a row with the same name and a shared parent email as a student already in the class (active enrolments, plus `students.classId`) is skipped; `studentCount` is set from a real count. One real run per class at a time: `importLocks/{classId}` (no client access), taken in a transaction, expires after 10 minutes if a run dies
+- Tests: `tests/importStudentsCore.test.ts` (pure), `tests/email.test.ts` (batching, Resend mocked) and `tests/importStudents.test.ts` (callable against the emulator)
 
 ## Time clock (functions/src/timeclock.ts)
 Pure logic (timezones, distance, location verdict, worked minutes, shift validation) is in `timeclockCore.ts`, tested without the emulator.
@@ -51,6 +53,6 @@ Pure logic (timezones, distance, location verdict, worked minutes, shift validat
 - Tests: `tests/timeclockCore.test.ts` (pure) and `tests/timeclock.test.ts` (callables against the emulator, `Date` faked)
 
 ## Environment Variables
-- `RESEND_API_KEY` — Resend API key for emails. A Secret Manager secret (`defineSecret` in `index.ts`), not a `.env` value: set it with `firebase functions:secrets:set RESEND_API_KEY`. Only functions that list it in `secrets` can read it, so a new function that sends email must add `secrets: [resendApiKey]`
+- `RESEND_API_KEY` — Resend API key for emails. A Secret Manager secret (`defineSecret` in `email.ts`), not a `.env` value: set it with `firebase functions:secrets:set RESEND_API_KEY`. Only functions that list it in `secrets` can read it, so a new function that sends email must add `secrets: [resendApiKey]`
 - `RESEND_FROM_EMAIL` — From address (default: `noreply@ilmtrack.app`)
 - `ADMIN_EMAIL` — Admin notification recipient
