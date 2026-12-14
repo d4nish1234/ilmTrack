@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { Tabs } from 'expo-router';
 import { ChildFilterProvider } from '../../src/contexts/ChildFilterContext';
 import { colors } from '../../src/constants/theme';
@@ -13,6 +14,8 @@ const cogIcon = tabIcon('cog');
 export default function ParentLayout() {
   return (
     <ChildFilterProvider>
+      {/* White clock, Wi-Fi and battery over the purple header. */}
+      <StatusBar style="light" />
       <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.brand,

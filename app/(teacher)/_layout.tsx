@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { Tabs, router, useSegments } from 'expo-router';
 import { SelectedClassProvider } from '../../src/contexts/SelectedClassContext';
 import { useOrganizations } from '../../src/contexts/OrganizationContext';
@@ -33,6 +34,8 @@ export default function TeacherLayout() {
 
   return (
     <SelectedClassProvider>
+      {/* White clock, Wi-Fi and battery over the purple header. */}
+      <StatusBar style="light" />
       <TimeClockProvider>
         <Tabs
           screenOptions={{
