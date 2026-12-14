@@ -13,6 +13,15 @@ Expo React Native app for Islamic school teachers to manage classes, students, h
 - **Invited Teacher**: Another teacher given shared access to a class via admin invite. Can manage students, homework, and attendance but cannot invite other co-teachers or delete the class. Tracked via `invitedTeacherIds[]` on docs and `adminClassIds[]` on user profile
 - **Parent**: Views linked children's homework/attendance. Linked via invite email. Tracked via `parentUserIds[]` on docs and `studentIds[]` on user profile
 
+## The web console mirrors this app
+ilmtrack-admin (`../ilmTrack-admin`) lets teachers and school admins do some of
+the same things on the web (class rosters, reports, bulk student import), and
+it does them the way the app does. When you change something it mirrors (how
+a student is created, report maths or defaults, who may do what), update the
+console too, or list the difference in its `docs/differences-from-app.md`.
+Pairs to keep in step: `createStudent()` ↔ `functions/src/importStudents.ts`;
+`src/utils/reportUtils.ts` ↔ the console's `src/lib/reports/rows.ts`.
+
 ## Firestore Security Rules Pattern
 All list queries MUST include a `where` clause that satisfies the security rule statically:
 - **Teacher queries**: `where('teacherId', '==', uid)`
