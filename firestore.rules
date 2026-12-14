@@ -207,6 +207,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Health-check state (functions/src/systemStatus.ts): email and push
+    // outcomes, Resend quota counts, job runs. Functions and the console only.
+    match /system/{docId} {
+      allow read, write: if false;
+    }
+
     // Users collection
     match /users/{userId} {
       allow read: if isAuthenticated();

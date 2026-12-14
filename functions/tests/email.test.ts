@@ -2,16 +2,26 @@
  * sendEmailBatch and the shared parent invite, with Resend replaced.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parentInviteEmail, sendEmail, sendEmailBatch } from '../src/email';
+
+// vi.mock is hoisted above the imports, so these replace Resend and the recorder.
 
 const send = vi.fn();
-vi.mock('resend', () => ({ Resend: vi.fn(function () { return { batch: { send } }; }) }));
+const sendOne = vi.fn();
+vi.mock('resend', () => ({ Resend: vi.fn(function () { return { batch: { send }, emails: { send: sendOne } }; }) }));
+const recordEmailResult = vi.fn();
+vi.mock('../src/systemStatus', async (importActual) => ({
+  ...(await importActual<typeof import('../src/systemStatus')>()),
+  recordEmailResult: (...a: unknown[]) => recordEmailResult(...a),
+}));
 
-import { parentInviteEmail, sendEmailBatch } from '../src/email';
 
 const message = (i: number) => ({ to: `p${i}@x.co`, subject: 's', html: 'h' });
 
 beforeEach(() => {
   send.mockReset();
+  sendOne.mockReset();
+  recordEmailResult.mockReset();
   process.env.RESEND_API_KEY = 'test-key';
 });
 
@@ -52,6 +62,59 @@ describe('sendEmailBatch', () => {
     process.env.RESEND_API_KEY = '';
     expect(await sendEmailBatch([message(0)], 'k')).toEqual({ sent: 0, failed: 1, disabled: true });
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('recording for the health check', () => {
+  const quota = { 'x-resend-daily-quota': '12', 'x-resend-monthly-quota': '340' };
+
+  it('records a sent email with Resend\'s quota headers', async () => {
+    sendOne.mockResolvedValue({ data: { id: 'e1' }, error: null, headers: quota });
+    await sendEmail(message(0));
+    expect(recordEmailResult).toHaveBeenCalledWith({ ok: true, errorName: undefined, headers: quota });
+  });
+
+  it('records a refused email by its error name', async () => {
+    sendOne.mockResolvedValue({ data: null, error: { name: 'invalid_api_key', message: 'x', statusCode: 401 }, headers: null });
+    await sendEmail(message(0));
+    expect(recordEmailResult).toHaveBeenCalledWith({ ok: false, errorName: 'invalid_api_key', headers: null });
+  });
+
+  it('records a thrown send as an exception, and a missing key as no_api_key', async () => {
+    sendOne.mockRejectedValue(new Error('network'));
+    await sendEmail(message(0));
+    expect(recordEmailResult).toHaveBeenLastCalledWith({ ok: false, errorName: 'exception' });
+    process.env.RESEND_API_KEY = '';
+    await sendEmail(message(0));
+    expect(recordEmailResult).toHaveBeenLastCalledWith({ ok: false, errorName: 'no_api_key' });
+  });
+
+  it('records each batch once: a success despite refused addresses, or its final error', async () => {
+    send.mockResolvedValueOnce({ data: { data: [{ id: 'a' }], errors: [{ index: 1, message: 'bad' }] }, error: null, headers: quota });
+    await sendEmailBatch([message(0), message(1)], 'k');
+    expect(recordEmailResult).toHaveBeenCalledTimes(1);
+    expect(recordEmailResult).toHaveBeenLastCalledWith({ ok: true, headers: quota });
+
+    send.mockResolvedValueOnce({ data: null, error: { name: 'daily_quota_exceeded', message: 'q', statusCode: 429 }, headers: null });
+    await sendEmailBatch([message(0)], 'k2');
+    expect(recordEmailResult).toHaveBeenLastCalledWith({ ok: false, errorName: 'daily_quota_exceeded' });
+  });
+});
+
+describe('logging', () => {
+  it('logs a bad address as a warning, so the error-log alert ignores it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    sendOne.mockResolvedValue({ data: null, error: { name: 'validation_error', message: 'bad to', statusCode: 422 }, headers: null });
+    await sendEmail(message(0));
+    expect(warn).toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+
+    sendOne.mockResolvedValue({ data: null, error: { name: 'internal_server_error', message: 'x', statusCode: 500 }, headers: null });
+    await sendEmail(message(0));
+    expect(error).toHaveBeenCalled();
+    warn.mockRestore();
+    error.mockRestore();
   });
 });
 

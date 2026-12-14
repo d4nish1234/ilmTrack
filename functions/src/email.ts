@@ -9,6 +9,7 @@
  */
 import { defineSecret } from 'firebase-functions/params';
 import { Resend } from 'resend';
+import { isMessageError, recordEmailResult } from './systemStatus';
 
 // The Resend key lives in Secret Manager, not functions/.env: a plain env var is
 // copied into every function's config, where it leaked through a committed
@@ -45,21 +46,27 @@ export interface EmailMessage {
 export async function sendEmail(params: EmailMessage): Promise<void> {
   try {
     const resend = getResend();
-    if (!resend) return;
-    const { data, error } = await resend.emails.send({
+    if (!resend) {
+      await recordEmailResult({ ok: false, errorName: 'no_api_key' });
+      return;
+    }
+    const { data, error, headers } = await resend.emails.send({
       from: getFromEmail(),
       to: params.to,
       subject: params.subject,
       html: params.html,
     });
+    await recordEmailResult({ ok: !error, errorName: error?.name, headers });
     if (error) {
-      console.error('Email send failed (silent):', error);
+      // A bad address is about this one email: a warning, so the error-log alert ignores it.
+      (isMessageError(error.name) ? console.warn : console.error)('Email send failed (silent):', error);
       return;
     }
     console.log(`Email sent: ${data?.id}`);
   } catch (error) {
     // Silently fail — email is best-effort and free tier limits apply
     console.error('Email send failed (silent):', error);
+    await recordEmailResult({ ok: false, errorName: 'exception' });
   }
 }
 
@@ -83,7 +90,10 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function sendEmailBatch(messages: EmailMessage[], idempotencyKey: string): Promise<BatchResult> {
   if (messages.length === 0) return { sent: 0, failed: 0, disabled: false };
   const resend = getResend();
-  if (!resend) return { sent: 0, failed: messages.length, disabled: true };
+  if (!resend) {
+    await recordEmailResult({ ok: false, errorName: 'no_api_key' });
+    return { sent: 0, failed: messages.length, disabled: true };
+  }
 
   let sent = 0;
   let failed = 0;
@@ -93,25 +103,34 @@ export async function sendEmailBatch(messages: EmailMessage[], idempotencyKey: s
     const options = { batchValidation: 'permissive' as const, idempotencyKey: `${idempotencyKey}-${start}` };
 
     let done = false;
+    let lastError = 'exception';
     for (let attempt = 0; attempt < 3 && !done; attempt++) {
       if (attempt > 0) await wait(1000 * 2 ** attempt);
       try {
-        const { data, error } = await resend.batch.send(payload, options);
+        const { data, error, headers } = await resend.batch.send(payload, options);
         if (error) {
           console.error('Batch email failed:', error);
+          lastError = error.name;
           if (error.name === 'rate_limit_exceeded' || error.name === 'concurrent_idempotent_requests') continue;
           break;
         }
         const errors = data?.errors ?? [];
-        for (const e of errors) console.error(`Batch email to ${chunk[e.index]?.to} failed: ${e.message}`);
+        // Refused addresses: warnings, so the error-log alert ignores them.
+        for (const e of errors) console.warn(`Batch email to ${chunk[e.index]?.to} failed: ${e.message}`);
         sent += chunk.length - errors.length;
         failed += errors.length;
         done = true;
+        // Refused addresses are about those messages, not about sending: still a success.
+        await recordEmailResult({ ok: true, headers });
       } catch (error) {
         console.error('Batch email failed:', error);
+        lastError = 'exception';
       }
     }
-    if (!done) failed += chunk.length;
+    if (!done) {
+      failed += chunk.length;
+      await recordEmailResult({ ok: false, errorName: lastError });
+    }
   }
   console.log(`Batch email: ${sent} sent, ${failed} failed`);
   return { sent, failed, disabled: false };

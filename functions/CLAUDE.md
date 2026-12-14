@@ -52,6 +52,13 @@ Pure logic (timezones, distance, location verdict, worked minutes, shift validat
 - `closeFinishedShiftsJob` — every 5 minutes, closes entries whose `openUntil` has passed (`endedBy: 'schedule'`)
 - Tests: `tests/timeclockCore.test.ts` (pure) and `tests/timeclock.test.ts` (callables against the emulator, `Date` faked)
 
+## Health check (functions/src/health.ts)
+- `health` — public `GET /health` for an uptime monitor: `{status, checks: {database, email, push, jobs}, checkedAt}`, each `ok`/`warn`/`fail`; HTTP 503 on fail. Levels only, never counts or error text. Worked out at most once a minute (in memory), Resend key checked at most every 10 minutes, `maxInstances: 1`
+- Rules are pure, in `healthCore.ts`. The inputs are recorded as things happen by `systemStatus.ts`: `sendEmail`/`sendEmailBatch` (outcome + Resend's `x-resend-*-quota` headers), `notifyParentsOnHomework` (Expo outcome, plus receipt ids; `health` fetches those receipts once, ~15 min after the send, at its next refresh), `closeFinishedShiftsJob` (last run) → `system/email`, `system/push`, `system/jobs` (no client access). Recording never throws, and logs warnings, not errors, so the error-log alert stays quiet about it
+- A new function that sends email or push needs nothing extra if it goes through `email.ts`; a new scheduled job should call `recordJobRun` and get a check in `healthCore.ts`
+- What each fail means, and how to set up the alerts (also in a new project): `docs/monitoring.md`. ilmTrack Admin's health page reads the same docs
+- Tests: `tests/healthCore.test.ts` (pure) and `tests/health.test.ts` (recorders and endpoint against the emulator)
+
 ## Environment Variables
 - `RESEND_API_KEY` — Resend API key for emails. A Secret Manager secret (`defineSecret` in `email.ts`), not a `.env` value: set it with `firebase functions:secrets:set RESEND_API_KEY`. Only functions that list it in `secrets` can read it, so a new function that sends email must add `secrets: [resendApiKey]`
 - `RESEND_FROM_EMAIL` — From address (default: `noreply@ilmtrack.app`)

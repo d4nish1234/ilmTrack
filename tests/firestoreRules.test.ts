@@ -1146,6 +1146,19 @@ describe('Time entries', () => {
   });
 });
 
+describe('Health-check state (system)', () => {
+  it('is off limits to every client, signed in or not', async () => {
+    for (const db of [
+      testEnv.authenticatedContext(TEACHER_UID).firestore(),
+      testEnv.authenticatedContext(PARENT_UID).firestore(),
+      testEnv.unauthenticatedContext().firestore(),
+    ]) {
+      await assertFails(getDoc(doc(db, 'system', 'email')));
+      await assertFails(setDoc(doc(db, 'system', 'email'), { consecutiveFailures: 0 }));
+    }
+  });
+});
+
 describe('Users collection', () => {
   it('authenticated user can read any user profile', async () => {
     const db = testEnv.authenticatedContext(PARENT_UID).firestore();

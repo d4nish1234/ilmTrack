@@ -248,7 +248,7 @@ firebase deploy --only functions
 ### Notes
 
 - Emails silently fail if the API key is missing or Resend returns an error — this prevents email issues from blocking core app functionality.
-- On Resend's free tier you get 100 emails/month. The functions are designed to stay well within this for a small school deployment.
+- Resend's free plan allows 100 emails a day and 3,000 a month. The health check (`/health`) warns at 80 a day and 2,400 a month; see [docs/monitoring.md](docs/monitoring.md).
 
 ## Testing with Firebase Emulators
 

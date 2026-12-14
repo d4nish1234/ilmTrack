@@ -4,6 +4,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { initializeApp } from 'firebase-admin/app';
 import { Expo, ExpoPushMessage } from 'expo-server-sdk';
 import { parentInviteEmail, resendApiKey, sendEmail } from './email';
+import { recordPushResult } from './systemStatus';
 
 initializeApp();
 const db = getFirestore();
@@ -217,14 +218,31 @@ export const notifyParentsOnHomework = onDocumentCreated(
 
       // Send notifications in chunks
       const chunks = expo.chunkPushNotifications(messages);
+      let tickets = 0;
+      let ticketErrors = 0;
+      let chunkFailures = 0;
+      const receiptIds: string[] = [];
       for (const chunk of chunks) {
         try {
           const ticketChunk = await expo.sendPushNotificationsAsync(chunk);
           console.log('Notification tickets:', ticketChunk);
+          tickets += ticketChunk.length;
+          for (const t of ticketChunk) {
+            if (t.status === 'ok') receiptIds.push(t.id);
+            else ticketErrors++;
+          }
         } catch (error) {
           console.error('Error sending notification chunk:', error);
+          chunkFailures++;
         }
       }
+      // For the health check: Expo refusing the request is a failure; a phone
+      // refused (usually an uninstalled app) is counted, not failed.
+      await recordPushResult(
+        chunkFailures === chunks.length
+          ? { ok: false, errorName: 'request_failed' }
+          : { ok: true, tickets, ticketErrors, receiptIds }
+      );
 
       console.log(`Sent ${pushTokens.length} notifications for homework: ${homeworkTitle}`);
     } catch (error) {
@@ -939,3 +957,4 @@ export const acceptParentInvites = onCall(async (request) => {
 export * from './timeclock';
 export * from './scheduleTemplates';
 export * from './importStudents';
+export * from './health';

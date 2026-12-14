@@ -19,6 +19,7 @@
  */
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { recordJobRun } from './systemStatus';
 import { FieldValue, Timestamp, getFirestore, type Transaction } from 'firebase-admin/firestore';
 import {
   addDays,
@@ -792,5 +793,6 @@ export const closeFinishedShiftsJob = onSchedule(
   async () => {
     const closed = await closeFinishedShifts();
     if (closed > 0) console.log(`Closed ${closed} finished shift(s).`);
+    await recordJobRun('closeFinishedShifts');
   }
 );

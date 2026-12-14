@@ -318,6 +318,16 @@ npm run start:local   # the app, connected to the emulators (Metro on 8082)
   the next start. Requires Java 21+; the script finds one via
   `/usr/libexec/java_home`.
 
+## Monitoring
+
+`GET /health` (`functions/src/health.ts`) says whether email, push, the shift
+job and the database are working: `ok`/`warn`/`fail` per part, 503 on fail,
+nothing else public. Google Cloud Monitoring watches it and emails on a fail
+(every 4 hours while it lasts) or a warn (once a day). What each fail means,
+what to do, and how to set the alerts up again, including in a new project:
+`docs/monitoring.md`. Change a threshold in `healthCore.ts` and that doc
+together.
+
 ## Releases
 
 **When asked to "push a release", ask whether `version` should be bumped before
