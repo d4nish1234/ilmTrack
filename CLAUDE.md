@@ -324,9 +324,11 @@ npm run start:local   # the app, connected to the emulators (Metro on 8082)
 job and the database are working: `ok`/`warn`/`fail` per part, 503 on fail,
 nothing else public. Google Cloud Monitoring watches it and emails on a fail
 (every 4 hours while it lasts) or a warn (once a day). What each fail means,
-what to do, and how to set the alerts up again, including in a new project:
-`docs/monitoring.md`. Change a threshold in `healthCore.ts` and that doc
-together.
+what to do: `docs/monitoring.md`. The checks and alerts are code, in
+`scripts/setup-monitoring.mjs` (`npm run monitoring:setup`), which is safe to
+re-run and works for a new project. Change a setting there, not in the
+console, or the next run puts it back. Change a threshold in `healthCore.ts`
+and that doc together.
 
 ## Releases
 
