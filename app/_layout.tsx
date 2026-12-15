@@ -105,9 +105,13 @@ function RootLayoutNav() {
         gestureEnabled: false,
       }}
     >
-      <Stack.Screen name="(auth)" />
-      <Stack.Screen name="(teacher)" />
-      <Stack.Screen name="(parent)" />
+      {/* The status bar colour is set here, per screen, not with expo-status-bar's
+          <StatusBar>: on iOS each native-stack screen reports its own style and
+          ignores <StatusBar>. Screens inside inherit it. White text over the
+          purple header once signed in; dark on the white sign-in screens. */}
+      <Stack.Screen name="(auth)" options={{ statusBarStyle: 'dark' }} />
+      <Stack.Screen name="(teacher)" options={{ statusBarStyle: 'light' }} />
+      <Stack.Screen name="(parent)" options={{ statusBarStyle: 'light' }} />
     </Stack>
   );
 }

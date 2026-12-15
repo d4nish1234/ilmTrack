@@ -6,6 +6,8 @@ export default function AuthLayout() {
       screenOptions={{
         headerShown: false,
         gestureEnabled: false,
+        // Dark clock, Wi-Fi and battery on the white sign-in screens.
+        statusBarStyle: 'dark',
       }}
     >
       <Stack.Screen name="login" />
@@ -23,7 +25,10 @@ export default function AuthLayout() {
           gestureEnabled: true,
         }}
       />
-      <Stack.Screen name="demo" options={{ presentation: 'fullScreenModal' }} />
+      <Stack.Screen
+        name="demo"
+        options={{ presentation: 'fullScreenModal', statusBarStyle: 'light' }}
+      />
     </Stack>
   );
 }

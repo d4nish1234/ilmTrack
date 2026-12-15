@@ -2,7 +2,6 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { IconButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { colors, headerButtonColor } from '../../src/constants/theme';
@@ -20,7 +19,6 @@ export default function DemoScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar style="light" />
       <VideoView
         player={player}
         style={styles.video}
