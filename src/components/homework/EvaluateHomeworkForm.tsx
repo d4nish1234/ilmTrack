@@ -20,8 +20,8 @@ interface EvaluateHomeworkFormProps {
 /**
  * Evaluate a student's pending homework: a star rating and optional comment
  * per item, saved together with Complete, Late or Incomplete. Rendered by the
- * classes/evaluate-homework route, opened from the Classes screen's swipe
- * "Evaluate" action.
+ * classes/evaluate-homework route, opened from the Evaluate button on a
+ * Classes screen row.
  */
 export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkFormProps) {
   const { user } = useAuth();

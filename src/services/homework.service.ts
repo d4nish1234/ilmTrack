@@ -94,6 +94,40 @@ export function subscribeToHomework(
   );
 }
 
+/**
+ * Live count of homework waiting to be evaluated, per student, for one class:
+ * the same homework the Evaluate sheet lists (status 'assigned', visible to
+ * this teacher through invitedTeacherIds), so the count on the Classes screen
+ * always matches what Evaluate then shows. Equality and array-contains
+ * filters only, so no composite index is needed.
+ */
+export function subscribeToPendingHomeworkCounts(
+  classId: string,
+  teacherUid: string,
+  onUpdate: (counts: Record<string, number>) => void,
+  onError: (error: Error) => void
+): () => void {
+  const q = query(
+    homeworkRef,
+    where('classId', '==', classId),
+    where('invitedTeacherIds', 'array-contains', teacherUid),
+    where('status', '==', 'assigned')
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const counts: Record<string, number> = {};
+      snapshot.docs.forEach((d) => {
+        const studentId = d.data().studentId as string;
+        counts[studentId] = (counts[studentId] ?? 0) + 1;
+      });
+      onUpdate(counts);
+    },
+    onError
+  );
+}
+
 export async function updateHomework(
   homeworkId: string,
   data: UpdateHomeworkData

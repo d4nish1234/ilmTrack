@@ -1,39 +1,31 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, View, FlatList, type StyleProp, type ViewStyle } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import {
   Text,
-  Card,
   FAB,
   IconButton,
   Menu,
   Searchbar,
 } from 'react-native-paper';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import ReanimatedSwipeable, {
-  SwipeDirection,
-  type SwipeableMethods,
-} from 'react-native-gesture-handler/ReanimatedSwipeable';
-import Reanimated, {
-  interpolate,
-  useAnimatedStyle,
-  type SharedValue,
-} from 'react-native-reanimated';
 import { router, Stack } from 'expo-router';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { useClasses } from '../../../src/hooks/useClasses';
 import { useSelectedClass } from '../../../src/hooks/useSelectedClass';
-import { ClassDropdown } from '../../../src/components/teacher';
+import { ClassDropdown, StudentRow } from '../../../src/components/teacher';
 import { TimeClockBar } from '../../../src/components/timeclock/TimeClockBar';
 import { useTimeClock } from '../../../src/contexts/TimeClockContext';
-import { AddButton, AppSnackbar, LoadingSpinner, Tappable, headerButtons } from '../../../src/components/common';
+import { AddButton, AppSnackbar, LoadingSpinner, headerButtons } from '../../../src/components/common';
 import { Student, AttendanceStatus } from '../../../src/types';
 import { firestore } from '../../../src/config/firebase';
 import { collection, query, where, onSnapshot, Timestamp } from 'firebase/firestore';
 import {
-  toggleAttendance,
+  clearAttendanceForDate,
+  setAttendanceForDate,
 } from '../../../src/services/attendance.service';
+import { subscribeToPendingHomeworkCounts } from '../../../src/services/homework.service';
 import { getInvitedTeacherIds } from '../../../src/services/student.service';
-import { colors, fontSize, fontWeight, radius, spacing, statusColor, statusSoftColor, typography, headerButtonColor } from '../../../src/constants/theme';
+import { colors, fontWeight, spacing, typography, headerButtonColor } from '../../../src/constants/theme';
 
 interface TodayAttendance {
   [studentId: string]: AttendanceStatus | null;
@@ -55,8 +47,16 @@ export default function ClassesScreen() {
   // Attendance state
   const [todayAttendance, setTodayAttendance] = useState<TodayAttendance>({});
 
+  // Homework waiting to be evaluated, per student, for the Evaluate button.
+  // Tagged with its class, so another class's counts never show while the
+  // new class's listener is still loading.
+  const [pending, setPending] = useState<{ classId: string; counts: Record<string, number> } | null>(null);
+  const pendingCounts = pending && pending.classId === selectedClassId ? pending.counts : {};
 
-  const swipeableRefs = useRef<Map<string, SwipeableMethods | null>>(new Map());
+  // The one row whose attendance panel is open, if any.
+  const [openRowId, setOpenRowId] = useState<string | null>(null);
+  // Students with an attendance save still running (see StudentRow's busy).
+  const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(new Set());
 
   const { refresh: refreshTimeClock } = useTimeClock();
   const handleRefresh = useCallback(async () => {
@@ -183,6 +183,23 @@ export default function ClassesScreen() {
     return unsubscribe;
   }, [selectedClassId, user?.uid, classes]);
 
+  // Real-time count of homework waiting to be evaluated
+  useEffect(() => {
+    if (!selectedClassId || !user?.uid) return;
+
+    return subscribeToPendingHomeworkCounts(
+      selectedClassId,
+      user.uid,
+      (counts) => setPending({ classId: selectedClassId, counts }),
+      (error) => {
+        // The count is a hint: without it the Evaluate button stays hidden,
+        // and the student's page still lists the homework.
+        console.error('Error listening to pending homework:', error);
+        setPending(null);
+      }
+    );
+  }, [selectedClassId, user?.uid]);
+
   // Filter students based on search query
   useEffect(() => {
     if (!searchQuery.trim()) {
@@ -203,37 +220,44 @@ export default function ClassesScreen() {
     router.navigate(`/(teacher)/classes/${selectedClassId}/students/${student.id}`);
   };
 
-  // Swipe right: toggle attendance
-  const handleSwipeRight = async (student: Student) => {
-    if (!user?.uid || !selectedClassId) return;
+  // Attendance panel: Present, Absent, or Clear (null) for today
+  const handleSetAttendance = async (student: Student, status: 'present' | 'absent' | null) => {
+    if (!user?.uid || !selectedClassId || savingIds.has(student.id)) return;
+    setOpenRowId(null);
+    setSavingIds((prev) => new Set(prev).add(student.id));
 
     try {
-      const freshTeacherIds = await getInvitedTeacherIds(selectedClassId);
-      const result = await toggleAttendance(
-        student.id,
-        selectedClassId,
-        user.uid,
-        new Date(),
-        student.parentUserIds || [],
-        freshTeacherIds
-      );
-
-      setTodayAttendance((prev) => ({
-        ...prev,
-        [student.id]: result.status,
-      }));
-
-      setSnackbarMessage(`${student.firstName} marked as ${result.status}`);
-      swipeableRefs.current.get(student.id)?.close();
+      if (status === null) {
+        await clearAttendanceForDate(student.id, user.uid, new Date());
+        setSnackbarMessage(`${student.firstName}'s attendance cleared`);
+      } else {
+        const freshTeacherIds = await getInvitedTeacherIds(selectedClassId);
+        await setAttendanceForDate(
+          student.id,
+          selectedClassId,
+          user.uid,
+          new Date(),
+          status,
+          student.parentUserIds || [],
+          freshTeacherIds
+        );
+        setSnackbarMessage(`${student.firstName} marked as ${status}`);
+      }
+      // The attendance listener updates the chip.
     } catch (error) {
-      console.error('Error toggling attendance:', error);
+      console.error('Error updating attendance:', error);
       setErrorMessage("Couldn't update attendance. Please try again.");
+    } finally {
+      setSavingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(student.id);
+        return next;
+      });
     }
   };
 
-  // Swipe left: homework actions
-  const handleOpenNewHomework = (student: Student) => {
-    swipeableRefs.current.get(student.id)?.close();
+  const handleNewHomework = (student: Student) => {
+    setOpenRowId(null);
     if (!selectedClassId) return;
     router.push({
       pathname: '/(teacher)/classes/add-homework',
@@ -241,131 +265,28 @@ export default function ClassesScreen() {
     });
   };
 
-  const handleOpenEvaluate = (student: Student) => {
-    swipeableRefs.current.get(student.id)?.close();
+  const handleEvaluate = (student: Student) => {
+    setOpenRowId(null);
     router.push({
       pathname: '/(teacher)/classes/evaluate-homework',
       params: { studentId: student.id },
     });
   };
 
-  // Swipe action renderers
-  const renderRightActions = (progress: SharedValue<number>, student: Student) => {
-    const status = todayAttendance[student.id];
-    const isPresent = status === 'present';
-    const isAbsent = status === 'absent';
-
-    return (
-      <SwipeActionPanel
-        progress={progress}
-        hiddenOffset={100}
-        style={[styles.swipeAction, styles.swipeActionRight]}
-      >
-        <View style={[styles.swipeContent, { backgroundColor: isPresent ? colors.danger : colors.success }]}>
-          <Text style={styles.swipeText}>
-            {isPresent ? 'Mark Absent' : isAbsent ? 'Mark Present' : 'Mark Present'}
-          </Text>
-          <IconButton
-            icon={isPresent ? 'close' : 'check'}
-            iconColor={colors.onPrimary}
-            size={24}
-          />
-        </View>
-      </SwipeActionPanel>
-    );
-  };
-
-  const renderLeftActions = (progress: SharedValue<number>, student: Student) => {
-    return (
-      <SwipeActionPanel
-        progress={progress}
-        hiddenOffset={-160}
-        style={[styles.swipeAction, styles.swipeActionLeft]}
-      >
-        <View style={styles.swipeActionsRow}>
-          <Tappable
-            style={[styles.swipeActionButton, { backgroundColor: colors.primary }]}
-            onPress={() => handleOpenNewHomework(student)}
-          >
-            <IconButton icon="plus" iconColor={colors.onPrimary} size={20} style={{ margin: 0 }} />
-            <Text style={styles.swipeButtonText}>New</Text>
-          </Tappable>
-          <Tappable
-            style={[styles.swipeActionButton, { backgroundColor: colors.warning }]}
-            onPress={() => handleOpenEvaluate(student)}
-          >
-            <IconButton icon="clipboard-check" iconColor={colors.onPrimary} size={20} style={{ margin: 0 }} />
-            <Text style={styles.swipeButtonText}>Evaluate</Text>
-          </Tappable>
-        </View>
-      </SwipeActionPanel>
-    );
-  };
-
-  const getAttendanceChipStyle = (status: AttendanceStatus | null) => ({
-    backgroundColor: statusSoftColor(status),
-    borderColor: status ? statusColor(status) : colors.textDisabled,
-  });
-
-  const getAttendanceLabel = (status: AttendanceStatus | null) => {
-    switch (status) {
-      case 'present':
-        return 'Present';
-      case 'absent':
-        return 'Absent';
-      case 'late':
-        return 'Late';
-      case 'excused':
-        return 'Excused';
-      default:
-        return 'Not marked';
-    }
-  };
-
-  const renderStudent = ({ item }: { item: Student }) => {
-    const status = todayAttendance[item.id];
-    const chipStyle = getAttendanceChipStyle(status);
-
-    return (
-      <ReanimatedSwipeable
-        ref={(ref) => {
-          swipeableRefs.current.set(item.id, ref);
-        }}
-        renderRightActions={(progress) => renderRightActions(progress, item)}
-        renderLeftActions={(progress) => renderLeftActions(progress, item)}
-        onSwipeableOpen={(direction) => {
-          // ReanimatedSwipeable names the direction of the swipe, the legacy
-          // Swipeable named the panel. Swiping LEFT opens the right-hand
-          // (attendance) panel — this was `direction === 'right'` before.
-          if (direction === SwipeDirection.LEFT) {
-            handleSwipeRight(item);
-          }
-        }}
-        overshootRight={false}
-        overshootLeft={false}
-      >
-        <Tappable onPress={() => handleStudentPress(item)}>
-          <Card style={styles.studentCard}>
-            <Card.Content style={styles.cardContent}>
-              <View style={styles.studentInfo}>
-                <Text variant={typography.h4} style={styles.studentName}>
-                  {item.lastName}, {item.firstName}
-                </Text>
-                <View style={styles.statusRow}>
-                  <View style={[styles.attendanceChip, chipStyle]}>
-                    <Text style={[styles.attendanceText, { color: chipStyle.borderColor }]}>
-                      {getAttendanceLabel(status)}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-              <Text style={styles.swipeHint}>← Homework | Attendance →</Text>
-            </Card.Content>
-          </Card>
-        </Tappable>
-      </ReanimatedSwipeable>
-    );
-  };
+  const renderStudent = ({ item }: { item: Student }) => (
+    <StudentRow
+      student={item}
+      status={todayAttendance[item.id] ?? null}
+      pendingCount={pendingCounts[item.id] ?? 0}
+      open={openRowId === item.id}
+      busy={savingIds.has(item.id)}
+      onOpenChange={(open) => setOpenRowId(open ? item.id : null)}
+      onPress={() => handleStudentPress(item)}
+      onEvaluate={() => handleEvaluate(item)}
+      onNewHomework={() => handleNewHomework(item)}
+      onSetAttendance={(status) => handleSetAttendance(item, status)}
+    />
+  );
 
   if (classesLoading) {
     return <LoadingSpinner message="Loading classes..." />;
@@ -437,7 +358,11 @@ export default function ClassesScreen() {
           <View style={styles.searchContainer}>
             <Searchbar
               placeholder="Search students..."
-              onChangeText={setSearchQuery}
+              onChangeText={(text) => {
+                setSearchQuery(text);
+                // A panel left open would reopen when its row came back.
+                setOpenRowId(null);
+              }}
               value={searchQuery}
               style={styles.searchbar}
             />
@@ -456,8 +381,10 @@ export default function ClassesScreen() {
               data={filteredStudents}
               renderItem={renderStudent}
               keyExtractor={(item) => item.id}
-              extraData={todayAttendance}
+              extraData={[todayAttendance, pendingCounts, openRowId, savingIds]}
               contentContainerStyle={styles.listContent}
+              // Scrolling away closes an open attendance panel.
+              onScrollBeginDrag={() => setOpenRowId(null)}
             />
           ) : students.length === 0 ? (
             <View style={styles.emptyState}>
@@ -521,34 +448,6 @@ export default function ClassesScreen() {
   );
 }
 
-/**
- * A swipe action panel that slides in from `hiddenOffset` as the row opens.
- * A component rather than inline styles because the animation now runs on
- * Reanimated shared values, which need the useAnimatedStyle hook.
- *
- * ReanimatedSwipeable keeps both panels behind the row at all times (the
- * legacy Swipeable moved them off-screen), so a closed panel is hidden
- * outright. Otherwise it shows through the card's rounded corners, and
- * through the card itself while Tappable fades it on press.
- */
-function SwipeActionPanel({
-  progress,
-  hiddenOffset,
-  style,
-  children,
-}: {
-  progress: SharedValue<number>;
-  hiddenOffset: number;
-  style: StyleProp<ViewStyle>;
-  children: React.ReactNode;
-}) {
-  const slide = useAnimatedStyle(() => ({
-    opacity: progress.value > 0 ? 1 : 0,
-    transform: [{ translateX: interpolate(progress.value, [0, 1], [hiddenOffset, 0]) }],
-  }));
-  return <Reanimated.View style={[style, slide]}>{children}</Reanimated.View>;
-}
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -585,83 +484,6 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: spacing.lg,
     paddingBottom: 80,
-  },
-  studentCard: {
-    marginBottom: spacing.md,
-    backgroundColor: colors.card,
-  },
-  cardContent: {
-    flexDirection: 'column',
-    gap: spacing.sm,
-  },
-  studentInfo: {
-    flex: 1,
-  },
-  studentName: {
-    fontWeight: fontWeight.semibold,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.xs,
-  },
-  attendanceChip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-  },
-  attendanceText: {
-    fontSize: fontSize.sm,
-    fontWeight: fontWeight.medium,
-  },
-  swipeHint: {
-    fontSize: fontSize.xs,
-    color: colors.textDisabled,
-    textAlign: 'center',
-  },
-  swipeAction: {
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  swipeActionRight: {
-    alignItems: 'flex-end',
-  },
-  swipeActionLeft: {
-    alignItems: 'flex-start',
-  },
-  swipeActionsRow: {
-    flexDirection: 'row',
-    height: '100%',
-    gap: spacing.xs,
-  },
-  swipeActionButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: '100%',
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    minWidth: 70,
-  },
-  swipeButtonText: {
-    color: colors.onPrimary,
-    fontWeight: fontWeight.semibold,
-    fontSize: fontSize.xs,
-    marginTop: -4,
-  },
-  swipeContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: '100%',
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    minWidth: 100,
-  },
-  swipeText: {
-    color: colors.onPrimary,
-    fontWeight: fontWeight.semibold,
-    fontSize: fontSize.md,
   },
   emptyState: {
     flex: 1,

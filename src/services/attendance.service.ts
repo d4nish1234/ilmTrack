@@ -14,7 +14,7 @@ import {
   QueryDocumentSnapshot,
   DocumentData,
 } from 'firebase/firestore';
-import { Attendance, CreateAttendanceData, UpdateAttendanceData } from '../types';
+import { Attendance, AttendanceStatus, CreateAttendanceData, UpdateAttendanceData } from '../types';
 
 const attendanceRef = collection(firestore, 'attendance');
 
@@ -162,27 +162,60 @@ export async function getStudentAttendanceForDate(
   return { id: d.id, ...d.data() } as Attendance;
 }
 
-export async function toggleAttendance(
+/**
+ * Set a student's attendance for one day to exactly `status`: updates the
+ * day's record if there is one, otherwise creates it. Sets an absolute value,
+ * so tapping Present twice, or retrying after a failure, is harmless.
+ */
+export async function setAttendanceForDate(
   studentId: string,
   classId: string,
   teacherId: string,
   date: Date,
+  status: AttendanceStatus,
   parentUserIds: string[] = [],
   invitedTeacherIds: string[] = []
-): Promise<{ action: 'created' | 'updated'; status: 'present' | 'absent' }> {
+): Promise<void> {
   const existing = await getStudentAttendanceForDate(studentId, teacherId, date);
 
   if (existing) {
-    const newStatus = existing.status === 'present' ? 'absent' : 'present';
-    await updateAttendance(existing.id, { status: newStatus });
-    return { action: 'updated', status: newStatus };
-  } else {
-    await createAttendance(studentId, classId, teacherId, {
-      date,
-      status: 'present',
-    }, parentUserIds, invitedTeacherIds);
-    return { action: 'created', status: 'present' };
+    if (existing.status !== status) {
+      await updateAttendance(existing.id, { status });
+    }
+    return;
   }
+
+  await createAttendance(studentId, classId, teacherId, {
+    date,
+    status,
+  }, parentUserIds, invitedTeacherIds);
+}
+
+/**
+ * Remove a student's attendance for one day, so they show as not marked.
+ * Deletes every record for that day, not just the first: if two ever exist,
+ * deleting one would leave the other showing and Clear would seem to fail.
+ */
+export async function clearAttendanceForDate(
+  studentId: string,
+  callerUid: string,
+  date: Date
+): Promise<void> {
+  const startOfDay = new Date(date);
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const endOfDay = new Date(date);
+  endOfDay.setHours(23, 59, 59, 999);
+
+  const q = query(
+    attendanceRef,
+    where('studentId', '==', studentId),
+    where('invitedTeacherIds', 'array-contains', callerUid),
+    where('date', '>=', Timestamp.fromDate(startOfDay)),
+    where('date', '<=', Timestamp.fromDate(endOfDay))
+  );
+  const snapshot = await getDocs(q);
+  await Promise.all(snapshot.docs.map((d) => deleteDoc(d.ref)));
 }
 
 // Teacher (owner or invited): query by invitedTeacherIds array-contains

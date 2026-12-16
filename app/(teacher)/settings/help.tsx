@@ -4,7 +4,7 @@ import { HelpAndSupportScreen, type Faq, type GuideStep } from '../../../src/com
 const STEPS: GuideStep[] = [
   { title: 'Create a Class', text: 'On the Classes tab, open the class picker at the top and choose + Create New Class' },
   { title: 'Add Students', text: "Tap + and add each student with a parent's email, so parents can follow along" },
-  { title: 'Track Daily', text: "Swipe a student's card to mark attendance or give homework" },
+  { title: 'Track Daily', text: "Use the buttons on a student's card to mark attendance or give homework. Tap a student's name to see their profile and history" },
 ];
 
 const FAQS: Faq[] = [
@@ -16,12 +16,12 @@ const FAQS: Faq[] = [
   {
     question: 'How do I mark attendance?',
     answer:
-      "On the Classes tab, swipe a student's card to the left and tap Mark Present (or Mark Absent if they're already marked present). For late or excused, or another day, open the student and tap Add Attendance.",
+      "On the Classes tab, tap the attendance button (the calendar with a tick) on a student's card, then tap Present or Absent. Tap Clear to undo today's mark. For late or excused, or another day, open the student and tap Add Attendance.",
   },
   {
     question: 'How do I give and check homework?',
     answer:
-      "On the Classes tab, swipe a student's card to the right. Tap New to give homework, or Evaluate to rate it and mark it complete, late or incomplete. You can also open the student and tap Add Homework.",
+      "On the Classes tab, tap the pencil on a student's card to give homework. When homework is waiting to be checked, a clipboard button appears with the number waiting: tap it to rate the homework and mark it complete, late or incomplete. You can also open the student and tap Add Homework.",
   },
   {
     question: 'How do parents get notified?',

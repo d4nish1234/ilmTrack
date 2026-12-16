@@ -47,7 +47,7 @@ A feature that needs explaining gets a help sheet: what you can do there, as a f
 - Add the feature's name to `HelpFeature` in `utils/storage.ts`.
 
 ## Top-level screens
-- **index.tsx** — Home dashboard. Shows class dropdown, today's attendance list (mark present/absent inline), recent homework, quick-assign homework. Uses `subscribeToStudents`, `getStudentAttendanceForDate`, `toggleAttendance`, `createHomework`.
+- **index.tsx** — Home dashboard: class dropdown, then one `StudentRow` per student (`src/components/teacher/StudentRow.tsx`) with today's status chip and three buttons, no swiping (on Android a vertical scroll kept opening rows sideways). Evaluate shows only when homework is waiting, with the count (`subscribeToPendingHomeworkCounts`, the same homework the Evaluate sheet lists); New homework opens add-homework; Attendance slides the card to show Clear / Absent / Present (`clearAttendanceForDate`, `setAttendanceForDate`). One panel open at a time; scrolling, a tap on the card, or changing class or search closes it.
 - **settings/index.tsx** — The shared `SettingsScreen` (`components/settings`): profile and edit name, change password, notifications, help, sign out, delete account. This route only loads what deleting the account would remove (the classes it owns and co-teaches) and passes its role's wording.
 - **settings/help.tsx** — The shared `HelpAndSupportScreen` (`components/settings`) with this role's getting-started steps and FAQs, pushed from Settings. Not a hidden tab: since expo-router 58, focusing a tab hidden with `href: null` redirects to the first tab.
 
@@ -56,8 +56,8 @@ A feature that needs explaining gets a help sheet: what you can do there, as a f
 - **create.tsx** — Create new class form.
 - **time.tsx** — The Time sheet (`TimeClockSheet`): start / break / resume / end, the end summary with a note, and this week's shifts. Opened from `TimeClockBar`, a slim colour-coded row under the class picker on the Classes screen (green on shift, amber on break, teal ready, grey otherwise; colours in `src/constants/theme.ts`). Follows the selected class: shown when its org has timekeeping on (even with no shifts yet, so teachers know it exists), hidden for classes outside one. An open shift always shows, whatever class is selected; org admins with no classes see their org. The sheet's **Past weeks** (`TimeHistory`) pages back a week at a time, for the same org.
 - **add-attendance.tsx** — The one Add Attendance sheet (`AddAttendanceForm`, params `classId`, `studentId`). Opened by the student screen's Add Attendance button and Attendance History's +. Same reason as add-homework for living here.
-- **evaluate-homework.tsx** — Evaluate Homework sheet (`EvaluateHomeworkForm`, param `studentId`), opened by the Classes swipe "Evaluate": rate up to 3 pending items and mark each Complete / Late / Incomplete.
-- **add-homework.tsx** — The one Add Homework sheet (`AddHomeworkForm`, params `classId`, `studentId`). Opened by the Classes swipe "New", the student screen's Add Homework button and Homework History's +. Kept in the classes stack so it is always presented as a modal sheet; asks before a second assignment on the same day.
+- **evaluate-homework.tsx** — Evaluate Homework sheet (`EvaluateHomeworkForm`, param `studentId`), opened by the Evaluate button on a Classes row: rate up to 3 pending items and mark each Complete / Late / Incomplete.
+- **add-homework.tsx** — The one Add Homework sheet (`AddHomeworkForm`, params `classId`, `studentId`). Opened by the New homework button on a Classes row, the student screen's Add Homework button and Homework History's +. Kept in the classes stack so it is always presented as a modal sheet; asks before a second assignment on the same day.
 
 ## classes/[classId]/
 - **index.tsx** — Class detail: student list + FAB to add student. Uses `subscribeToStudents(classId, teacherId, ...)`.
