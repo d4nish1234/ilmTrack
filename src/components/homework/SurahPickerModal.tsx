@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { StyleSheet, View, FlatList, Dimensions, Modal, TouchableWithoutFeedback, KeyboardAvoidingView, Platform } from 'react-native';
-import { Tappable } from '../common';
-import { Text, Searchbar } from 'react-native-paper';
+import { SearchField, Tappable } from '../common';
+import { Text } from 'react-native-paper';
 import { QURAN_SURAHS, Surah } from '../../data/quranSurahs';
 import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../constants/theme';
 
@@ -67,12 +67,11 @@ export function SurahPickerModal({ visible, onDismiss, onSelect }: SurahPickerMo
               style={styles.modalContent}
             >
               <Text variant={typography.h3} style={styles.title}>Select Surah</Text>
-              <Searchbar
+              <SearchField
                 placeholder="Search by name or number..."
                 value={search}
                 onChangeText={setSearch}
                 style={styles.searchbar}
-                inputStyle={styles.searchInput}
               />
               <FlatList
                 data={filtered}
@@ -119,11 +118,6 @@ const styles = StyleSheet.create({
   searchbar: {
     marginHorizontal: spacing.lg,
     marginBottom: spacing.sm,
-    elevation: 0,
-    backgroundColor: colors.surface,
-  },
-  searchInput: {
-    fontSize: fontSize.md,
   },
   list: {
     flexGrow: 0,

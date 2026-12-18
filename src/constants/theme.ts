@@ -196,6 +196,15 @@ export const radius = {
   xl: 16,
 } as const;
 
+/**
+ * The one size for single-line controls that sit side by side: the class
+ * dropdown and every search box (SearchField), so they line up and look alike.
+ */
+export const control = {
+  height: 48,
+  radius: radius.md,
+} as const;
+
 /** Spacing steps, for padding and gaps. */
 export const spacing = {
   xs: 4,

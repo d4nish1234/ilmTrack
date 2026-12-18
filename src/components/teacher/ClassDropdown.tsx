@@ -4,7 +4,7 @@ import DropDownPicker from 'react-native-dropdown-picker';
 import { router } from 'expo-router';
 import { useClasses } from '../../hooks/useClasses';
 import { useSelectedClass } from '../../hooks/useSelectedClass';
-import { colors, fontSize, fontWeight, radius, spacing } from '../../constants/theme';
+import { colors, control, fontSize, fontWeight, radius, spacing } from '../../constants/theme';
 
 const CREATE_CLASS_VALUE = '__CREATE_NEW_CLASS__';
 
@@ -97,18 +97,22 @@ export function ClassDropdown({ onClassChange }: ClassDropdownProps) {
 }
 
 const styles = StyleSheet.create({
+  // No right padding or border: the Classes screen puts its ⋮ beside this
+  // and draws one line under the whole top section.
+  // Nothing below: what comes next (the Time bar, or the search) brings its
+  // own 8, so every gap in the top section is the same.
   container: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingLeft: spacing.lg,
+    paddingTop: spacing.md,
     backgroundColor: colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
     zIndex: 1000,
   },
+  // The shared field size, so it matches the search box under it.
   dropdown: {
+    minHeight: control.height,
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: control.radius,
   },
   dropdownContainer: {
     backgroundColor: colors.card,

@@ -178,7 +178,7 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   `HomeworkCard` (`components/homework`) for every homework shown in a list,
   teacher or parent, so the layout and the Quran book icon sit in the same
   place on every screen (title and date left, book then ⋮ right, status chip
-  underneath; `variant="row"` inside a section card), `Button` (never Paper's directly), `AddButton` (the round floating +), `Tappable` for anything tappable that
+  underneath; `variant="row"` inside a section card), `Button` (never Paper's directly), `AddButton` (the round floating +), `SearchField` for every search box (never Paper's `Searchbar`; same size as the class dropdown, `control` in `constants/theme`), `Tappable` for anything tappable that
   isn't a button, list row or chip (never `TouchableOpacity`), `DateField` and
   `TimeField` (`components/timekeeping`) for every date and time (on iOS a
   `PickerSheet`: the calendar or time wheel in a bottom sheet with Confirm /

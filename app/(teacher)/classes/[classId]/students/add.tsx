@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { StyleSheet, View, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Text, Divider, IconButton, Card, RadioButton } from 'react-native-paper';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../../src/contexts/AuthContext';
 import { createStudent, linkExistingStudentToClass } from '../../../../../src/services/student.service';
 import { getClass } from '../../../../../src/services/class.service';
-import { AppSnackbar, Button, Input, Tappable, SheetFooter, useFinish, useUnsavedChanges } from '../../../../../src/components/common';
+import { AppSnackbar, Button, HelpLink, Input, Tappable, SheetFooter, useFinish, useUnsavedChanges } from '../../../../../src/components/common';
 import { firestore } from '../../../../../src/config/firebase';
 import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { Student, User } from '../../../../../src/types';
@@ -85,12 +85,16 @@ export default function AddStudentScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
   const { user } = useAuth();
   const [classOwnerId, setClassOwnerId] = useState<string | null>(null);
+  const [className, setClassName] = useState<string | null>(null);
 
   // Fetch the class owner's teacherId so co-teachers create students under the correct owner
   useEffect(() => {
     if (!classId) return;
     getClass(classId).then((cls) => {
-      if (cls) setClassOwnerId(cls.teacherId);
+      if (cls) {
+        setClassOwnerId(cls.teacherId);
+        setClassName(cls.name);
+      }
     });
   }, [classId]);
 
@@ -322,6 +326,19 @@ export default function AddStudentScreen() {
               autoCapitalize="none"
               autoComplete="email"
               autoFocus
+            />
+
+            <HelpLink
+              label="Adding many students at once?"
+              onPress={() => {
+                // The email field has the keyboard up; it would cover the sheet.
+                Keyboard.dismiss();
+                router.push({
+                  pathname: '/(teacher)/classes/[classId]/students/add-many',
+                  params: { classId: classId!, ...(className ? { className } : {}) },
+                });
+              }}
+              style={styles.addManyLink}
             />
           </ScrollView>
 
@@ -613,6 +630,10 @@ const styles = StyleSheet.create({
   stepTitle: {
     fontWeight: fontWeight.semibold,
     marginBottom: spacing.sm,
+  },
+  addManyLink: {
+    paddingHorizontal: 0,
+    marginTop: spacing.sm,
   },
   stepDescription: {
     color: colors.textSecondary,

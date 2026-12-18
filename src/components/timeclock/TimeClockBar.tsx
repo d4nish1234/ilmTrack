@@ -50,7 +50,10 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 36,
+    // Tall enough to tap easily. Its own gap above, the same as the search
+    // has below it, so it isn't flush under the header when there's no
+    // class picker (no classes yet, or still loading).
+    minHeight: 40,
     paddingHorizontal: spacing.md,
     marginHorizontal: spacing.lg,
     marginTop: spacing.sm,

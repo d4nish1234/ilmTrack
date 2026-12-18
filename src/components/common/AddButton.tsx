@@ -10,16 +10,20 @@ interface AddButtonProps {
   onPress: () => void;
   /** What it adds, for screen readers: 'Add student'. */
   accessibilityLabel: string;
+  /** Shown beside the +, e.g. 'Student', where a bare + could be read as adding something else. */
+  label?: string;
 }
 
 /**
  * The round + floating in a screen's bottom-right corner: lighter indigo with
- * a white plus. Every "add" FAB uses it, so they all look the same.
+ * a white plus. Every "add" FAB uses it, so they all look the same. With a
+ * label it becomes a pill: "+ Student".
  */
-export function AddButton({ onPress, accessibilityLabel }: AddButtonProps) {
+export function AddButton({ onPress, accessibilityLabel, label }: AddButtonProps) {
   return (
     <FAB
       icon="plus"
+      label={label}
       color={colors.onPrimary}
       style={styles.fab}
       onPress={onPress}

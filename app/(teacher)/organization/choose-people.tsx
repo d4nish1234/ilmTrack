@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Checkbox, Divider, Searchbar, Text } from 'react-native-paper';
+import { Checkbox, Divider, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button } from '../../../src/components/common';
+import { Button, SearchField } from '../../../src/components/common';
 import { peoplePickerRequest } from '../../../src/components/timekeeping/peoplePicker';
 import { filterPeople, pickResult } from '../../../src/utils/peoplePicker';
 import { colors, spacing, typography } from '../../../src/constants/theme';
@@ -64,7 +64,7 @@ export default function ChoosePeopleScreen() {
         )}
       </View>
       {people.length > 1 && (
-        <Searchbar
+        <SearchField
           placeholder="Filter by name"
           value={search}
           onChangeText={setSearch}
@@ -123,9 +123,6 @@ const styles = StyleSheet.create({
   search: {
     marginHorizontal: spacing.lg,
     marginBottom: spacing.sm,
-    // Paper fills a Searchbar with the card colour, white on this white
-    // screen; grey like the Classes search so the box shows.
-    backgroundColor: colors.surface,
   },
   label: {
     textAlign: 'left',

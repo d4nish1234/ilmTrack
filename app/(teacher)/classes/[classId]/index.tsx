@@ -173,6 +173,7 @@ export default function ClassDetailScreen() {
 
         <AddButton
           accessibilityLabel="Add student"
+          label="Student"
           onPress={() => router.push(`/(teacher)/classes/${classId}/students/add`)}
         />
       </View>

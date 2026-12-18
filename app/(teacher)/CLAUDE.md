@@ -60,12 +60,13 @@ A feature that needs explaining gets a help sheet: what you can do there, as a f
 - **add-homework.tsx** — The one Add Homework sheet (`AddHomeworkForm`, params `classId`, `studentId`). Opened by the New homework button on a Classes row, the student screen's Add Homework button and Homework History's +. Kept in the classes stack so it is always presented as a modal sheet; asks before a second assignment on the same day.
 
 ## classes/[classId]/
-- **index.tsx** — Class detail: student list + FAB to add student. Uses `subscribeToStudents(classId, teacherId, ...)`.
+- **index.tsx** — Class detail: student list + a "+ Student" FAB (`AddButton` with a label, the same as the Classes screen). Uses `subscribeToStudents(classId, teacherId, ...)`.
 - **edit.tsx** — An edit screen (pushed, no tab bar, guarded back, Save pinned and shown once the name or description changes, then back). Teacher access (add/remove admin emails) applies at once; Delete in the Danger Zone at the end. Uses `addAdmin`, `removeAdmin`, `deleteClass`.
 - **reports.tsx** — From / To dates (the shared `DateField`), then attendance, homework or class-summary reports to preview and export as a PDF. Queries homework and attendance by `classId` and `teacherId`.
 
 ## classes/[classId]/students/
 - **add.tsx** — 3-step flow: (1) enter parent email, (2) select existing child or add new, (3) student + parent info form. Calls `createStudent(classId, teacherId, data)` or `linkExistingStudentToClass`. Queries students with `where('teacherId', '==', uid)` to find existing children for that parent.
+- **add-many.tsx** — "Adding many students at once?" (a `HelpLink` on add's email step): a help sheet saying how to import a whole class on the website, from its template (`WEBSITE_URL` in `src/config/links.ts`, the ilmTrack-admin console, which calls `importStudents`), with Share and Copy link (expo-clipboard) to get the link to a computer. Never opens by itself. Its steps name the console's **Import students** button; keep them in step if that changes.
 
 ## classes/[classId]/students/[studentId]/
 - **index.tsx** — Student detail: recent homework + attendance. Uses `subscribeToHomework(studentId, teacherId)`, `subscribeToAttendance(studentId, teacherId)`.

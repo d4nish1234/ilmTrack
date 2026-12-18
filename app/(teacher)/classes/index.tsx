@@ -5,7 +5,6 @@ import {
   FAB,
   IconButton,
   Menu,
-  Searchbar,
 } from 'react-native-paper';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { router, Stack } from 'expo-router';
@@ -15,7 +14,7 @@ import { useSelectedClass } from '../../../src/hooks/useSelectedClass';
 import { ClassDropdown, StudentRow } from '../../../src/components/teacher';
 import { TimeClockBar } from '../../../src/components/timeclock/TimeClockBar';
 import { useTimeClock } from '../../../src/contexts/TimeClockContext';
-import { AddButton, AppSnackbar, LoadingSpinner, headerButtons } from '../../../src/components/common';
+import { AddButton, AppSnackbar, LoadingSpinner, SearchField, headerButtons } from '../../../src/components/common';
 import { Student, AttendanceStatus } from '../../../src/types';
 import { firestore } from '../../../src/config/firebase';
 import { collection, query, where, onSnapshot, Timestamp } from 'firebase/firestore';
@@ -108,6 +107,10 @@ export default function ClassesScreen() {
     }
 
     setLoading(true);
+    // Drop the last class's students, so nothing (the search's count) shows
+    // them while this class loads.
+    setStudents([]);
+    setFilteredStudents([]);
     const studentsRef = collection(firestore, 'students');
     const selectedClass = classes.find((c) => c.id === selectedClassId);
     const isOwner = selectedClass?.teacherId === user?.uid;
@@ -350,28 +353,31 @@ export default function ClassesScreen() {
       </View>
 
       {/* Shown for the selected class's organization when it has timekeeping
-          on, or while a shift is open (see timeClockScope). */}
-      <TimeClockBar />
+          on, or while a shift is open (see timeClockScope). On white, in the
+          same top section as the class picker and search; on the grey page
+          when there's no class (an org admin with none). */}
+      <View style={selectedClassId ? styles.timeBarArea : undefined}>
+        <TimeClockBar />
+      </View>
 
       {selectedClassId ? (
         <>
           <View style={styles.searchContainer}>
-            <Searchbar
-              placeholder="Search students..."
+            <SearchField
+              // The class size, now that there's no Students (n) heading.
+              // Plain while loading or empty, so it never says "0 students".
+              placeholder={
+                students.length === 0
+                  ? 'Search students...'
+                  : `Search ${students.length} ${students.length === 1 ? 'student' : 'students'}...`
+              }
               onChangeText={(text) => {
                 setSearchQuery(text);
                 // A panel left open would reopen when its row came back.
                 setOpenRowId(null);
               }}
               value={searchQuery}
-              style={styles.searchbar}
             />
-          </View>
-
-          <View style={styles.header}>
-            <Text variant={typography.h4} style={styles.sectionTitle}>
-              Students ({filteredStudents.length})
-            </Text>
           </View>
 
           {loading ? (
@@ -405,6 +411,7 @@ export default function ClassesScreen() {
 
           <AddButton
             accessibilityLabel="Add student"
+            label="Student"
             onPress={() =>
               router.push(`/(teacher)/classes/${selectedClassId}/students/add`)
             }
@@ -462,27 +469,26 @@ const styles = StyleSheet.create({
   dropdownContainer: {
     flex: 1,
   },
+  // Clear of the dropdown, so its press ripple shows as a full circle.
   menuButton: {
-    marginRight: spacing.xs,
-    marginLeft: -8,
+    marginHorizontal: spacing.xs,
   },
-  searchContainer: {
-    padding: spacing.lg,
-    paddingTop: spacing.sm,
+  timeBarArea: {
     backgroundColor: colors.background,
   },
-  searchbar: {
-    backgroundColor: colors.surface,
-  },
-  header: {
-    padding: spacing.lg,
+  // Kept tight below, so more student rows show. Its line closes the white
+  // top section (class picker, Time bar, search), full width.
+  searchContainer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
-  },
-  sectionTitle: {
-    fontWeight: fontWeight.semibold,
+    backgroundColor: colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   listContent: {
     paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
     paddingBottom: 80,
   },
   emptyState: {
