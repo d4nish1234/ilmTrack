@@ -274,7 +274,9 @@ start, save and give up on, which records alone can't show.
   Discard; the form calls `logEvent('form_saved', ...)` when its save
   succeeds. Started but neither saved nor discarded means it was closed
   some other way or the app was left. Evaluate has no guard: started at the
-  first star, saved per homework marked.
+  first star, saved per homework marked. The student's homework list's
+  Evaluate pop-up counts as `evaluate` too: opening it starts, Save saves,
+  Cancel discards.
 - **Others:** `homework_viewed` (parent Homework tab, on focus),
   `notification_opened` (root layout's tap listener), `quran_link_opened`
   (`QuranLinkButton`), `timesheet_opened`, `timekeeping_opened` (on focus).

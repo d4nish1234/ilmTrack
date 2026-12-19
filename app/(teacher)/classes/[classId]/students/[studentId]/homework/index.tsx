@@ -6,6 +6,7 @@ import { getHomeworkPaginatedAsTeacher, updateHomework, deleteHomework } from '.
 import { useAuth } from '../../../../../../../src/contexts/AuthContext';
 import { AddButton, Button, LoadingSpinner, Tappable } from '../../../../../../../src/components/common';
 import { HomeworkCard } from '../../../../../../../src/components/homework/HomeworkCard';
+import { logEvent } from '../../../../../../../src/services/event.service';
 import { Homework, HomeworkStatus, HomeworkEvaluation, EVALUATION_LABELS } from '../../../../../../../src/types';
 import { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { colors, fontWeight, radius, spacing, typography } from '../../../../../../../src/constants/theme';
@@ -184,6 +185,9 @@ export default function HomeworkListScreen() {
     setSelectedRating(item.evaluation);
     setEvaluationComment(item.evaluationNotes || '');
     setEvaluationModalId(item.id);
+    // Counted like the Evaluate sheet (utils/events.ts): opening the pop-up
+    // starts it, Save saves it, Cancel discards it.
+    logEvent('form_started', { form: 'evaluate', classId });
   };
 
   const handleSaveEvaluation = async () => {
@@ -191,6 +195,7 @@ export default function HomeworkListScreen() {
     try {
       const comment = evaluationComment.trim();
       await updateHomework(evaluationModalId, { evaluation: selectedRating, evaluationNotes: comment });
+      logEvent('form_saved', { form: 'evaluate', classId });
       // Update local state
       setHomework((prev) =>
         prev.map((h) =>
@@ -348,6 +353,7 @@ export default function HomeworkListScreen() {
                 <Tappable
                   style={[styles.modalButton, styles.cancelButton]}
                   onPress={() => {
+                    logEvent('form_discarded', { form: 'evaluate', classId });
                     setEvaluationModalId(null);
                     setSelectedRating(undefined);
                     setEvaluationComment('');

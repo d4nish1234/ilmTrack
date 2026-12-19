@@ -20,6 +20,10 @@
  * Writer roles on the project (Owner has both).
  *
  * The alert email address comes from --email and is never stored in the repo.
+ *
+ * --budget sets the monthly budget alert (default 5, in the billing account's
+ * currency). It needs Billing Account Costs Manager (or Administrator) on the
+ * billing account, as well as the roles above.
  */
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -29,11 +33,18 @@ const { values: args } = parseArgs({
     project: { type: 'string' },
     email: { type: 'string' },
     'dry-run': { type: 'boolean', default: false },
+    // Monthly budget, in the billing account's currency: emails at 50%, 90% and 100%.
+    budget: { type: 'string', default: '5' },
   },
 });
 const PROJECT = args.project;
 const EMAIL = args.email;
 const DRY = args['dry-run'];
+const BUDGET = args.budget;
+if (!/^\d+$/.test(BUDGET) || Number(BUDGET) < 1) {
+  console.error('--budget must be a whole number, 1 or more (the monthly amount).');
+  process.exit(1);
+}
 if (!PROJECT || !EMAIL) {
   console.error('Usage: npm run monitoring:setup -- --project <id> --email <address> [--dry-run]');
   process.exit(1);
@@ -50,6 +61,7 @@ const NAMES = {
   warnAlert: 'ilmTrack health - warn',
   errorAlert: 'ilmTrack function errors',
   metric: 'email_daily_used',
+  budget: 'ilmTrack monthly budget',
 };
 const HOURS = (h) => `${h * 3600}s`;
 
@@ -116,7 +128,7 @@ function report(action, what) {
 // --- Steps ------------------------------------------------------------------
 
 async function enableApis() {
-  for (const svc of ['monitoring.googleapis.com', 'logging.googleapis.com']) {
+  for (const svc of ['monitoring.googleapis.com', 'logging.googleapis.com', 'billingbudgets.googleapis.com']) {
     const { state } = await api('GET', `${USAGE}/${svc}`);
     if (state === 'ENABLED') {
       report('keep', `${svc} is enabled`);
@@ -280,6 +292,51 @@ async function ensureMetric() {
   else await api('POST', `${LOG}/metrics`, body);
 }
 
+// A budget on the project's billing account, emailing the same channel when
+// the month's spend passes 50%, 90% and 100% of --budget (and when the
+// forecast says it will reach 100%). An alert only: nothing is switched off.
+async function ensureBudget(channel) {
+  const { billingAccountName, billingEnabled } = await api(
+    'GET',
+    `https://cloudbilling.googleapis.com/v1/projects/${PROJECT}/billingInfo`,
+  );
+  if (!billingEnabled || !billingAccountName) {
+    report('skip', 'budget: billing is not enabled on this project');
+    return;
+  }
+  const { projectNumber } = await api('GET', `https://cloudresourcemanager.googleapis.com/v1/projects/${PROJECT}`);
+  const BUDGETS = `https://billingbudgets.googleapis.com/v1/${billingAccountName}/budgets`;
+  const body = {
+    displayName: NAMES.budget,
+    budgetFilter: { projects: [`projects/${projectNumber}`] },
+    // No currency given: the billing account's own is used.
+    amount: { specifiedAmount: { units: BUDGET } },
+    thresholdRules: [
+      { thresholdPercent: 0.5 },
+      { thresholdPercent: 0.9 },
+      { thresholdPercent: 1.0 },
+      { thresholdPercent: 1.0, spendBasis: 'FORECASTED_SPEND' },
+    ],
+    notificationsRule: { monitoringNotificationChannels: [channel] },
+  };
+  let budgets = [];
+  try {
+    budgets = await listAll(BUDGETS, 'budgets');
+  } catch (err) {
+    // A dry run doesn't turn the Budgets API on, so it can't list yet.
+    if (!(DRY && err.status === 403)) throw err;
+  }
+  const found = budgets.find((b) => b.displayName === NAMES.budget);
+  report(found ? 'update' : 'create', `budget "${NAMES.budget}" (${BUDGET} a month)`);
+  if (DRY) return;
+  if (found) {
+    const mask = 'displayName,budgetFilter,amount,thresholdRules,notificationsRule';
+    await api('PATCH', `https://billingbudgets.googleapis.com/v1/${found.name}?updateMask=${mask}`, body);
+  } else {
+    await api('POST', BUDGETS, body);
+  }
+}
+
 async function main() {
   console.log(`Project ${PROJECT}, checking https://${HOST}${PATH}\n`);
   await enableApis();
@@ -303,6 +360,7 @@ async function main() {
   await ensurePolicy(policies, errorPolicy(channel));
 
   await ensureMetric();
+  await ensureBudget(channel);
   console.log(DRY ? '\nDry run: nothing was changed.' : '\nDone. Uptime checks turn green within about 5 minutes.');
 }
 

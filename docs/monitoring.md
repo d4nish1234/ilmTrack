@@ -145,7 +145,7 @@ To change a setting (for example how often fail emails repeat), edit
 
 ### 2. What it sets up
 
-**Turns on** the Monitoring and Logging APIs if they're off.
+**Turns on** the Monitoring, Logging and Billing Budgets APIs if they're off.
 
 **An email channel**, `ilmTrack alerts email`, for the address you gave. To
 also get alerts as phone pushes, install the Google Cloud app and add it in
@@ -188,6 +188,16 @@ every send. View it in Monitoring → Metrics explorer: search for
 `logging/user/email_daily_used`, aggregator **max**. It has no alert on
 purpose: the warn check already covers 80 a day, and alerts on log-based
 metrics may be charged from 2027.
+
+**A budget**, `ilmTrack monthly budget`, on the project's billing account:
+`--budget` a month (default 5, in the billing account's currency). It emails
+the same channel when the month's spend passes 50%, 90% and 100%, and when
+Google forecasts it will reach 100%. It's only an alert: nothing is switched
+off when it's passed. Setting it needs Billing Account Costs Manager (or
+Administrator) on the billing account; the project's Owner usually has it.
+Budget emails can arrive a day or so after the spend, since billing data
+lags. At today's use (well inside Firestore's free daily allowance) it
+should stay at nothing.
 
 ### 3. Check that it works
 
