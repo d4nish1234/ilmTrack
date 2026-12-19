@@ -243,6 +243,47 @@ Every form, in every role (sign in and sign up too), works the same way:
   by hand: an `onBlur` touched flag, a `HelperText` error, and the disabled
   button.
 
+## Usage events
+For the console's Activity page (super-admins only): what people open,
+start, save and give up on, which records alone can't show.
+- **Every new feature considers its events.** When building or reworking a
+  feature, decide what would show whether people use it and where they get
+  stuck: usually opening it, and started / saved / discarded for its form.
+  Add them in the same change (name in `utils/events.ts` and the rules), or
+  say in the hand-over why none are needed. Keep it to a few that answer a
+  real question; not every tap.
+- **The rules ship ahead of the app.** Deploy the `events` rules (`firebase
+  deploy --only firestore:rules`) as soon as a name is added: older builds
+  never send it, so it changes nothing for them, and the new build's events
+  are accepted from its first day. Without them, its events are refused
+  (harmlessly: nothing waits for them).
+- `logEvent(name, { form?, classId?, orgId? })` (`services/event.service.ts`)
+  writes to `events`. Fire and forget: never awaited, never throws, waits
+  for the saved sign-in, does nothing signed out.
+- **Names are a fixed list** in `utils/events.ts`, repeated by hand in
+  `firestore.rules` (`tests/events.test.ts` fails if they drift). Adding one
+  means changing both, and it only counts from the build that ships it.
+- **Nothing typed by anyone** goes in an event: the rules allow only
+  `uid`, `name`, `at` (server time), `platform`, `appVersion`, and the ids.
+  No role or org copied in: the console works them out from the user and
+  the class. Clients can't read, change or delete events.
+- **Forms** (`add_homework`, `evaluate`, `add_attendance`, `add_student`,
+  `create_class`, `add_shift`, `edit_shift`): pass `{ form, classId }` as
+  `useUnsavedChanges`'s third argument, which records `form_started` at the
+  first change (on opening, with `opensComplete`) and `form_discarded` on
+  Discard; the form calls `logEvent('form_saved', ...)` when its save
+  succeeds. Started but neither saved nor discarded means it was closed
+  some other way or the app was left. Evaluate has no guard: started at the
+  first star, saved per homework marked.
+- **Others:** `homework_viewed` (parent Homework tab, on focus),
+  `notification_opened` (root layout's tap listener), `quran_link_opened`
+  (`QuranLinkButton`), `timesheet_opened`, `timekeeping_opened` (on focus).
+- **Not counted, on purpose:** errors and crashes, and time clock refusals
+  (that would store a location verdict; see "Location is checked, never
+  stored").
+- Declared as "product interaction" (App Store) / "app interactions" (Play),
+  linked to the user, and in the privacy policy.
+
 ## Project Structure
 ```
 app/              # Expo Router screens (file-based routing)

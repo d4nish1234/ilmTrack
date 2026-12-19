@@ -4,7 +4,7 @@ import {
   assertFails,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, collection, addDoc, query, where, getDocs, documentId } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, collection, addDoc, query, where, getDocs, documentId, serverTimestamp } from 'firebase/firestore';
 import { readFileSync } from 'fs';
 import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest';
 
@@ -1843,5 +1843,72 @@ describe('Known rules trade-offs', () => {
         status: 'pending',
       })
     );
+  });
+});
+
+describe('Usage events', () => {
+  // services/event.service.ts writes these; utils/events.ts lists the names.
+  const event = (extra: Record<string, unknown> = {}) => ({
+    uid: PARENT_UID,
+    name: 'homework_viewed',
+    at: serverTimestamp(),
+    platform: 'ios',
+    appVersion: '1.16.0',
+    ...extra,
+  });
+  const as = (uid: string) => collection(testEnv.authenticatedContext(uid).firestore(), 'events');
+
+  it('lets anyone signed in record their own event', async () => {
+    await assertSucceeds(addDoc(as(PARENT_UID), event()));
+  });
+
+  it('lets a form event name its form, class and organization', async () => {
+    await assertSucceeds(
+      addDoc(as(TEACHER_UID), event({ uid: TEACHER_UID, name: 'form_started', form: 'add_homework', classId: CLASS_ID }))
+    );
+    await assertSucceeds(
+      addDoc(as(TEACHER_UID), event({ uid: TEACHER_UID, name: 'form_saved', form: 'add_shift', orgId: 'org1' }))
+    );
+  });
+
+  it('refuses an event signed out', async () => {
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertFails(addDoc(collection(db, 'events'), event()));
+  });
+
+  it("refuses an event in someone else's name", async () => {
+    await assertFails(addDoc(as(OTHER_PARENT_UID), event()));
+  });
+
+  it('refuses a time the server did not set', async () => {
+    await assertFails(addDoc(as(PARENT_UID), event({ at: new Date('2026-01-01') })));
+  });
+
+  it('refuses names and forms not on the list', async () => {
+    await assertFails(addDoc(as(PARENT_UID), event({ name: 'anything_else' })));
+    await assertFails(addDoc(as(TEACHER_UID), event({ uid: TEACHER_UID, name: 'form_started', form: 'unknown_form' })));
+  });
+
+  it('refuses a form event with no form, and a form on any other event', async () => {
+    await assertFails(addDoc(as(TEACHER_UID), event({ uid: TEACHER_UID, name: 'form_saved' })));
+    await assertFails(addDoc(as(PARENT_UID), event({ form: 'add_homework' })));
+  });
+
+  it('refuses extra fields, so nothing typed can ride along', async () => {
+    await assertFails(addDoc(as(PARENT_UID), event({ note: 'free text' })));
+    await assertFails(addDoc(as(PARENT_UID), event({ classId: '' })));
+    await assertFails(addDoc(as(PARENT_UID), event({ classId: 'x'.repeat(65) })));
+    await assertFails(addDoc(as(PARENT_UID), event({ platform: 'web' })));
+  });
+
+  it('lets nobody read, change or delete events from the app', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'events', 'e1'), { uid: PARENT_UID, name: 'homework_viewed' });
+    });
+    const db = testEnv.authenticatedContext(PARENT_UID).firestore();
+    await assertFails(getDoc(doc(db, 'events', 'e1')));
+    await assertFails(getDocs(query(collection(db, 'events'), where('uid', '==', PARENT_UID))));
+    await assertFails(updateDoc(doc(db, 'events', 'e1'), { name: 'form_saved' }));
+    await assertFails(deleteDoc(doc(db, 'events', 'e1')));
   });
 });

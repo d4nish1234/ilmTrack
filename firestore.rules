@@ -213,6 +213,34 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Usage events (services/event.service.ts, names in utils/events.ts): what
+    // people open, start, save and give up on, for the console's Activity
+    // page. Write-only from the app: your own events, stamped by the server,
+    // names from a fixed list, nothing anyone typed. Nobody reads, changes or
+    // deletes them but the Admin SDK. Org and role are worked out when read,
+    // from classId / orgId and the user, never copied in here.
+    match /events/{eventId} {
+      function ev() { return request.resource.data; }
+      function shortId(key) {
+        return !(key in ev()) || (ev()[key] is string && ev()[key].size() > 0 && ev()[key].size() <= 64);
+      }
+      allow create: if isAuthenticated()
+        && ev().keys().hasAll(['uid', 'name', 'at', 'platform', 'appVersion'])
+        && ev().keys().hasOnly(['uid', 'name', 'at', 'platform', 'appVersion', 'form', 'classId', 'orgId'])
+        && ev().uid == request.auth.uid
+        && ev().at == request.time
+        && ev().name in ['form_started', 'form_saved', 'form_discarded', 'homework_viewed',
+          'notification_opened', 'quran_link_opened', 'timesheet_opened', 'timekeeping_opened']
+        // A form event names its form; no other event has one.
+        && (ev().name.matches('form_.*') == ('form' in ev()))
+        && (!('form' in ev()) || ev().form in ['add_homework', 'evaluate', 'add_attendance',
+          'add_student', 'create_class', 'add_shift', 'edit_shift'])
+        && ev().platform in ['ios', 'android']
+        && ev().appVersion is string && ev().appVersion.size() <= 20
+        && shortId('classId') && shortId('orgId');
+      allow read, update, delete: if false;
+    }
+
     // Users collection
     match /users/{userId} {
       allow read: if isAuthenticated();

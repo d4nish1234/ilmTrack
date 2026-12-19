@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, ScrollView, RefreshControl, View, Pressable, type ScrollViewInstance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useFocusEffect } from 'expo-router';
 import { Dialog, Divider, IconButton, List, Menu, Portal, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
@@ -15,6 +15,7 @@ import {
 } from '../../../src/services/timekeeping.service';
 import { AppSnackbar, Button, HelpLink, LoadingSpinner, SegmentedToggle, headerButtons } from '../../../src/components/common';
 import { hasSeenHelp } from '../../../src/utils/storage';
+import { logEvent } from '../../../src/services/event.service';
 import { WeekGrid, WeekGridHeader, useGridColumn } from '../../../src/components/timekeeping/WeekGrid';
 import type { OrgTeacher, TimeEntry, TimekeepingSettings, WeekSchedule } from '../../../src/types';
 import { currentWeekStart, formatTime, shiftWeek, todayIn, weekDates } from '../../../src/utils/timekeeping';
@@ -49,6 +50,12 @@ export default function TimekeepingScreen() {
   const { user } = useAuth();
   const { selectedOrg } = useOrganizations();
   const orgId = selectedOrg?.id;
+  // Counted each time the screen comes into view (utils/events.ts).
+  useFocusEffect(
+    useCallback(() => {
+      if (orgId) logEvent('timekeeping_opened', { orgId });
+    }, [orgId])
+  );
   const [settings, setSettings] = useState<TimekeepingSettings | null>(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   // In the organization's timezone, so an admin in another zone sees the

@@ -13,6 +13,7 @@ import {
   setupNotificationChannel,
   addNotificationListeners,
 } from '../src/services/notification.service';
+import { logEvent } from '../src/services/event.service';
 import { auth } from '../src/config/firebase';
 import { navigationTheme, theme } from '../src/constants/theme';
 
@@ -33,6 +34,7 @@ function RootLayoutNav() {
       },
       (response) => {
         console.log('Notification tapped:', response);
+        logEvent('notification_opened');
         // Navigate based on notification data if needed
         const data = response.notification.request.content.data;
         if (data?.type === 'homework' && data?.studentId) {

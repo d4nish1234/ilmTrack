@@ -9,6 +9,7 @@ import { useAuth } from '../../../src/contexts/AuthContext';
 import { createClass } from '../../../src/services/class.service';
 import { Button, Input, AppSnackbar, SheetFooter, useFinish, useUnsavedChanges } from '../../../src/components/common';
 import { colors, spacing } from '../../../src/constants/theme';
+import { logEvent } from '../../../src/services/event.service';
 
 const schema = yup.object({
   name: yup.string().trim().required('Class name is required'),
@@ -49,6 +50,7 @@ export default function CreateClassScreen() {
         name: data.name,
         description: data.description,
       });
+      logEvent('form_saved', { form: 'create_class' });
       finish();
     } catch (err: any) {
       console.error('Error creating class:', err);
@@ -61,7 +63,7 @@ export default function CreateClassScreen() {
   const ready = !!useWatch({ control, name: 'name' })?.trim();
 
   // Closing with something typed asks first (the X and a drag down both).
-  useUnsavedChanges(!done && isDirty, loading ? undefined : handleSubmit(onSubmit));
+  useUnsavedChanges(!done && isDirty, loading ? undefined : handleSubmit(onSubmit), { form: 'create_class' });
 
   return (
     <SafeAreaView style={styles.container} edges={[]}>

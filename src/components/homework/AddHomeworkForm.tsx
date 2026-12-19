@@ -13,6 +13,7 @@ import { SurahAyahInput, SurahAyahSelection } from './SurahAyahInput';
 import { surahAyahRangeProblem } from '../../data/quranSurahs';
 import { Student } from '../../types';
 import { colors, radius, spacing, typography } from '../../constants/theme';
+import { logEvent } from '../../services/event.service';
 
 const schema = yup.object({
   title: yup.string().trim().required('Title is required'),
@@ -127,6 +128,7 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
         description: data.description,
         notes: data.notes,
       }, student?.parentUserIds || [], freshTeacherIds);
+      logEvent('form_saved', { form: 'add_homework', classId });
       finish();
     } catch (err: any) {
       console.error('Error creating homework:', err);
@@ -184,7 +186,7 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
   // Quran Mode the whole range.
   const titleTyped = !!useWatch({ control, name: 'title' })?.trim();
   const ready = quranMode ? surahAyahRangeProblem(surahAyah) === null : titleTyped;
-  useUnsavedChanges(!done && changed, loading ? undefined : submit);
+  useUnsavedChanges(!done && changed, loading ? undefined : submit, { form: 'add_homework', classId });
 
   return (
     <SafeAreaView style={styles.container} edges={[]}>

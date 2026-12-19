@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { IconButton, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useAuth } from '../../contexts/AuthContext';
 import { getRecentPendingHomeworkAsTeacher, updateHomework } from '../../services/homework.service';
 import { getStudent } from '../../services/student.service';
+import { logEvent } from '../../services/event.service';
 import { AppSnackbar, Button, Tappable, SheetFooter } from '../common';
 import { HomeworkCard } from './HomeworkCard';
 import type { Homework, HomeworkEvaluation, HomeworkStatus, Student } from '../../types';
@@ -37,6 +38,7 @@ export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkForm
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const uid = user?.uid;
+  const started = useRef(false);
 
   useEffect(() => {
     if (!studentId || !uid) return;
@@ -68,6 +70,7 @@ export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkForm
         updateData.notes = comment;
       }
       await updateHomework(homeworkId, updateData);
+      logEvent('form_saved', { form: 'evaluate', classId: student?.classId });
       setSnackbarMessage(`Homework marked as ${status}`);
       setPendingHomework((prev) => prev.filter((h) => h.id !== homeworkId));
       setSelectedEvaluations((prev) => {
@@ -93,6 +96,11 @@ export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkForm
   };
 
   const handleStarPress = (homeworkId: string, rating: HomeworkEvaluation) => {
+    // Started at the first star; saved at each homework marked (utils/events.ts).
+    if (!started.current) {
+      started.current = true;
+      logEvent('form_started', { form: 'evaluate', classId: student?.classId });
+    }
     setSelectedEvaluations((prev) => ({
       ...prev,
       [homeworkId]: prev[homeworkId] === rating ? null : rating,

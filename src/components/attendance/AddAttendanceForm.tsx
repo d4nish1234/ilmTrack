@@ -17,6 +17,7 @@ import { useDatePicker } from '../timekeeping/DateField';
 import { AttendanceStatus, Student } from '../../types';
 import { format, addDays, isSameDay, parseISO } from 'date-fns';
 import { colors, spacing, typography } from '../../constants/theme';
+import { logEvent } from '../../services/event.service';
 
 const schema = yup.object({
   notes: yup.string(),
@@ -91,6 +92,7 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
                     status,
                     notes: data.notes || undefined,
                   });
+                  logEvent('form_saved', { form: 'add_attendance', classId });
                   finish();
                 } catch (err) {
                   console.error('Error updating attendance:', err);
@@ -110,6 +112,7 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
         status,
         notes: data.notes,
       }, student?.parentUserIds || [], freshTeacherIds);
+      logEvent('form_saved', { form: 'add_attendance', classId });
       finish();
     } catch (err) {
       console.error('Error creating attendance:', err);
@@ -120,7 +123,11 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
   };
 
   // Closing with notes typed asks first (the X and a drag down both).
-  useUnsavedChanges(!done && isDirty, loading ? undefined : handleSubmit(onSubmit));
+  useUnsavedChanges(!done && isDirty, loading ? undefined : handleSubmit(onSubmit), {
+    form: 'add_attendance',
+    classId,
+    opensComplete: true,
+  });
 
   // Today, Yesterday, or another date picked from the calendar (never a
   // future one), shown in that segment once picked.

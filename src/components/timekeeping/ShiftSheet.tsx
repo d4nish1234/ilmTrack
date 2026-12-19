@@ -23,6 +23,7 @@ import {
   type WorkedTimes,
 } from '../../utils/shiftSheet';
 import { colors, fontWeight, radius, spacing, typography } from '../../constants/theme';
+import { logEvent } from '../../services/event.service';
 
 interface ShiftSheetProps {
   title: string;
@@ -128,6 +129,7 @@ export function ShiftSheet({
     try {
       if (plan && planChanged) await onSaveShift(plan);
       if (worked && workedChanged) await onCorrect(worked.start, worked.end, reason.trim());
+      logEvent('form_saved', { form: isNew ? 'add_shift' : 'edit_shift' });
       setDone(true);
     } catch (err) {
       setError(errorMessage(err, "Couldn't save. Check your connection and try again."));
@@ -137,7 +139,9 @@ export function ShiftSheet({
   };
 
   // Leaving with changes asks: Keep editing, Discard, or Save.
-  useUnsavedChanges(changed, changed && !problem && !saving ? save : undefined);
+  useUnsavedChanges(changed, changed && !problem && !saving ? save : undefined, {
+    form: isNew ? 'add_shift' : 'edit_shift',
+  });
   // Back once saved or deleted, after the render that turned the guard off.
   useEffect(() => {
     if (done) router.back();

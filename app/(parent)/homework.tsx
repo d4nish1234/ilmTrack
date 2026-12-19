@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { StyleSheet, View, FlatList, RefreshControl, ScrollView } from 'react-native';
 import { Text, Chip, IconButton } from 'react-native-paper';
-import { useNavigation } from 'expo-router';
+import { useFocusEffect, useNavigation } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useChildFilter } from '../../src/contexts/ChildFilterContext';
 import { Button, LoadingSpinner, headerButtons } from '../../src/components/common';
@@ -10,6 +10,7 @@ import { Student, Homework } from '../../src/types';
 import { firestore } from '../../src/config/firebase';
 import { doc, getDoc, QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { getHomeworkPaginatedForParent } from '../../src/services/homework.service';
+import { logEvent } from '../../src/services/event.service';
 import { colors, spacing, typography, headerButtonColor } from '../../src/constants/theme';
 
 // Deduplicate students by name (same child in multiple classes)
@@ -40,6 +41,8 @@ function getStudentIdsForChild(students: Student[], childId: string): string[] {
 export default function ParentHomeworkScreen() {
   const { user, checkForNewInvites } = useAuth();
   const { selectedChildId, setSelectedChildId } = useChildFilter();
+  // Counted each time the tab comes into view (utils/events.ts).
+  useFocusEffect(useCallback(() => logEvent('homework_viewed'), []));
   const [students, setStudents] = useState<Student[]>([]);
   const [homework, setHomework] = useState<Homework[]>([]);
   const [loading, setLoading] = useState(true);

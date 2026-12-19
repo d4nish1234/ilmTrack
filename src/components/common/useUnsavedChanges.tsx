@@ -2,6 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Alert, type ColorValue } from 'react-native';
 import { router, usePreventRemove } from 'expo-router';
 import { HeaderBackButton } from 'expo-router/react-navigation';
+import { logEvent } from '../../services/event.service';
+import type { EventContext, FormName } from '../../utils/events';
+
+/** Which form this is, for its usage events (utils/events.ts). */
+export type FormEvents = EventContext & {
+  form: FormName;
+  /** It opens ready to save (Add Attendance): opening it counts as starting. */
+  opensComplete?: boolean;
+};
 
 /**
  * Stops an edit screen being left (header back, Android back, or code going
@@ -16,14 +25,34 @@ import { HeaderBackButton } from 'expo-router/react-navigation';
  * Pass `headerLeft` to the screen's options: iOS's own back button, when its
  * press is stopped, stays dimmed (half pressed); this one looks the same but
  * goes back from JavaScript, so the press always finishes.
+ *
+ * Pass `events` for a counted form (utils/events.ts): it records
+ * form_started the first time `changed` turns on (or on opening, with
+ * `opensComplete`) and form_discarded when Discard is chosen. The form records
+ * form_saved itself, when its save succeeds.
  */
-export function useUnsavedChanges(changed: boolean, onSave?: () => void) {
+export function useUnsavedChanges(changed: boolean, onSave?: () => void, events?: FormEvents) {
   // The latest save, for an alert that may open several renders from now.
   const saveRef = useRef(onSave);
   useEffect(() => {
     saveRef.current = onSave;
   });
   const [discarded, setDiscarded] = useState(false);
+
+  // The latest context (a class id may load after the form opens).
+  const eventsRef = useRef(events);
+  useEffect(() => {
+    eventsRef.current = events;
+  });
+  const started = useRef(false);
+  const counted = !!events;
+  const opensComplete = !!events?.opensComplete;
+  useEffect(() => {
+    const ev = eventsRef.current;
+    if (!counted || !ev || started.current || !(changed || opensComplete)) return;
+    started.current = true;
+    logEvent('form_started', context(ev));
+  }, [changed, counted, opensComplete]);
 
   usePreventRemove(changed && !discarded, ({ repeat }) => {
     const save = saveRef.current;
@@ -38,6 +67,7 @@ export function useUnsavedChanges(changed: boolean, onSave?: () => void) {
           text: 'Discard',
           style: 'destructive',
           onPress: () => {
+            if (eventsRef.current) logEvent('form_discarded', context(eventsRef.current));
             setDiscarded(true);
             repeat();
           },
@@ -52,6 +82,11 @@ export function useUnsavedChanges(changed: boolean, onSave?: () => void) {
       <HeaderBackButton {...props} displayMode="minimal" onPress={() => router.back()} />
     ),
   };
+}
+
+/** The event's context, without the hook's own options. */
+function context({ form, classId, orgId }: FormEvents): EventContext {
+  return { form, classId, orgId };
 }
 
 /**

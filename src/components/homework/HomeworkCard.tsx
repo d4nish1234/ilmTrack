@@ -6,6 +6,7 @@ import { format } from 'date-fns';
 import type { Homework, HomeworkEvaluation } from '../../types';
 import { EVALUATION_LABELS } from '../../types';
 import { quranLinkForTitle } from '../../utils/quranLink';
+import { logEvent } from '../../services/event.service';
 import { colors, fontWeight, spacing, statusColor, typography } from '../../constants/theme';
 
 interface HomeworkCardProps {
@@ -131,6 +132,7 @@ export function QuranLinkButton({ title }: { title: string }) {
     // through to the outside browser.
     if (browserOpening) return;
     browserOpening = true;
+    logEvent('quran_link_opened');
     try {
       await WebBrowser.openBrowserAsync(link.url, {
         controlsColor: colors.primary,

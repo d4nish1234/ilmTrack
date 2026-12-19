@@ -15,6 +15,7 @@ import { firestore } from '../../../../../src/config/firebase';
 import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { Student, User } from '../../../../../src/types';
 import { colors, fontWeight, radius, spacing, typography } from '../../../../../src/constants/theme';
+import { logEvent } from '../../../../../src/services/event.service';
 
 // Look up if a user account exists with this email
 async function getUserByEmail(email: string): Promise<User | null> {
@@ -149,7 +150,7 @@ export default function AddStudentScreen() {
   // email step, or with something typed.
   const changed =
     step !== 'email' || emailForm.formState.isDirty || studentForm.formState.isDirty;
-  useUnsavedChanges(!done && changed);
+  useUnsavedChanges(!done && changed, undefined, { form: 'add_student', classId });
 
   const { fields, append, remove } = useFieldArray({
     control: studentForm.control,
@@ -244,6 +245,7 @@ export default function AddStudentScreen() {
 
     try {
       await linkExistingStudentToClass(selectedStudentId, classId);
+      logEvent('form_saved', { form: 'add_student', classId });
       finish();
     } catch (err: any) {
       console.error('Error linking student:', err);
@@ -271,6 +273,7 @@ export default function AddStudentScreen() {
       const parentNames = (data.parents || []).map((p) => p.firstName).join(' & ');
       setSuccess(`Student added! Invite sent to ${parentNames}`);
       setLeaveDelay(2000);
+      logEvent('form_saved', { form: 'add_student', classId });
       finish();
     } catch (err: any) {
       console.error('Error creating student:', err);
