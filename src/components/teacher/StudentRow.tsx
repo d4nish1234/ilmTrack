@@ -91,13 +91,14 @@ export function StudentRow({
     choice: PanelChoice,
     text: string,
     icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'],
-    backgroundColor: string,
-    disabled = false
+    backgroundColor: string
   ) => (
     <Tappable
-      style={[styles.panelButton, { backgroundColor }, disabled && styles.panelButtonDisabled]}
-      onPress={() => onSetAttendance(choice)}
-      disabled={disabled || !open || busy}
+      style={[styles.panelButton, { backgroundColor }]}
+      // Clear with nothing to clear just closes the panel, the way pressing
+      // the mark a student already has does.
+      onPress={() => (choice === null && status === null ? onOpenChange(false) : onSetAttendance(choice))}
+      disabled={!open || busy}
       accessibilityLabel={choice ? `Mark ${name} ${choice}` : `Clear ${name}'s attendance`}
     >
       <MaterialCommunityIcons name={icon} size={22} color={colors.onPrimary} />
@@ -113,7 +114,7 @@ export function StudentRow({
         accessibilityElementsHidden={!open}
         importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
       >
-        {panelButton(null, 'Clear', 'restore', colors.textSecondary, status === null)}
+        {panelButton(null, 'Clear', 'restore', colors.textSecondary)}
         {panelButton('absent', 'Absent', 'close', colors.danger)}
         {panelButton('present', 'Present', 'check', colors.success)}
       </Animated.View>
@@ -220,10 +221,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-  },
-  // Clear with nothing to clear. Tappable doesn't dim on its own.
-  panelButtonDisabled: {
-    opacity: 0.5,
   },
   panelText: {
     color: colors.onPrimary,

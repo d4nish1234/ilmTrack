@@ -12,6 +12,7 @@ import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import { emailMatches, INVALID_EMAIL } from '../../../../src/utils/email';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../src/contexts/AuthContext';
 import {
@@ -37,21 +38,23 @@ import { colors, fontSize, fontWeight, radius, spacing, typography } from '../..
 const adminSchema = yup.object({
   email: yup
     .string()
-    .email('Please enter a valid email')
+    .email(INVALID_EMAIL)
+    .matches(...emailMatches)
     .required('Email is required'),
 });
 
 const schema = yup.object({
-  name: yup.string().required('Class name is required'),
+  name: yup.string().trim().required('Class name is required'),
   description: yup.string(),
-  newAdminEmail: yup.string().email('Please enter a valid email'),
+  newAdminEmail: yup.string().email(INVALID_EMAIL)
+    .matches(...emailMatches),
 });
 
 type FormData = yup.InferType<typeof schema>;
 
 /**
  * Edit Class, an edit screen (see "Edit screens" in app/(teacher)/CLAUDE.md):
- * the class's name and description save with the pinned Save, shown once
+ * the class's name and description save with the pinned Save, enabled once
  * they've changed, and then it goes back. Teacher access changes as soon as
  * a teacher is added or removed. Delete is at the end.
  */
@@ -73,6 +76,8 @@ export default function EditClassScreen() {
 
   const { control, handleSubmit, reset, watch, setValue } = useForm<FormData>({
     resolver: yupResolver(schema),
+    // Check a field when the person leaves it, then as they fix it.
+    mode: 'onTouched',
     defaultValues: {
       name: '',
       description: '',
@@ -88,6 +93,8 @@ export default function EditClassScreen() {
     classData != null &&
     (watchedName !== classData.name ||
       (watchedDescription || '') !== (classData.description || ''));
+  // Save stays disabled while the name is empty.
+  const ready = !!watchedName?.trim();
 
   useEffect(() => {
     if (!classId) return;
@@ -242,7 +249,7 @@ export default function EditClassScreen() {
   // Leaving with unsaved class details asks first: Keep editing, Discard, or Save.
   const unsaved = useUnsavedChanges(
     !done && !deleted && hasClassChanges,
-    saving ? undefined : handleSubmit(onSubmit)
+    saving || !ready ? undefined : handleSubmit(onSubmit)
   );
 
   if (loading) {
@@ -284,7 +291,7 @@ export default function EditClassScreen() {
               <Input
                 control={control}
                 name="name"
-                label="Class Name"
+                label="Class Name *"
                 placeholder="e.g., Math 101, Grade 5"
                 autoCapitalize="words"
               />
@@ -412,9 +419,9 @@ export default function EditClassScreen() {
             )}
           </ScrollView>
 
-          {hasClassChanges && !done && (
+          {!done && (
             <SheetFooter>
-              <Button onPress={handleSubmit(onSubmit)} loading={saving}>
+              <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={!hasClassChanges || saving || !ready}>
                 Save
               </Button>
             </SheetFooter>

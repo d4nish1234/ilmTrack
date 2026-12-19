@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,7 +12,7 @@ import { Button, Input, AppSnackbar, LoadingSpinner, SheetFooter, useFinish, use
 import { colors, spacing } from '../../../../../../../src/constants/theme';
 
 const schema = yup.object({
-  title: yup.string().required('Title is required'),
+  title: yup.string().trim().required('Title is required'),
   description: yup.string(),
   notes: yup.string(),
 });
@@ -32,8 +32,11 @@ export default function EditHomeworkScreen() {
     formState: { isDirty },
   } = useForm<FormData>({
     resolver: yupResolver(schema),
+    // Check a field when the person leaves it, then as they fix it.
+    mode: 'onTouched',
     defaultValues: { title: '', description: '', notes: '' },
   });
+  const ready = !!useWatch({ control, name: 'title' })?.trim();
   // After a save, close the sheet (see useFinish).
   const { done, finish } = useFinish(() => router.back());
 
@@ -80,7 +83,7 @@ export default function EditHomeworkScreen() {
 
   // Closing with edits asks first (the X and a drag down both). The loaded
   // homework is the form's starting point (reset), so isDirty means edited.
-  useUnsavedChanges(!done && isDirty, saving ? undefined : handleSubmit(onSubmit));
+  useUnsavedChanges(!done && isDirty, saving || !ready ? undefined : handleSubmit(onSubmit));
 
   if (loading) {
     return <LoadingSpinner message="Loading..." />;
@@ -101,7 +104,7 @@ export default function EditHomeworkScreen() {
           <Input
             control={control}
             name="title"
-            label="Title"
+            label="Title *"
             placeholder="e.g., Chapter 5 Exercises"
           />
 
@@ -124,7 +127,7 @@ export default function EditHomeworkScreen() {
         </ScrollView>
 
         <SheetFooter>
-          <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={saving}>
+          <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={saving || !ready}>
             Save Changes
           </Button>
         </SheetFooter>

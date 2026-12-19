@@ -205,11 +205,43 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   their own CSS and are exempt.
 
 ## Edit screens
-Screens that edit data hide the tab bar, pin Save to the bottom and show it
-only once something has changed, have no Cancel (back is cancel, and asks
+Screens that edit data hide the tab bar, pin Save to the bottom, disabled until
+something has changed, have no Cancel (back is cancel, and asks
 Keep editing / Discard / Save in a native alert, `useUnsavedChanges`,
 when there are changes), and keep Delete at the end of the form. Details in `app/(teacher)/CLAUDE.md` ("Edit
 screens"); follow it for every new or reworked edit screen.
+
+## Forms: required fields and the main button
+Every form, in every role (sign in and sign up too), works the same way:
+- **Required fields say so with a `*`** in their label (`"First Name *"`);
+  optional ones keep `(Optional)`.
+- **The main button is never hidden, only disabled.** It stays disabled
+  until every required field is filled in, and on an edit screen until
+  something has changed too. People look for the button; a missing one
+  looks broken. Problems that block saving show above it while they last.
+  The only time it goes away is once the save is done and the screen is
+  leaving.
+- **"Filled in" means trimmed text**: spaces alone don't count. Work it out
+  with `useWatch` (not `watch`, which the React Compiler can't optimise).
+  Values the app fills in for the person (a parent email carried forward, a
+  name from an existing account) count.
+- **A field is checked when the person leaves it**: `mode: 'onTouched'` on
+  `useForm`. An empty required field or a badly typed email shows its message
+  then, and it updates as they type until it's fixed. A field not touched
+  yet stays quiet, so a form never opens covered in red.
+- **Keep the schema's checks** (`.trim().required(...)`, `.email(...)`):
+  they still guard the save, and give the messages above.
+- **Every email field adds `.matches(...emailMatches)`** after `.email()`
+  (`utils/email.ts`): yup alone accepts `name@school`, with no dot in the
+  domain. Two parents of one student can't share an email; the second one
+  says so.
+- **The leave-with-changes alert** (`useUnsavedChanges`) offers Save only
+  when the button would be enabled; leave `save` out otherwise.
+- **A form that opens complete** (Add Attendance, a new shift) is enabled
+  from the start.
+- A form outside react-hook-form (the Settings name editor) does the same
+  by hand: an `onBlur` touched flag, a `HelperText` error, and the disabled
+  button.
 
 ## Project Structure
 ```

@@ -61,7 +61,7 @@ const TONE: Record<StatusTone, { bg: string; fg: string }> = {
  * leads with Worked and folds Scheduled into one line (Change › opens it);
  * an upcoming one shows only Scheduled.
  *
- * One Save, pinned and shown only once something has changed (the edit-screen
+ * One Save, pinned and enabled only once something has changed (the edit-screen
  * pattern). It saves the plan first, then the hours, so hours can run past
  * the old end in the same save (the server requires them within the shift).
  * If the hours then fail, the saved plan no longer counts as a change, so
@@ -284,7 +284,7 @@ export function ShiftSheet({
           </View>
           {workedChanged && (
             <TextInput
-              label="Reason for the change (required)"
+              label="Reason for the change *"
               {...reasonHint}
               value={reason}
               onChangeText={setReason}
@@ -372,19 +372,21 @@ export function ShiftSheet({
         )}
       </KeyboardAwareScrollView>
 
-      {changed && (
+      {/* Always there while something here can be changed, disabled until
+          there's a change that can be saved. */}
+      {!done && (!!plan || editable) && (
         <View style={styles.footer}>
-          {(problem || error) && (
+          {changed && (problem || error) && (
             <Text variant={typography.body} style={styles.footerError}>
               {problem ?? error}
             </Text>
           )}
-          {!problem && !error && warning && (
+          {changed && !problem && !error && warning && (
             <Text variant={typography.body} style={styles.footerWarning}>
               {warning}
             </Text>
           )}
-          <Button onPress={save} loading={saving} disabled={saving || !!problem}>
+          <Button onPress={save} loading={saving} disabled={!changed || saving || !!problem}>
             {isNew ? 'Add shift' : 'Save changes'}
           </Button>
         </View>

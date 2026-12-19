@@ -56,7 +56,7 @@ const newSlot = (locationId: string, like?: TemplateSlot): TemplateSlot => ({
  * saveScheduleTemplate), then writes it into everyone's weeks.
  *
  * Follows the edit-screen pattern (app/(teacher)/CLAUDE.md): no tab bar, Save
- * pinned to the bottom and shown only once something has changed, no Cancel
+ * pinned to the bottom and disabled until something has changed, no Cancel
  * (back asks Keep editing / Discard / Save when there are changes), Delete at the end of
  * the form. Schedules have no name on
  * screen; templateName makes the one the server needs.
@@ -151,7 +151,7 @@ export default function ScheduleTemplateScreen() {
   }, [locations, templateId, timezone, newTemplateId, stored]);
   const current = edits ?? initial;
   const draft = current?.draft ?? null;
-  // Something to save: Save appears only then.
+  // Something to save: Save is enabled only then.
   // Saved or deleted: nothing left to save, and the screen goes back (below).
   const [done, setDone] = useState(false);
   const changed = !done && !!edits && (!initial || templateChanged(edits.draft, initial.draft));
@@ -463,14 +463,15 @@ export default function ScheduleTemplateScreen() {
         )}
       </ScrollView>
 
-      {changed && (
+      {/* Always there, disabled until there's a change that can be saved. */}
+      {!done && (
         <View style={styles.footer}>
-          {(problem || error) && (
+          {changed && (problem || error) && (
             <Text variant={typography.body} style={styles.footerError}>
               {problem ?? error}
             </Text>
           )}
-          <Button onPress={() => save?.()} loading={busy} disabled={!save}>
+          <Button onPress={() => save?.()} loading={busy} disabled={!changed || !save}>
             {templateId ? 'Save and apply' : 'Apply schedule'}
           </Button>
         </View>

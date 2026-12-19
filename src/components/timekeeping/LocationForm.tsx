@@ -41,7 +41,7 @@ function describePlace(place: Location.LocationGeocodedAddress | undefined): str
  * location: its name is the address's first line (locationNameFrom).
  *
  * An edit screen (see "Edit screens" in app/(teacher)/CLAUDE.md): Save is
- * pinned to the bottom and shows once something has changed, there's no
+ * pinned to the bottom and enabled once something has changed, there's no
  * Cancel, and going back with changes asks first.
  */
 export function LocationForm({
@@ -296,14 +296,15 @@ export function LocationForm({
         )}
       </KeyboardAwareScrollView>
 
-      {changed && (
+      {/* Always there, disabled until there's a change that can be saved. */}
+      {!done && (
         <View style={styles.footer}>
-          {(problem || saveError) && (
+          {changed && (problem || saveError) && (
             <Text variant={typography.body} style={styles.footerError}>
               {problem ?? saveError}
             </Text>
           )}
-          <Button onPress={save} loading={busy === 'saving'} disabled={!!busy || !!problem}>
+          <Button onPress={save} loading={busy === 'saving'} disabled={!changed || !!busy || !!problem}>
             Save
           </Button>
         </View>

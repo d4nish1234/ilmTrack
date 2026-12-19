@@ -9,6 +9,7 @@ import { Link } from 'expo-router';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import { emailMatches, INVALID_EMAIL } from '../../src/utils/email';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Button, Input, FormError, SegmentedToggle, useFormError } from '../../src/components/common';
 import { UserRole } from '../../src/types';
@@ -17,11 +18,13 @@ import { getInvitedParentInfo } from '../../src/services/student.service';
 import { colors, fontSize, fontWeight, spacing, typography } from '../../src/constants/theme';
 
 const schema = yup.object({
-  firstName: yup.string().required('First name is required'),
-  lastName: yup.string().required('Last name is required'),
+  firstName: yup.string().trim().required('First name is required'),
+  lastName: yup.string().trim().required('Last name is required'),
   email: yup
     .string()
-    .email('Please enter a valid email')
+    .trim()
+    .email(INVALID_EMAIL)
+    .matches(...emailMatches)
     .required('Email is required'),
   password: yup
     .string()
@@ -43,6 +46,8 @@ export default function SignupScreen() {
 
   const { control, handleSubmit, setValue, getValues, setError, watch } = useForm<FormData>({
     resolver: yupResolver(schema),
+    // Check a field when the person leaves it, then as they fix it.
+    mode: 'onTouched',
     defaultValues: {
       firstName: '',
       lastName: '',
@@ -55,6 +60,12 @@ export default function SignupScreen() {
 
   // Watch email field to check for invites when role is parent
   const emailValue = useWatch({ control, name: 'email' });
+  const [firstNameValue, lastNameValue, passwordValue, confirmValue] = useWatch({
+    control,
+    name: ['firstName', 'lastName', 'password', 'confirmPassword'],
+  });
+  const ready =
+    !!firstNameValue?.trim() && !!lastNameValue?.trim() && !!emailValue?.trim() && !!passwordValue && !!confirmValue;
 
   // Check for parent invite when email changes and role is parent
   useEffect(() => {
@@ -151,7 +162,7 @@ export default function SignupScreen() {
             <Input
               control={control}
               name="firstName"
-              label="First Name"
+              label="First Name *"
               autoCapitalize="words"
               autoComplete="name"
             />
@@ -160,7 +171,7 @@ export default function SignupScreen() {
             <Input
               control={control}
               name="lastName"
-              label="Last Name"
+              label="Last Name *"
               autoCapitalize="words"
               autoComplete="name"
             />
@@ -170,7 +181,7 @@ export default function SignupScreen() {
         <Input
           control={control}
           name="email"
-          label="Email"
+          label="Email *"
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="email"
@@ -185,7 +196,7 @@ export default function SignupScreen() {
         <Input
           control={control}
           name="password"
-          label="Password"
+          label="Password *"
           secureTextEntry
           autoComplete="password"
         />
@@ -193,13 +204,13 @@ export default function SignupScreen() {
         <Input
           control={control}
           name="confirmPassword"
-          label="Confirm Password"
+          label="Confirm Password *"
           secureTextEntry
           autoComplete="password"
         />
 
         <FormError message={formError} />
-        <Button onPress={handleSubmit(onSubmit)} loading={loading}>
+        <Button onPress={handleSubmit(onSubmit)} loading={loading} disabled={loading || !ready}>
           Create Account
         </Button>
       </View>

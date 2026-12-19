@@ -6,9 +6,10 @@ import {
 import { Text } from 'react-native-paper';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Link } from 'expo-router';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import { emailMatches, INVALID_EMAIL } from '../../src/utils/email';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Button, Input, FormError, useFormError } from '../../src/components/common';
 import { showAuthError } from '../../src/utils/authErrors';
@@ -17,7 +18,9 @@ import { colors, fontWeight, spacing, typography } from '../../src/constants/the
 const schema = yup.object({
   email: yup
     .string()
-    .email('Please enter a valid email')
+    .trim()
+    .email(INVALID_EMAIL)
+    .matches(...emailMatches)
     .required('Email is required'),
 });
 
@@ -30,11 +33,14 @@ export default function ForgotPasswordScreen() {
 
   const { control, handleSubmit, setError, watch } = useForm<FormData>({
     resolver: yupResolver(schema),
+    // Check a field when the person leaves it, then as they fix it.
+    mode: 'onTouched',
     defaultValues: {
       email: '',
     },
   });
   const [formError, setFormError] = useFormError(watch);
+  const ready = !!useWatch({ control, name: 'email' })?.trim();
 
   const onSubmit = async (data: FormData) => {
     setLoading(true);
@@ -93,14 +99,14 @@ export default function ForgotPasswordScreen() {
         <Input
           control={control}
           name="email"
-          label="Email"
+          label="Email *"
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="email"
         />
 
         <FormError message={formError} />
-        <Button onPress={handleSubmit(onSubmit)} loading={loading}>
+        <Button onPress={handleSubmit(onSubmit)} loading={loading} disabled={loading || !ready}>
           Send Reset Link
         </Button>
       </View>

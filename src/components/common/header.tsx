@@ -20,9 +20,12 @@ function plain(element: React.ReactNode): NativeStackHeaderItem[] {
  * those on a glass pill, and on iOS a screen's `headerLeft` is ignored
  * anyway, because headerOptions sets the left items (the back arrow).
  */
-export function headerButtons({ left, right }: { left?: HeaderButton; right?: HeaderButton }) {
+export function headerButtons({ left, right }: { left?: HeaderButton | null; right?: HeaderButton }) {
   const tint = { tintColor: headerButtonColor };
   return {
+    // null takes a left button away again (a multi-step sheet back on its
+    // first step); undefined leaves the header's own.
+    ...(left === null ? { headerLeft: () => null, unstable_headerLeftItems: () => [] } : {}),
     ...(left ? { headerLeft: left, unstable_headerLeftItems: () => plain(left(tint)) } : {}),
     ...(right ? { headerRight: right, unstable_headerRightItems: () => plain(right(tint)) } : {}),
   } satisfies NativeStackNavigationOptions;

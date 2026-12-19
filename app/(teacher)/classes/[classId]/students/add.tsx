@@ -1,15 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { BackHandler, StyleSheet, View, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Text, Divider, IconButton, Card, RadioButton } from 'react-native-paper';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import { emailKey, emailMatches, INVALID_EMAIL } from '../../../../../src/utils/email';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../../src/contexts/AuthContext';
 import { createStudent, linkExistingStudentToClass } from '../../../../../src/services/student.service';
 import { getClass } from '../../../../../src/services/class.service';
-import { AppSnackbar, Button, HelpLink, Input, Tappable, SheetFooter, useFinish, useUnsavedChanges } from '../../../../../src/components/common';
+import { AppSnackbar, Button, HeaderBack, HelpLink, Input, Tappable, SheetFooter, headerButtons, useFinish, useUnsavedChanges } from '../../../../../src/components/common';
 import { firestore } from '../../../../../src/config/firebase';
 import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { Student, User } from '../../../../../src/types';
@@ -51,29 +52,39 @@ function isStudentNameInClass(students: Student[], studentName: { firstName: str
 const emailSchema = yup.object({
   email: yup
     .string()
-    .email('Please enter a valid email')
+    .trim()
+    .email(INVALID_EMAIL)
+    .matches(...emailMatches)
     .required('Email is required'),
 });
 
 // Step 2: Parent info schema
 const parentSchema = yup.object({
-  firstName: yup.string().required('First name is required'),
-  lastName: yup.string().required('Last name is required'),
+  firstName: yup.string().trim().required('First name is required'),
+  lastName: yup.string().trim().required('Last name is required'),
   email: yup
     .string()
-    .email('Please enter a valid email')
+    .trim()
+    .email(INVALID_EMAIL)
+    .matches(...emailMatches)
     .required('Email is required'),
 });
 
 // Full student schema
 const studentSchema = yup.object({
-  firstName: yup.string().required('Student first name is required'),
-  lastName: yup.string().required('Student last name is required'),
+  firstName: yup.string().trim().required('Student first name is required'),
+  lastName: yup.string().trim().required('Student last name is required'),
   parents: yup
     .array()
     .of(parentSchema)
     .min(1, 'At least one parent is required')
-    .max(2, 'Maximum 2 parents allowed'),
+    .max(2, 'Maximum 2 parents allowed')
+    // Two parents can't share an email: the second one says so.
+    .test('different-emails', function (parents) {
+      const [first, second] = parents ?? [];
+      if (!first || !second || !emailKey(second.email) || emailKey(first.email) !== emailKey(second.email)) return true;
+      return this.createError({ path: `${this.path}[1].email`, message: 'The two parents need different emails' });
+    }),
 });
 
 type EmailFormData = yup.InferType<typeof emailSchema>;
@@ -113,12 +124,16 @@ export default function AddStudentScreen() {
   // Email form
   const emailForm = useForm<EmailFormData>({
     resolver: yupResolver(emailSchema),
+    // Check a field when the person leaves it, then as they fix it.
+    mode: 'onTouched',
     defaultValues: { email: '' },
   });
 
   // Student form
   const studentForm = useForm<StudentFormData>({
     resolver: yupResolver(studentSchema),
+    // Check a field when the person leaves it, then as they fix it.
+    mode: 'onTouched',
     defaultValues: {
       firstName: '',
       lastName: '',
@@ -140,6 +155,18 @@ export default function AddStudentScreen() {
     control: studentForm.control,
     name: 'parents',
   });
+
+  // Each step's main button stays disabled until its required fields are
+  // filled in (the ones marked *). What's typed is still validated on press.
+  const emailReady = !!useWatch({ control: emailForm.control, name: 'email' })?.trim();
+  const [studentFirst, studentLast, parentValues] = useWatch({
+    control: studentForm.control,
+    name: ['firstName', 'lastName', 'parents'],
+  });
+  const studentReady =
+    !!studentFirst?.trim() &&
+    !!studentLast?.trim() &&
+    (parentValues || []).every((p) => !!p?.firstName?.trim() && !!p?.lastName?.trim() && !!p?.email?.trim());
 
   const handleEmailLookup = async (data: EmailFormData) => {
     setLoading(true);
@@ -283,7 +310,9 @@ export default function AddStudentScreen() {
     }
   };
 
-  const goBack = () => {
+  // A step back, from the header arrow or Android's back button. Leaving the
+  // whole sheet is the X (or a drag down), which asks first.
+  const goBack = useCallback(() => {
     if (step === 'add-student' && uniqueStudents.length > 0) {
       setStep('select-or-add');
     } else if (step === 'add-student' || step === 'select-or-add') {
@@ -295,12 +324,29 @@ export default function AddStudentScreen() {
     } else {
       router.back();
     }
-  };
+  }, [step, uniqueStudents.length]);
+
+  useEffect(() => {
+    if (step === 'email') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      goBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [step, goBack]);
+
+  // The first step has nothing to go back to; later steps get the arrow, top left.
+  const header = (
+    <Stack.Screen
+      options={headerButtons({ left: step === 'email' ? null : () => <HeaderBack onPress={goBack} /> })}
+    />
+  );
 
   // Step 1: Email lookup
   if (step === 'email') {
     return (
       <SafeAreaView style={styles.container} edges={[]}>
+        {header}
         <KeyboardAvoidingView
           style={styles.keyboardView}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -320,7 +366,7 @@ export default function AddStudentScreen() {
             <Input
               control={emailForm.control}
               name="email"
-              label="Parent Email"
+              label="Parent Email *"
               placeholder="parent@example.com"
               keyboardType="email-address"
               autoCapitalize="none"
@@ -346,6 +392,7 @@ export default function AddStudentScreen() {
             <Button
               onPress={emailForm.handleSubmit(handleEmailLookup)}
               loading={loading}
+              disabled={loading || !emailReady}
             >
               Continue
             </Button>
@@ -361,6 +408,7 @@ export default function AddStudentScreen() {
   if (step === 'select-or-add') {
     return (
       <SafeAreaView style={styles.container} edges={[]}>
+        {header}
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.scrollContent}>
           <Text variant={typography.h3} style={styles.stepTitle}>
             Existing Children Found
@@ -430,9 +478,6 @@ export default function AddStudentScreen() {
           >
             Add Selected Student
           </Button>
-          <Button mode="outlined" onPress={goBack}>
-            Back
-          </Button>
         </SheetFooter>
 
         <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
@@ -443,6 +488,7 @@ export default function AddStudentScreen() {
   // Step 3: Add new student form
   return (
     <SafeAreaView style={styles.container} edges={[]}>
+      {header}
       <KeyboardAvoidingView
         style={styles.keyboardView}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -462,7 +508,7 @@ export default function AddStudentScreen() {
               <Input
                 control={studentForm.control}
                 name="firstName"
-                label="First Name"
+                label="First Name *"
                 autoCapitalize="words"
                 autoFocus
               />
@@ -471,7 +517,7 @@ export default function AddStudentScreen() {
               <Input
                 control={studentForm.control}
                 name="lastName"
-                label="Last Name"
+                label="Last Name *"
                 autoCapitalize="words"
               />
             </View>
@@ -536,7 +582,7 @@ export default function AddStudentScreen() {
                       <Input
                         control={studentForm.control}
                         name={`parents.${index}.firstName`}
-                        label="First Name"
+                        label="First Name *"
                         autoCapitalize="words"
                       />
                     </View>
@@ -544,7 +590,7 @@ export default function AddStudentScreen() {
                       <Input
                         control={studentForm.control}
                         name={`parents.${index}.lastName`}
-                        label="Last Name"
+                        label="Last Name *"
                         autoCapitalize="words"
                       />
                     </View>
@@ -556,7 +602,7 @@ export default function AddStudentScreen() {
                   <Input
                     control={studentForm.control}
                     name={`parents.${index}.email`}
-                    label="Email"
+                    label="Email *"
                     placeholder="parent@example.com"
                     keyboardType="email-address"
                     autoCapitalize="none"
@@ -570,7 +616,7 @@ export default function AddStudentScreen() {
                       <Input
                         control={studentForm.control}
                         name={`parents.${index}.email`}
-                        label="Email"
+                        label="Email *"
                         placeholder="parent@example.com"
                         keyboardType="email-address"
                         autoCapitalize="none"
@@ -600,12 +646,9 @@ export default function AddStudentScreen() {
           <Button
             onPress={studentForm.handleSubmit(handleAddNewStudent)}
             loading={loading}
-            disabled={loading}
+            disabled={loading || !studentReady}
           >
             Add Student
-          </Button>
-          <Button mode="outlined" onPress={goBack}>
-            Back
           </Button>
         </SheetFooter>
       </KeyboardAvoidingView>

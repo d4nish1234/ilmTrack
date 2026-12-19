@@ -9,9 +9,10 @@ import {
 } from 'react-native';
 import { Text, IconButton, Chip } from 'react-native-paper';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import { emailKey, emailMatches, INVALID_EMAIL } from '../../../../../../src/utils/email';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../../../src/contexts/AuthContext';
 import { getStudent, updateStudent, backfillParentUserIds, getParentUserIds } from '../../../../../../src/services/student.service';
@@ -32,11 +33,12 @@ import { unlinkParentsFromStudent } from '../../../../../../src/utils/parentLink
 import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../../../../../src/constants/theme';
 
 const parentSchema = yup.object({
-  firstName: yup.string().required('First name is required'),
-  lastName: yup.string().required('Last name is required'),
+  firstName: yup.string().trim().required('First name is required'),
+  lastName: yup.string().trim().required('Last name is required'),
   email: yup
     .string()
-    .email('Please enter a valid email')
+    .email(INVALID_EMAIL)
+    .matches(...emailMatches)
     .required('Email is required'),
   inviteStatus: yup.string().default('pending'),
 });
@@ -46,14 +48,20 @@ const schema = yup.object({
     .array()
     .of(parentSchema)
     .min(1, 'At least one parent is required')
-    .max(2, 'Maximum 2 parents allowed'),
+    .max(2, 'Maximum 2 parents allowed')
+    // Two parents can't share an email: the second one says so.
+    .test('different-emails', function (parents) {
+      const [first, second] = parents ?? [];
+      if (!first || !second || !emailKey(second.email) || emailKey(first.email) !== emailKey(second.email)) return true;
+      return this.createError({ path: `${this.path}[1].email`, message: 'The two parents need different emails' });
+    }),
 });
 
 type FormData = yup.InferType<typeof schema>;
 
 /**
  * Edit Parents, an edit screen (see "Edit screens" in app/(teacher)/CLAUDE.md):
- * no tab bar, Save pinned to the bottom and shown once something changed, no
+ * no tab bar, Save pinned to the bottom and enabled once something changed, no
  * Cancel (back asks first), and back after a save. When the save sent an
  * invitation, an alert says so first, and OK goes back.
  */
@@ -78,10 +86,19 @@ export default function EditParentsScreen() {
     formState: { isDirty },
   } = useForm<FormData>({
     resolver: yupResolver(schema),
+    // Check a field when the person leaves it, then as they fix it.
+    mode: 'onTouched',
     defaultValues: {
       parents: [],
     },
   });
+
+  // Save stays disabled until every parent has a name and an email.
+  const watchedParents = useWatch({ control, name: 'parents' });
+  const parentsNow = watchedParents ?? [];
+  const ready =
+    parentsNow.length > 0 &&
+    parentsNow.every((p) => !!p?.firstName?.trim() && !!p?.lastName?.trim() && !!p?.email?.trim());
 
   const { fields, append, remove } = useFieldArray({
     control,
@@ -230,7 +247,7 @@ export default function EditParentsScreen() {
   // The loaded parents are the form's starting point (reset), so isDirty means
   // edited: a parent added, removed or changed.
   const changed = !done && !saved && isDirty;
-  const unsaved = useUnsavedChanges(changed, saving ? undefined : handleSubmit(onSubmit));
+  const unsaved = useUnsavedChanges(changed, saving || !ready ? undefined : handleSubmit(onSubmit));
 
   if (loading) {
     return <LoadingSpinner message="Loading..." />;
@@ -328,7 +345,7 @@ export default function EditParentsScreen() {
                       <Input
                         control={control}
                         name={`parents.${index}.firstName`}
-                        label="First Name"
+                        label="First Name *"
                         autoCapitalize="words"
                         disabled={isExisting && originalParent?.inviteStatus === 'accepted'}
                       />
@@ -337,7 +354,7 @@ export default function EditParentsScreen() {
                       <Input
                         control={control}
                         name={`parents.${index}.lastName`}
-                        label="Last Name"
+                        label="Last Name *"
                         autoCapitalize="words"
                         disabled={isExisting && originalParent?.inviteStatus === 'accepted'}
                       />
@@ -347,7 +364,7 @@ export default function EditParentsScreen() {
                   <Input
                     control={control}
                     name={`parents.${index}.email`}
-                    label="Email"
+                    label="Email *"
                     placeholder="parent@example.com"
                     keyboardType="email-address"
                     autoCapitalize="none"
@@ -370,9 +387,9 @@ export default function EditParentsScreen() {
             })}
           </ScrollView>
 
-          {changed && (
+          {!done && !saved && (
             <SheetFooter>
-              <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={saving}>
+              <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={!changed || saving || !ready}>
                 Save
               </Button>
             </SheetFooter>

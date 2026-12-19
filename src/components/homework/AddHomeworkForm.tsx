@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Alert, StyleSheet, View, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,7 +15,7 @@ import { Student } from '../../types';
 import { colors, radius, spacing, typography } from '../../constants/theme';
 
 const schema = yup.object({
-  title: yup.string().required('Title is required'),
+  title: yup.string().trim().required('Title is required'),
   description: yup.string(),
   notes: yup.string(),
 });
@@ -75,6 +75,8 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
     formState: { isDirty },
   } = useForm<FormData>({
     resolver: yupResolver(schema),
+    // Check a field when the person leaves it, then as they fix it.
+    mode: 'onTouched',
     defaultValues: {
       title: '',
       description: '',
@@ -178,6 +180,10 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
   // Closing with something typed (or a surah picked) asks first: the X and a
   // drag down both go through this.
   const changed = isDirty || (quranMode && surahAyah.fromSurah != null);
+  // Add stays disabled until what's required is filled in: a title, or in
+  // Quran Mode the whole range.
+  const titleTyped = !!useWatch({ control, name: 'title' })?.trim();
+  const ready = quranMode ? surahAyahRangeProblem(surahAyah) === null : titleTyped;
   useUnsavedChanges(!done && changed, loading ? undefined : submit);
 
   return (
@@ -221,7 +227,7 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
             <Input
               control={control}
               name="title"
-              label="Title"
+              label="Title *"
               placeholder="e.g., Chapter 5 Exercises"
             />
           )}
@@ -245,7 +251,7 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
         </ScrollView>
 
         <SheetFooter>
-          <Button onPress={submit} loading={loading}>
+          <Button onPress={submit} loading={loading} disabled={loading || !ready}>
             Add Homework
           </Button>
         </SheetFooter>

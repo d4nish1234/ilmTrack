@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View, ScrollView, Alert } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { List, Divider, Text, Avatar, Portal, Modal, TextInput, IconButton, Switch } from 'react-native-paper';
+import { List, Divider, Text, Avatar, Portal, Modal, TextInput, HelperText, IconButton, Switch } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useAuth } from '../../contexts/AuthContext';
@@ -33,6 +33,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
   const [showEditName, setShowEditName] = useState(false);
   const [firstName, setFirstName] = useState(user?.firstName || '');
   const [lastName, setLastName] = useState(user?.lastName || '');
+  const [nameTouched, setNameTouched] = useState({ first: false, last: false });
   const [saving, setSaving] = useState(false);
   const [togglingNotifications, setTogglingNotifications] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -136,6 +137,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
   const openEditName = () => {
     setFirstName(user?.firstName || '');
     setLastName(user?.lastName || '');
+    setNameTouched({ first: false, last: false });
     setShowEditName(true);
   };
 
@@ -257,24 +259,36 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
           <Text variant={typography.h3} style={styles.modalTitle}>
             Edit Name
           </Text>
+          {/* Like the app's forms: a required field left empty says so once
+              the person leaves it, and Save waits for both names. */}
           <TextInput
-            label="First Name"
+            label="First Name *"
             value={firstName}
             onChangeText={setFirstName}
+            onBlur={() => setNameTouched((t) => ({ ...t, first: true }))}
+            error={nameTouched.first && !firstName.trim()}
             mode="outlined"
             style={styles.input}
             autoCapitalize="words"
           />
+          {nameTouched.first && !firstName.trim() && (
+            <HelperText type="error">First name is required</HelperText>
+          )}
           <TextInput
-            label="Last Name"
+            label="Last Name *"
             value={lastName}
             onChangeText={setLastName}
+            onBlur={() => setNameTouched((t) => ({ ...t, last: true }))}
+            error={nameTouched.last && !lastName.trim()}
             mode="outlined"
             style={styles.input}
             autoCapitalize="words"
           />
+          {nameTouched.last && !lastName.trim() && (
+            <HelperText type="error">Last name is required</HelperText>
+          )}
           <View style={styles.modalActions}>
-            <Button onPress={handleSaveName} loading={saving}>
+            <Button onPress={handleSaveName} loading={saving} disabled={saving || !firstName.trim() || !lastName.trim()}>
               Save
             </Button>
             <Button mode="outlined" onPress={() => setShowEditName(false)}>
@@ -297,7 +311,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
           {deleteDetails}
 
           <TextInput
-            label="Enter your password to confirm"
+            label="Enter your password to confirm *"
             value={deletePassword}
             onChangeText={setDeletePassword}
             mode="outlined"

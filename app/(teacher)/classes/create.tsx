@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,7 +11,7 @@ import { Button, Input, AppSnackbar, SheetFooter, useFinish, useUnsavedChanges }
 import { colors, spacing } from '../../../src/constants/theme';
 
 const schema = yup.object({
-  name: yup.string().required('Class name is required'),
+  name: yup.string().trim().required('Class name is required'),
   description: yup.string(),
 });
 
@@ -28,6 +28,8 @@ export default function CreateClassScreen() {
     formState: { isDirty },
   } = useForm<FormData>({
     resolver: yupResolver(schema),
+    // Check a field when the person leaves it, then as they fix it.
+    mode: 'onTouched',
     defaultValues: {
       name: '',
       description: '',
@@ -55,6 +57,9 @@ export default function CreateClassScreen() {
     }
   };
 
+  // Create stays disabled until the required name is filled in.
+  const ready = !!useWatch({ control, name: 'name' })?.trim();
+
   // Closing with something typed asks first (the X and a drag down both).
   useUnsavedChanges(!done && isDirty, loading ? undefined : handleSubmit(onSubmit));
 
@@ -72,7 +77,7 @@ export default function CreateClassScreen() {
           <Input
             control={control}
             name="name"
-            label="Class Name"
+            label="Class Name *"
             placeholder="e.g., Math 101, Grade 5"
             autoCapitalize="words"
           />
@@ -87,7 +92,7 @@ export default function CreateClassScreen() {
         </ScrollView>
 
         <SheetFooter>
-          <Button onPress={handleSubmit(onSubmit)} loading={loading} disabled={loading}>
+          <Button onPress={handleSubmit(onSubmit)} loading={loading} disabled={loading || !ready}>
             Create Class
           </Button>
         </SheetFooter>

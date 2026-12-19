@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Text, Divider } from 'react-native-paper';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,8 +19,8 @@ import { Student } from '../../../../../../src/types';
 import { colors, fontWeight, radius, spacing, typography } from '../../../../../../src/constants/theme';
 
 const schema = yup.object({
-  firstName: yup.string().required('First name is required'),
-  lastName: yup.string().required('Last name is required'),
+  firstName: yup.string().trim().required('First name is required'),
+  lastName: yup.string().trim().required('Last name is required'),
 });
 
 type FormData = yup.InferType<typeof schema>;
@@ -38,11 +38,15 @@ export default function EditStudentScreen() {
 
   const { control, handleSubmit, reset } = useForm<FormData>({
     resolver: yupResolver(schema),
+    // Check a field when the person leaves it, then as they fix it.
+    mode: 'onTouched',
     defaultValues: {
       firstName: '',
       lastName: '',
     },
   });
+  const [firstName, lastName] = useWatch({ control, name: ['firstName', 'lastName'] });
+  const ready = !!firstName?.trim() && !!lastName?.trim();
 
   useEffect(() => {
     if (!studentId) return;
@@ -155,20 +159,20 @@ export default function EditStudentScreen() {
               <Input
                 control={control}
                 name="firstName"
-                label="First Name"
+                label="First Name *"
                 autoCapitalize="words"
               />
 
               <Input
                 control={control}
                 name="lastName"
-                label="Last Name"
+                label="Last Name *"
                 autoCapitalize="words"
               />
             </View>
 
             <View style={styles.actions}>
-              <Button onPress={handleSubmit(onSubmit)} loading={saving}>
+              <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={saving || !ready}>
                 Save Changes
               </Button>
 
