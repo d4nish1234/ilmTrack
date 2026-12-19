@@ -958,3 +958,4 @@ export * from './timeclock';
 export * from './scheduleTemplates';
 export * from './importStudents';
 export * from './health';
+export * from './events';

@@ -267,6 +267,10 @@ start, save and give up on, which records alone can't show.
   `uid`, `name`, `at` (server time), `platform`, `appVersion`, and the ids.
   No role or org copied in: the console works them out from the user and
   the class. Clients can't read, change or delete events.
+- **Deleting an account anonymises its events** (`functions/src/events.ts`,
+  on the `users/{uid}` delete both delete flows do): the `uid` is removed,
+  the event kept, so past counts stay as they happened. An event with no
+  `uid` is from a deleted account.
 - **Forms** (`add_homework`, `evaluate`, `add_attendance`, `add_student`,
   `create_class`, `add_shift`, `edit_shift`): pass `{ form, classId }` as
   `useUnsavedChanges`'s third argument, which records `form_started` at the

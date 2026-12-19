@@ -230,3 +230,44 @@ describe('backfillEnrollmentOnStudentCreate', () => {
     expect(e!.bridgedAt).toBeUndefined();
   });
 });
+
+describe('anonymiseEventsOnUserDelete', () => {
+  const deleted = (userId: string) => ({
+    data: test.firestore.makeDocumentSnapshot({ role: 'parent' }, `users/${userId}`),
+    params: { userId },
+  });
+
+  it("removes the account from its events and keeps the events", async () => {
+    for (let i = 0; i < 3; i++) {
+      await db.collection('events').doc(`gone${i}`).set({
+        uid: OLD_UID, name: 'form_saved', form: 'add_homework', classId: CLASS_ID, platform: 'ios', appVersion: '1.16.0',
+      });
+    }
+    await db.collection('events').doc('kept').set({ uid: OWNER, name: 'homework_viewed', platform: 'ios', appVersion: '1.16.0' });
+
+    await test.wrap(fns.anonymiseEventsOnUserDelete)(deleted(OLD_UID));
+
+    const gone = (await db.collection('events').doc('gone0').get()).data();
+    expect(gone).toEqual({ name: 'form_saved', form: 'add_homework', classId: CLASS_ID, platform: 'ios', appVersion: '1.16.0' });
+    expect((await db.collection('events').where('uid', '==', OLD_UID).get()).size).toBe(0);
+    expect((await db.collection('events').get()).size).toBe(4);
+    // Someone else's events are left alone.
+    expect((await db.collection('events').doc('kept').get()).data()?.uid).toBe(OWNER);
+  });
+
+  it('handles more events than one batch', async () => {
+    const writer = db.bulkWriter();
+    for (let i = 0; i < 450; i++) {
+      writer.set(db.collection('events').doc(`e${i}`), { uid: OLD_UID, name: 'homework_viewed', platform: 'android', appVersion: '1.16.0' });
+    }
+    await writer.close();
+
+    expect(await (await import('../src/events')).anonymiseEvents(OLD_UID)).toBe(450);
+    expect((await db.collection('events').where('uid', '==', OLD_UID).get()).size).toBe(0);
+  });
+
+  it('does nothing for an account with no events', async () => {
+    await test.wrap(fns.anonymiseEventsOnUserDelete)(deleted('nobody'));
+    expect((await db.collection('events').get()).size).toBe(0);
+  });
+});
