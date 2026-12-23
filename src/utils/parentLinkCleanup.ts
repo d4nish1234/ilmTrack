@@ -1,12 +1,13 @@
 /**
- * Utility to clean up parent-student links when a student is deleted
- * or a parent is removed from a student.
+ * Utility to clean up parent-student links when a parent is removed from a
+ * student. (Deleting a student does this on the server: unlinkParents in
+ * functions/src/studentClasses.ts.)
  *
  * This is a temporary guard until a robust family invite system is built.
  * Safe to remove/replace in the future.
  */
 import { firestore } from '../config/firebase';
-import { doc, updateDoc, arrayRemove, getDoc, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, updateDoc, arrayRemove, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { Parent } from '../types';
 
 /**
@@ -87,39 +88,4 @@ export async function unlinkParentsFromStudent(
         'Their access was left in place.'
     );
   }
-}
-
-/**
- * Given a studentId, fetches the student doc and unlinks all parents.
- * Use this when you need to clean up but don't already have the parent data.
- */
-export async function unlinkAllParentsFromStudent(
-  studentId: string
-): Promise<void> {
-  let studentDoc;
-  try {
-    studentDoc = await getDoc(doc(firestore, 'students', studentId));
-  } catch (error) {
-    // Deliberately logged, not rethrown — "forbidden" and "missing" are the
-    // same error here and cannot be told apart.
-    //
-    // The read rule is `resource.data.teacherId == request.auth.uid || ...`.
-    // For a document that does not exist `resource` is null, so evaluating
-    // `resource.data` errors and Firestore returns permission-denied rather
-    // than an empty snapshot. Rethrowing would therefore break the legitimate
-    // case of cleaning up a student that is already gone — a retried or
-    // partially-completed delete — which is worse than the silence.
-    //
-    // The signal that *is* reliable lives in unlinkParentsFromStudent below:
-    // there the documents are known to exist, so a permission error really
-    // does mean the caller was wrong, and it throws.
-    console.error(`Could not read student ${studentId} to unlink parents:`, error);
-    return;
-  }
-
-  // Already gone — nothing to unlink, and running this twice is fine.
-  if (!studentDoc.exists()) return;
-
-  const parents = (studentDoc.data().parents || []) as Parent[];
-  await unlinkParentsFromStudent(studentId, parents);
 }

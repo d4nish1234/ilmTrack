@@ -1,7 +1,8 @@
 import { firestore } from '../config/firebase';
 import {
   collection,
-  documentId,
+  doc,
+  getDoc,
   getDocs,
   onSnapshot,
   query,
@@ -26,15 +27,6 @@ import { Student } from '../types';
 const enrollmentsRef = collection(firestore, 'enrollments');
 const studentsRef = collection(firestore, 'students');
 
-/** Firestore caps an `in` filter at 30 values. */
-const IN_LIMIT = 30;
-
-function chunk<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-  return out;
-}
-
 const byLastName = (a: Student, b: Student) =>
   (a.lastName || '').localeCompare(b.lastName || '');
 
@@ -47,24 +39,31 @@ export async function getEnrolledStudentIds(classId: string): Promise<string[]> 
 }
 
 /**
- * Fetch students by id, in chunks.
+ * Fetch students by id, one read each.
  *
- * These are document lookups rather than a list query, so each is authorized
- * on its own — which is what keeps the security rules' document-read budget
- * irrelevant here however many classes are involved.
+ * Not `where(documentId(), 'in', ids)`, which costs the same: the security
+ * rules' limits (10 document reads, 1,000 expressions) apply per request, so
+ * one query for 30 students was refused outright, even for the class owner,
+ * and one for students filed under many other classes sooner than that. Read
+ * singly, each student has the whole allowance.
  */
 export async function getStudentsByIds(ids: string[]): Promise<Student[]> {
-  if (ids.length === 0) return [];
-
-  const results = await Promise.all(
-    chunk(ids, IN_LIMIT).map((batch) =>
-      getDocs(query(studentsRef, where(documentId(), 'in', batch)))
-    )
+  const students = await Promise.all(
+    ids.map(async (id) => {
+      try {
+        const snap = await getDoc(doc(studentsRef, id));
+        return snap.exists() ? ({ id: snap.id, ...snap.data() } as Student) : null;
+      } catch (error) {
+        // A student deleted a moment ago reads as permission-denied, not
+        // missing (see todo.md, "Lessons"). Leave them out rather than fail
+        // the whole roster; anything else is a real failure.
+        if ((error as { code?: string })?.code !== 'permission-denied') throw error;
+        console.error(`Could not read student ${id}:`, error);
+        return null;
+      }
+    })
   );
-
-  return results
-    .flatMap((snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() } as Student)))
-    .sort(byLastName);
+  return students.filter((s): s is Student => s !== null).sort(byLastName);
 }
 
 /** Everyone currently enrolled in a class. */

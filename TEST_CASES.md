@@ -56,10 +56,12 @@
 - Edit a student's name — change reflected in list and detail view
 - Add a second parent — invite sent to new parent
 
-### 3.3 Delete Student
-- Delete a student — removed from class list
+### 3.3 Remove Student from Class
+- Edit Student → Remove from Class — removed from class list
 - Confirm homework and attendance records for that student are also cleaned up
-- Delete student as owner teacher and co-teacher — linked parent no longer sees that student's homework or attendance.
+- Remove student as owner teacher and co-teacher — linked parent no longer sees that student's homework or attendance.
+- Remove a student who is also in another class — they stay in the other class with its homework and attendance, and their parent still sees them.
+- Delete a class with a student who is also in another class — the student stays in the other one.
 
 ### 3.4 Search Students
 - Search by first/last name — correct students returned

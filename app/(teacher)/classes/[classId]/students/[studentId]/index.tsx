@@ -63,7 +63,7 @@ export default function StudentDetailScreen() {
   };
 
   useEffect(() => {
-    if (!studentId) return;
+    if (!studentId || !classId) return;
 
     const unsubStudent = subscribeToStudent(
       studentId,
@@ -90,6 +90,7 @@ export default function StudentDetailScreen() {
     // so these work for both owners and co-teachers and show ALL records.
     const unsubHomework = subscribeToHomeworkAsTeacher(
       studentId,
+      classId,
       user!.uid,
       (data: Homework[]) => setRecentHomework(data.slice(0, 3)),
       (err: Error) => { if (!err.message?.includes('permissions')) console.error(err); }
@@ -97,6 +98,7 @@ export default function StudentDetailScreen() {
 
     const unsubAttendance = subscribeToAttendanceAsTeacher(
       studentId,
+      classId,
       user!.uid,
       (data: Attendance[]) => setRecentAttendance(data.slice(0, 5)),
       (err: Error) => { if (!err.message?.includes('permissions')) console.error(err); }
@@ -108,7 +110,7 @@ export default function StudentDetailScreen() {
       unsubAttendance();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studentId]);
+  }, [studentId, classId]);
 
   // Menu handlers - increment key on open to force fresh Menu state
   const MENU_DEBOUNCE_MS = 300;

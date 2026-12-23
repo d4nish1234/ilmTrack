@@ -31,8 +31,19 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 - Updates class doc: sets admin's `inviteStatus` + `userId`
 - Backfills `invitedTeacherIds` on all student + homework + attendance docs in that class
 
+### syncStudentClassesOnEnrollment (functions/src/studentClasses.ts)
+- Trigger: `onDocumentWritten('enrollments/{enrollmentId}')`
+- Sets the student's `classIds`, `classId`, `teacherId` and `invitedTeacherIds` outright from their active enrolments and those class docs. Re-runnable; the one place these are worked out
+
+### deleteStudentData / deleteClassData (callables)
+- A student in another class that still exists only leaves this one: this class's homework, attendance and enrolment go, the rest stays. Otherwise the student, all their records, parent links and invites go
+- `restoreParents` puts back what app builds up to 1.16 unlink before calling `deleteStudentData`; delete it once the minimum version is above 1.16
+- `studentCount` is still decremented by the app after `deleteStudentData`, because installed builds do it too
+- Tests: `tests/studentClasses.test.ts`
+
 ### onTeacherRemoved
 - Trigger: `onDocumentUpdated('classes/{classId}')`
+- On any change of accepted teachers, runs `syncStudentClasses` for everyone enrolled in the class
 - Detects removed admin userIds by comparing before/after `admins[]`
 - Removes their userId from `invitedTeacherIds` on all student + homework + attendance docs
 

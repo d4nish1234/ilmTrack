@@ -18,6 +18,7 @@ const NO_TAB_BAR = new Set([
   'organization/location',
   'classes/[classId]/edit',
   'classes/[classId]/students/[studentId]/parents',
+  'classes/[classId]/students/[studentId]/edit',
 ]);
 
 

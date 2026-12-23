@@ -13,6 +13,7 @@ import type { Homework, HomeworkEvaluation, HomeworkStatus, Student } from '../.
 import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../constants/theme';
 
 interface EvaluateHomeworkFormProps {
+  classId: string | undefined;
   studentId: string | undefined;
   /** Called on Close. */
   onDone: () => void;
@@ -24,7 +25,7 @@ interface EvaluateHomeworkFormProps {
  * classes/evaluate-homework route, opened from the Evaluate button on a
  * Classes screen row.
  */
-export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkFormProps) {
+export function EvaluateHomeworkForm({ classId, studentId, onDone }: EvaluateHomeworkFormProps) {
   const { user } = useAuth();
   const [student, setStudent] = useState<Student | null>(null);
   const [pendingHomework, setPendingHomework] = useState<Homework[]>([]);
@@ -41,16 +42,16 @@ export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkForm
   const started = useRef(false);
 
   useEffect(() => {
-    if (!studentId || !uid) return;
+    if (!classId || !studentId || !uid) return;
     getStudent(studentId).then(setStudent).catch(() => setStudent(null));
-    getRecentPendingHomeworkAsTeacher(studentId, uid, 3)
+    getRecentPendingHomeworkAsTeacher(studentId, classId, uid, 3)
       .then(setPendingHomework)
       .catch((error) => {
         console.error('Error fetching pending homework:', error);
         setErrorMessage("Couldn't load homework. Please try again.");
       })
       .finally(() => setLoading(false));
-  }, [studentId, uid]);
+  }, [classId, studentId, uid]);
 
   const handleQuickStatusUpdate = async (homeworkId: string, status: HomeworkStatus) => {
     const evaluation = selectedEvaluations[homeworkId];
@@ -70,7 +71,7 @@ export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkForm
         updateData.notes = comment;
       }
       await updateHomework(homeworkId, updateData);
-      logEvent('form_saved', { form: 'evaluate', classId: student?.classId });
+      logEvent('form_saved', { form: 'evaluate', classId });
       setSnackbarMessage(`Homework marked as ${status}`);
       setPendingHomework((prev) => prev.filter((h) => h.id !== homeworkId));
       setSelectedEvaluations((prev) => {
@@ -83,8 +84,8 @@ export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkForm
         delete updated[homeworkId];
         return updated;
       });
-      if (studentId && uid && pendingHomework.length > 1) {
-        const moreHomework = await getRecentPendingHomeworkAsTeacher(studentId, uid, 3);
+      if (classId && studentId && uid && pendingHomework.length > 1) {
+        const moreHomework = await getRecentPendingHomeworkAsTeacher(studentId, classId, uid, 3);
         setPendingHomework(moreHomework.filter((h) => h.id !== homeworkId));
       }
     } catch (error) {
@@ -99,7 +100,7 @@ export function EvaluateHomeworkForm({ studentId, onDone }: EvaluateHomeworkForm
     // Started at the first star; saved at each homework marked (utils/events.ts).
     if (!started.current) {
       started.current = true;
-      logEvent('form_started', { form: 'evaluate', classId: student?.classId });
+      logEvent('form_started', { form: 'evaluate', classId });
     }
     setSelectedEvaluations((prev) => ({
       ...prev,

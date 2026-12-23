@@ -71,7 +71,7 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
 
     try {
       // Check if attendance already exists for this date
-      const existing = await getStudentAttendanceForDate(studentId, user.uid, date);
+      const existing = await getStudentAttendanceForDate(studentId, classId, user.uid, date);
 
       if (existing) {
         // Update existing attendance

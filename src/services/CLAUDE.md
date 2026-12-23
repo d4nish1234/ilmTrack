@@ -6,7 +6,7 @@ Firestore CRUD operations. One file per collection. All list queries include `te
 - `createClass(teacherId, data)` — creates class doc + adds classId to teacher's `classIds`
 - `getClasses(teacherId)` / `subscribeToClasses(teacherId, ...)` — list queries with `where('teacherId', '==', teacherId)`
 - `getClass(classId)` — single doc read
-- `updateClass(classId, data)` / `deleteClass(classId, teacherId)` — delete also removes students in that class
+- `updateClass(classId, data)` / `deleteClass(classId)` — delete also deletes the class's records and the students who aren't in another class
 - `incrementStudentCount(classId)` / `decrementStudentCount(classId)`
 - `addAdmin(classId, email)` — adds invited teacher to class `admins[]`, creates `adminInvites` doc
 - `removeAdmin(classId, email)` — removes from `admins[]`, removes classId from their `adminClassIds`
@@ -17,27 +17,27 @@ Firestore CRUD operations. One file per collection. All list queries include `te
 - `getStudents(classId, teacherId)` / `subscribeToStudents(classId, teacherId, ...)` — filtered by both classId AND teacherId
 - `getStudent(studentId)` / `subscribeToStudent(studentId, ...)` — single doc reads
 - `updateStudent(studentId, data)` — recalculates `parentUserIds` when parents change
-- `deleteStudent(studentId, classId, teacherId)` — deletes homework + attendance (filtered by teacherId), unlinks parents
+- `removeStudentFromClass(studentId, classId)` — calls `deleteStudentData`: deletes their homework + attendance in this class, and the student and parent links too when it's their only class
 - `linkExistingStudentToClass(studentId, newClassId)` — copies student record to new class
 - `getParentUserIds(parents)` — helper: extracts accepted parent userIds
 - `getInvitedTeacherIds(classId)` — helper: fetches class doc, extracts accepted admin userIds
 
 ## homework.service.ts
+**Anything about one student also takes the `classId`**, because a student can be in two classes and each class sees only its own records. Pass the class the screen is on, never `student.classId`.
 - `createHomework(studentId, classId, teacherId, data, parentUserIds, invitedTeacherIds)` — stores access arrays
-- `getHomework(studentId, teacherId)` / `subscribeToHomework(studentId, teacherId, ...)` — teacher queries
-- `getHomeworkPaginated(studentId, teacherId, pageSize, lastDoc)` — teacher paginated
-- `getHomeworkPaginatedForParent(parentUserId, pageSize, lastDoc)` — parent query via `array-contains`
-- `getHomeworkAssignedToday(studentId, teacherId, date)` / `getRecentPendingHomework(studentId, teacherId, limit)`
+- `subscribeToHomeworkAsTeacher(studentId, classId, teacherUid, ...)` / `getHomeworkPaginatedAsTeacher(studentId, classId, teacherUid, pageSize, lastDoc)` — for owners and co-teachers
+- `getHomeworkPaginatedForParent(parentUserId, pageSize, lastDoc)` — parent query via `array-contains`, across all their children's classes
+- `getHomeworkAssignedToday(studentId, classId, teacherId, date)` / `getRecentPendingHomeworkAsTeacher(studentId, classId, teacherUid, limit)`
+- `subscribeToPendingHomeworkCounts(classId, teacherUid, ...)`
 - `updateHomework(homeworkId, data)` / `deleteHomework(homeworkId)`
 
 ## attendance.service.ts
-Same pattern as homework:
+Same pattern as homework, including the `classId`:
 - `createAttendance(studentId, classId, teacherId, data, parentUserIds, invitedTeacherIds)`
-- `getAttendance(studentId, teacherId)` / `subscribeToAttendance(studentId, teacherId, ...)`
-- `getAttendancePaginated(studentId, teacherId, pageSize, lastDoc)` — teacher paginated
+- `subscribeToAttendanceAsTeacher(studentId, classId, teacherUid, ...)` / `getAttendancePaginatedAsTeacher(studentId, classId, teacherUid, pageSize, lastDoc)`
 - `getAttendancePaginatedForParent(parentUserId, pageSize, lastDoc)` — parent query
-- `getAttendanceByDate(classId, teacherId, date)` / `getStudentAttendanceForDate(studentId, teacherId, date)`
-- `toggleAttendance(studentId, classId, teacherId, date, status, parentUserIds, invitedTeacherIds)`
+- `getAttendanceByDate(classId, teacherId, date)` / `getStudentAttendanceForDate(studentId, classId, teacherId, date)`
+- `setAttendanceForDate(studentId, classId, teacherId, date, status, parentUserIds, invitedTeacherIds)` / `clearAttendanceForDate(studentId, classId, teacherId, date)`
 
 ## organization.service.ts
 Read-only; organizations are written by ilmtrack-admin.

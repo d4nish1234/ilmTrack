@@ -15,7 +15,6 @@ import {
 import { httpsCallable } from 'firebase/functions';
 import { Student, CreateStudentData, UpdateStudentData, Parent, User } from '../types';
 import { incrementStudentCount, decrementStudentCount, getClass } from './class.service';
-import { unlinkAllParentsFromStudent } from '../utils/parentLinkCleanup';
 import { getStudentsInClass, subscribeToEnrolledStudents } from './enrollment.service';
 
 const studentsRef = collection(firestore, 'students');
@@ -218,18 +217,20 @@ export async function updateStudent(
   await updateDoc(docRef, updateData);
 }
 
-export async function deleteStudent(
+/**
+ * Take a student out of a class. The Cloud Function deletes their homework
+ * and attendance in it, and, when it's the only class they're in, the student
+ * and their parents' links too. Someone also in another class keeps that
+ * class, its records and their parents.
+ */
+export async function removeStudentFromClass(
   studentId: string,
   classId: string
 ): Promise<void> {
-  // Remove studentId from all linked parents' user documents
-  await unlinkAllParentsFromStudent(studentId);
-
-  // Cloud Function handles deleting homework, attendance, and the student doc
-  // using Admin SDK (bypasses security rules — no teacherId filter needed)
+  // The function keeps this name: builds up to 1.16 call it.
   const deleteStudentData = httpsCallable<
     { studentId: string; classId: string },
-    { deletedHomework: number; deletedAttendance: number }
+    { deletedHomework: number; deletedAttendance: number; studentDeleted: boolean }
   >(functions, 'deleteStudentData');
 
   await deleteStudentData({ studentId, classId });

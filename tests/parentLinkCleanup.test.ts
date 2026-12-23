@@ -29,7 +29,7 @@ vi.mock('../src/config/firebase', () => ({
 }));
 
 // Import AFTER the mock is registered.
-import { unlinkParentsFromStudent, unlinkAllParentsFromStudent } from '../src/utils/parentLinkCleanup';
+import { unlinkParentsFromStudent } from '../src/utils/parentLinkCleanup';
 import type { Parent } from '../src/types';
 
 let testEnv: RulesTestEnvironment;
@@ -94,7 +94,6 @@ const seed = async () => {
       teacherId: 't1',
       status: 'pending',
     });
-    // Student doc for unlinkAllParentsFromStudent
     await setDoc(doc(db, 'students', 'student-1'), {
       firstName: 'Test',
       lastName: 'Student',
@@ -235,27 +234,5 @@ describe('unlinkParentsFromStudent', () => {
     } finally {
       holder.firestore = authed;
     }
-  });
-});
-
-describe('unlinkAllParentsFromStudent', () => {
-  it('reads parents from the student doc and unlinks them', async () => {
-    await seed();
-    await unlinkAllParentsFromStudent('student-1');
-
-    const p1 = await getDoc(doc(adminDb(), 'users', 'parent-uid-1'));
-    const p2 = await getDoc(doc(adminDb(), 'users', 'parent-uid-2'));
-    expect(p1.data()?.studentIds).toEqual(['student-2']);
-    expect(p2.data()?.studentIds).toEqual([]);
-
-    const invites = await getDocs(collection(adminDb(), 'invites'));
-    const forStudent1 = invites.docs.filter((d) => d.data().studentId === 'student-1');
-    expect(forStudent1).toHaveLength(0);
-  });
-
-  it('is a no-op when the student doc does not exist', async () => {
-    // No seed — just call and assert nothing throws
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    await expect(unlinkAllParentsFromStudent('does-not-exist')).resolves.toBeUndefined();
   });
 });

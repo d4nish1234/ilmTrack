@@ -220,7 +220,7 @@ export default function EditClassScreen() {
   const handleDeleteClass = () => {
     Alert.alert(
       'Delete Class',
-      'Are you sure you want to delete this class? This will permanently delete all students and their records. This action cannot be undone.',
+      "Are you sure you want to delete this class? This permanently deletes its homework and attendance, and every student who isn't in another class. This action cannot be undone.",
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -403,7 +403,7 @@ export default function EditClassScreen() {
                     Danger Zone
                   </Text>
                   <Text variant={typography.caption} style={styles.dangerNote}>
-                    Deleting this class will permanently remove all students and their homework/attendance records.
+                    Deleting this class permanently deletes its homework and attendance, and every student who isn&apos;t in another class.
                   </Text>
                   <Button
                     mode="outlined"

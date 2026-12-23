@@ -15,7 +15,10 @@ export interface Student {
   id: string;
   firstName: string;
   lastName: string;
+  /** The first of `classIds`. Use the class the screen is on, not this, to ask about records. */
   classId: string;
+  /** Every class they're in. Set from enrollments by a Cloud Function; missing on older students. */
+  classIds?: string[];
   teacherId: string;
   parents: Parent[];
   parentUserIds?: string[];

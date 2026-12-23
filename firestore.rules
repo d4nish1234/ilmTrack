@@ -84,6 +84,19 @@ service cloud.firestore {
         );
     }
 
+    // Is the caller on any of this student's classes? `classIds` is worked out
+    // from enrollments by the syncStudentClassesOnEnrollment Cloud Function
+    // and no client can write it. Rules have no loops, so the first five are
+    // checked one by one; a missing entry simply doesn't match.
+    function teachesStudent(data) {
+      let ids = data.get('classIds', []);
+      return (ids.size() > 0 && isClassMemberOf(ids[0]))
+        || (ids.size() > 1 && isClassMemberOf(ids[1]))
+        || (ids.size() > 2 && isClassMemberOf(ids[2]))
+        || (ids.size() > 3 && isClassMemberOf(ids[3]))
+        || (ids.size() > 4 && isClassMemberOf(ids[4]));
+    }
+
     // Field-based: user's uid is in parentUserIds array on the document
     function isInParentUserIds(data) {
       return data.keys().hasAll(['parentUserIds']) && request.auth.uid in data.parentUserIds;
@@ -319,12 +332,27 @@ service cloud.firestore {
         isInParentUserIds(resource.data) ||
         isInInvitedTeacherIds(resource.data)
         || isClassMemberOf(resource.data.classId)
+        || teachesStudent(resource.data)
       );
-      allow create: if isAuthenticated() && (
-        request.resource.data.teacherId == request.auth.uid ||
-        isInInvitedTeacherIds(request.resource.data)
-      );
-      allow update, delete: if isAuthenticated() && (
+      // Only into a class you teach. Creating a student also enrols them
+      // (backfillEnrollmentOnStudentCreate), so without the class check anyone
+      // signed in could put a student on any class's roster.
+      allow create: if isAuthenticated()
+        && isClassMemberOf(request.resource.data.classId)
+        && !request.resource.data.keys().hasAny(['classIds'])
+        && (
+          request.resource.data.teacherId == request.auth.uid ||
+          isInInvitedTeacherIds(request.resource.data)
+        );
+      // Which classes a student is in comes from enrollments, which no client
+      // writes. Editing it here would be a way around that.
+      allow update: if isAuthenticated()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['classId', 'classIds'])
+        && (
+          resource.data.teacherId == request.auth.uid ||
+          isInInvitedTeacherIds(resource.data)
+        );
+      allow delete: if isAuthenticated() && (
         resource.data.teacherId == request.auth.uid ||
         isInInvitedTeacherIds(resource.data)
       );

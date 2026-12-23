@@ -141,12 +141,12 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
   // A second assignment on the same day is usually a double tap or a mix-up,
   // so ask first. Carried over from the Classes screen's old inline form.
   const onSubmit = async (data: FormData) => {
-    if (!studentId || !user) return;
+    if (!classId || !studentId || !user) return;
 
     setLoading(true);
     let assignedToday = 0;
     try {
-      assignedToday = (await getHomeworkAssignedToday(studentId, user.uid, new Date())).length;
+      assignedToday = (await getHomeworkAssignedToday(studentId, classId, user.uid, new Date())).length;
     } catch (err) {
       // Not worth blocking the save over; skip the question.
       console.error("Error checking today's homework:", err);

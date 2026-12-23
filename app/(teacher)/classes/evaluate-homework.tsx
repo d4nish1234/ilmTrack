@@ -8,6 +8,6 @@ import { EvaluateHomeworkForm } from '../../../src/components/homework/EvaluateH
  * add-homework and add-attendance.
  */
 export default function EvaluateHomeworkScreen() {
-  const { studentId } = useLocalSearchParams<{ studentId: string }>();
-  return <EvaluateHomeworkForm studentId={studentId} onDone={() => router.back()} />;
+  const { classId, studentId } = useLocalSearchParams<{ classId: string; studentId: string }>();
+  return <EvaluateHomeworkForm classId={classId} studentId={studentId} onDone={() => router.back()} />;
 }

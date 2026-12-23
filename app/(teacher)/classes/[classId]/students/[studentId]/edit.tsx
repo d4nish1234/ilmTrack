@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   Alert,
 } from 'react-native';
@@ -12,9 +10,10 @@ import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getStudent, updateStudent, deleteStudent } from '../../../../../../src/services/student.service';
-import { Button, Input, LoadingSpinner, AppSnackbar, HeaderBack, headerButtons } from '../../../../../../src/components/common';
+import { getStudent, updateStudent, removeStudentFromClass } from '../../../../../../src/services/student.service';
+import { Button, Input, LoadingSpinner, AppSnackbar, SheetFooter, headerButtons, useFinish, useUnsavedChanges } from '../../../../../../src/components/common';
 import { Student } from '../../../../../../src/types';
 import { colors, fontWeight, radius, spacing, typography } from '../../../../../../src/constants/theme';
 
@@ -25,6 +24,12 @@ const schema = yup.object({
 
 type FormData = yup.InferType<typeof schema>;
 
+/**
+ * Edit Student, an edit screen (see "Edit screens" in app/(teacher)/CLAUDE.md):
+ * no tab bar, Save pinned to the bottom and enabled once something changed, no
+ * Cancel (back asks first), and back after a save. Remove from Class is at the
+ * end of the form.
+ */
 export default function EditStudentScreen() {
   const { classId, studentId } = useLocalSearchParams<{
     classId: string;
@@ -33,10 +38,24 @@ export default function EditStudentScreen() {
   const [student, setStudent] = useState<Student | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { control, handleSubmit, reset } = useForm<FormData>({
+  // After a save, go back (see useFinish).
+  const { done, finish } = useFinish(() => router.back());
+  // After removing them, dismiss all stacked screens (student detail, etc.)
+  // to avoid stale listeners on the student, then go to class detail.
+  const { done: removed, finish: finishRemoval } = useFinish(() => {
+    router.dismissAll();
+    router.replace(`/(teacher)/classes/${classId}`);
+  });
+
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { isDirty },
+  } = useForm<FormData>({
     resolver: yupResolver(schema),
     // Check a field when the person leaves it, then as they fix it.
     mode: 'onTouched',
@@ -83,7 +102,7 @@ export default function EditStudentScreen() {
         firstName: data.firstName.trim(),
         lastName: data.lastName.trim(),
       });
-      router.back();
+      finish();
     } catch (err: any) {
       console.error('Error updating student:', err);
       setError('Failed to update student. Please try again.');
@@ -92,34 +111,35 @@ export default function EditStudentScreen() {
     }
   };
 
-  const handleDeleteStudent = () => {
+  const handleRemove = () => {
+    const name = student?.firstName ?? 'this student';
     Alert.alert(
-      'Delete Student',
-      'Are you sure you want to delete this student? This will permanently delete all their homework and attendance records. This action cannot be undone.',
+      'Remove from Class',
+      `Are you sure you want to remove ${name} from this class? Their homework and attendance in this class will be permanently deleted. If this is their only class, the student is deleted too. Any other class they're in isn't affected. This action cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Delete',
+          text: 'Remove',
           style: 'destructive',
           onPress: async () => {
             if (!studentId || !classId) return;
-            setDeleting(true);
+            setRemoving(true);
             try {
-              await deleteStudent(studentId, classId);
-              // Dismiss all stacked screens (student detail, etc.) to avoid
-              // stale listeners on the deleted doc, then go to class detail
-              router.dismissAll();
-              router.replace(`/(teacher)/classes/${classId}`);
+              await removeStudentFromClass(studentId, classId);
+              finishRemoval();
             } catch (error) {
-              console.error('Error deleting student:', error);
-              setError('Failed to delete student. Please try again.');
-              setDeleting(false);
+              console.error('Error removing student:', error);
+              setError('Failed to remove student. Please try again.');
+              setRemoving(false);
             }
           },
         },
       ]
     );
   };
+
+  const changed = !done && !removed && isDirty;
+  const unsaved = useUnsavedChanges(changed, saving || removing || !ready ? undefined : handleSubmit(onSubmit));
 
   if (loading) {
     return <LoadingSpinner message="Loading..." />;
@@ -138,15 +158,18 @@ export default function EditStudentScreen() {
       <Stack.Screen
         options={{
           title: 'Edit Student',
-          ...headerButtons({ left: () => <HeaderBack /> }),
+          ...headerButtons({ left: unsaved.headerLeft }),
         }}
       />
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <KeyboardAvoidingView
           style={styles.keyboardView}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
+          // Counts the header above it; without this the keyboard covers Save.
+          automaticOffset
         >
           <ScrollView
+            contentInsetAdjustmentBehavior="automatic"
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -171,35 +194,38 @@ export default function EditStudentScreen() {
               />
             </View>
 
-            <View style={styles.actions}>
-              <Button onPress={handleSubmit(onSubmit)} loading={saving} disabled={saving || !ready}>
-                Save Changes
-              </Button>
-
-              <Button mode="outlined" onPress={() => router.back()}>
-                Cancel
-              </Button>
-            </View>
-
             <Divider style={styles.dangerDivider} />
             <View style={styles.dangerZone}>
               <Text variant={typography.h4} style={styles.dangerTitle}>
                 Danger Zone
               </Text>
               <Text variant={typography.caption} style={styles.dangerNote}>
-                Deleting this student will permanently remove all their homework and attendance records.
+                Removing this student permanently deletes their homework and attendance in this class.
               </Text>
               <Button
                 mode="outlined"
-                onPress={handleDeleteStudent}
-                loading={deleting}
+                onPress={handleRemove}
+                loading={removing}
+                disabled={removing || saving}
                 textColor={colors.danger}
                 style={styles.deleteButton}
               >
-                Delete Student
+                Remove from Class
               </Button>
             </View>
           </ScrollView>
+
+          {!done && !removed && (
+            <SheetFooter>
+              <Button
+                onPress={handleSubmit(onSubmit)}
+                loading={saving}
+                disabled={!changed || saving || removing || !ready}
+              >
+                Save
+              </Button>
+            </SheetFooter>
+          )}
         </KeyboardAvoidingView>
 
         <AppSnackbar message={error} onDismiss={() => setError(null)} />
@@ -230,9 +256,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontWeight: fontWeight.semibold,
     marginBottom: spacing.md,
-  },
-  actions: {
-    marginTop: spacing.lg,
   },
   dangerDivider: {
     marginTop: 32,

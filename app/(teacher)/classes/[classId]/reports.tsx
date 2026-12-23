@@ -13,6 +13,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { useAuth } from '../../../../src/contexts/AuthContext';
 import { getClass } from '../../../../src/services/class.service';
+import { getStudentsInClass } from '../../../../src/services/enrollment.service';
 import { AppSnackbar } from '../../../../src/components/common';
 import { DateField } from '../../../../src/components/timekeeping/DateField';
 import ReportModal, { ReportColumn, ReportRow } from '../../../../src/components/reports/ReportModal';
@@ -104,17 +105,9 @@ export default function ReportsScreen() {
   const isOwner = classData?.teacherId === user?.uid;
   const dateRangeLabel = `${format(startDate, 'MMM d, yyyy')} - ${format(endDate, 'MMM d, yyyy')}`;
 
-  const fetchStudents = async (): Promise<Student[]> => {
-    const studentsRef = collection(firestore, 'students');
-    const q = isOwner
-      ? query(studentsRef, where('classId', '==', classId), where('teacherId', '==', user?.uid))
-      : query(studentsRef, where('classId', '==', classId), where('invitedTeacherIds', 'array-contains', user?.uid));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    })) as Student[];
-  };
+  // The class's roster, as the Classes screen shows it. Asking students by
+  // classId would miss someone filed under another class they're also in.
+  const fetchStudents = (): Promise<Student[]> => (classId ? getStudentsInClass(classId) : Promise.resolve([]));
 
   const fetchAttendance = async (studentIds: string[]): Promise<Attendance[]> => {
     if (studentIds.length === 0) return [];

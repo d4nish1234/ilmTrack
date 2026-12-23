@@ -1487,6 +1487,81 @@ describe('Derived class access', () => {
   });
 });
 
+// ─── A student in several classes ─────────────────────────────────────
+//
+// classIds is worked out from enrollments by a Cloud Function. It gives each
+// of those classes' teachers access, so no client may set it, and a student
+// may only be created in a class the caller teaches.
+
+describe('Students in several classes', () => {
+  const LATER_TEACHER = 'later-teacher';
+  const newStudent = (extra: object) => ({
+    firstName: 'New', lastName: 'Student', parents: [], parentUserIds: [], ...extra,
+  });
+
+  /** STUDENT_ID in five classes; LATER_TEACHER teaches only the fifth. */
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      for (const id of ['c2', 'c3', 'c4', 'c5']) {
+        const teacherId = id === 'c5' ? LATER_TEACHER : `owner-${id}`;
+        await setDoc(doc(db, 'classes', id), { name: id, teacherId, admins: [], adminUserIds: [teacherId] });
+      }
+      await updateDoc(doc(db, 'students', STUDENT_ID), { classIds: [CLASS_ID, 'c2', 'c3', 'c4', 'c5'] });
+    });
+  });
+
+  it('a teacher of any of their classes can read them', async () => {
+    for (const uid of [LATER_TEACHER, 'owner-c2', TEACHER_UID]) {
+      await assertSucceeds(getDoc(doc(testEnv.authenticatedContext(uid).firestore(), 'students', STUDENT_ID)));
+    }
+  });
+
+  it('but not the records of the classes they do not teach', async () => {
+    const db = testEnv.authenticatedContext(LATER_TEACHER).firestore();
+    await assertFails(getDoc(doc(db, 'homework', 'hw1')));
+    await assertFails(getDoc(doc(db, 'attendance', 'att1')));
+  });
+
+  it('someone who teaches none of them CANNOT read them', async () => {
+    await assertFails(getDoc(doc(testEnv.authenticatedContext(OTHER_TEACHER_UID).firestore(), 'students', STUDENT_ID)));
+  });
+
+  it("CLOSED: a teacher CANNOT add a student to someone else's class", async () => {
+    const db = testEnv.authenticatedContext(OTHER_TEACHER_UID).firestore();
+    await assertFails(addDoc(collection(db, 'students'), newStudent({ classId: CLASS_ID, teacherId: OTHER_TEACHER_UID })));
+    await assertFails(
+      addDoc(collection(db, 'students'), newStudent({ classId: CLASS_ID, teacherId: TEACHER_UID, invitedTeacherIds: [OTHER_TEACHER_UID] }))
+    );
+  });
+
+  it('CANNOT create a student with no class, or one that does not exist', async () => {
+    const db = testEnv.authenticatedContext(TEACHER_UID).firestore();
+    await assertFails(addDoc(collection(db, 'students'), newStudent({ teacherId: TEACHER_UID })));
+    await assertFails(addDoc(collection(db, 'students'), newStudent({ classId: 'nope', teacherId: TEACHER_UID })));
+  });
+
+  it('an owner can add to a new class before the trigger has filled adminUserIds', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'classes', 'fresh'), { name: 'F', teacherId: TEACHER_UID, admins: [] });
+    });
+    const db = testEnv.authenticatedContext(TEACHER_UID).firestore();
+    await assertSucceeds(addDoc(collection(db, 'students'), newStudent({ classId: 'fresh', teacherId: TEACHER_UID })));
+  });
+
+  it('nobody can set or change which classes a student is in', async () => {
+    const db = testEnv.authenticatedContext(TEACHER_UID).firestore();
+    await assertFails(
+      addDoc(collection(db, 'students'), newStudent({ classId: CLASS_ID, classIds: [CLASS_ID, 'c2'], teacherId: TEACHER_UID }))
+    );
+    const student = doc(db, 'students', STUDENT_ID);
+    await assertFails(updateDoc(student, { classId: 'c2' }));
+    await assertFails(updateDoc(student, { classIds: ['c2'] }));
+    await assertFails(updateDoc(student, { classIds: deleteField() }));
+    await assertSucceeds(updateDoc(student, { firstName: 'Renamed' }));
+  });
+});
+
 // ─── The removed fallback helpers must stay removed ───────────────────
 //
 // isLinkedParent() and isAdminOfClass() read studentIds / adminClassIds from

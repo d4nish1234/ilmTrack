@@ -105,7 +105,7 @@ export default function HomeworkListScreen() {
   }, []);
 
   const fetchHomework = useCallback(async (isLoadMore = false) => {
-    if (!studentId) return;
+    if (!studentId || !classId) return;
 
     if (isLoadMore) {
       setLoadingMore(true);
@@ -116,6 +116,7 @@ export default function HomeworkListScreen() {
     try {
       const result = await getHomeworkPaginatedAsTeacher(
         studentId,
+        classId,
         user!.uid,
         PAGE_SIZE,
         isLoadMore ? lastDoc : null
@@ -135,13 +136,13 @@ export default function HomeworkListScreen() {
       setLoadingMore(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studentId, lastDoc]);
+  }, [studentId, classId, lastDoc]);
 
   useFocusEffect(
     useCallback(() => {
       fetchHomework(false);
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [studentId])
+    }, [studentId, classId])
   );
 
   const handleLoadMore = () => {

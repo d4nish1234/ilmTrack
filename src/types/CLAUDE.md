@@ -24,7 +24,7 @@ TypeScript interfaces. Exported via `index.ts` barrel file.
 - `Shift` — `date` ('yyyy-MM-dd'), `start`/`end` ('HH:mm'), `locationId`, `locationName`
 
 ## student.types.ts
-- `Student` — `id`, `firstName`, `lastName`, `classId`, `teacherId`, `parents: Parent[]`, `parentUserIds?: string[]`, `invitedTeacherIds?: string[]`
+- `Student` — `id`, `firstName`, `lastName`, `classId`, `classIds?: string[]` (every class; server-set), `teacherId`, `parents: Parent[]`, `parentUserIds?: string[]`, `invitedTeacherIds?: string[]`
 - `Parent` — `firstName`, `lastName`, `email`, `userId?`, `inviteStatus` (`'pending' | 'sent' | 'accepted'`)
 - `CreateStudentData` — `firstName`, `lastName`, `parents[]` (without userId/inviteStatus)
 

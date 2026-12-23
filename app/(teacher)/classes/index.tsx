@@ -231,7 +231,7 @@ export default function ClassesScreen() {
 
     try {
       if (status === null) {
-        await clearAttendanceForDate(student.id, user.uid, new Date());
+        await clearAttendanceForDate(student.id, selectedClassId, user.uid, new Date());
         setSnackbarMessage(`${student.firstName}'s attendance cleared`);
       } else {
         const freshTeacherIds = await getInvitedTeacherIds(selectedClassId);
@@ -270,9 +270,10 @@ export default function ClassesScreen() {
 
   const handleEvaluate = (student: Student) => {
     setOpenRowId(null);
+    if (!selectedClassId) return;
     router.push({
       pathname: '/(teacher)/classes/evaluate-homework',
-      params: { studentId: student.id },
+      params: { classId: selectedClassId, studentId: student.id },
     });
   };
 

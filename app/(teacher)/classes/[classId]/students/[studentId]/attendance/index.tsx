@@ -46,7 +46,7 @@ export default function AttendanceListScreen() {
   }, []);
 
   const fetchAttendance = useCallback(async (isLoadMore = false) => {
-    if (!studentId) return;
+    if (!studentId || !classId) return;
 
     if (isLoadMore) {
       setLoadingMore(true);
@@ -57,6 +57,7 @@ export default function AttendanceListScreen() {
     try {
       const result = await getAttendancePaginatedAsTeacher(
         studentId,
+        classId,
         user!.uid,
         PAGE_SIZE,
         isLoadMore ? lastDoc : null
@@ -76,13 +77,13 @@ export default function AttendanceListScreen() {
       setLoadingMore(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studentId, lastDoc]);
+  }, [studentId, classId, lastDoc]);
 
   useFocusEffect(
     useCallback(() => {
       fetchAttendance(false);
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [studentId])
+    }, [studentId, classId])
   );
 
   const handleLoadMore = () => {

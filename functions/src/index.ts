@@ -5,6 +5,15 @@ import { initializeApp } from 'firebase-admin/app';
 import { Expo, ExpoPushMessage } from 'expo-server-sdk';
 import { parentInviteEmail, resendApiKey, sendEmail } from './email';
 import { recordPushResult } from './systemStatus';
+import {
+  deleteInChunks,
+  inGroups,
+  otherClassesOf,
+  restoreParents,
+  syncStudentClasses,
+  syncStudentsInClass,
+  unlinkParents,
+} from './studentClasses';
 
 initializeApp();
 const db = getFirestore();
@@ -539,8 +548,11 @@ export const onTeacherInviteAccepted = onDocumentUpdated(
 );
 
 /**
- * When a teacher is removed from a class (admins array changes):
- * Remove their userId from invitedTeacherIds on all student/homework/attendance docs in that class
+ * When a class's teachers change (admins array changes):
+ * - removed: take their userId off invitedTeacherIds on all student/homework/attendance docs in that class
+ * - added or removed: work out again who teaches each enrolled student. A student
+ *   in two classes may be filed under the other one, which the query by classId
+ *   misses, and a teacher removed from this class may still teach them in that one
  */
 export const onTeacherRemoved = onDocumentUpdated(
   { document: 'classes/{classId}', region: 'us-central1' },
@@ -571,9 +583,15 @@ export const onTeacherRemoved = onDocumentUpdated(
       }
     });
 
-    if (removedUserIds.length === 0) return;
+    const added = [...afterAdminUserIds].some((uid) => !beforeAdminUserIds.has(uid));
+    if (removedUserIds.length === 0 && !added) return;
 
     try {
+      if (removedUserIds.length === 0) {
+        await syncStudentsInClass(classId);
+        return;
+      }
+
       // Queried once, not once per removed teacher: the old loop re-read all
       // three collections for each uid and accumulated every write into one
       // batch, which made the 500-write cliff easier to hit, not harder.
@@ -584,6 +602,7 @@ export const onTeacherRemoved = onDocumentUpdated(
           invitedTeacherIds: FieldValue.arrayRemove(removedUserId),
         });
       }
+      await syncStudentsInClass(classId);
 
       console.log(`Removed teachers ${removedUserIds.join(', ')} from ${refs.length} records in class ${classId}`);
     } catch (error) {
@@ -664,7 +683,10 @@ export const backfillParentUserIdsOnStudent = onCall(async (request) => {
 });
 
 /**
- * HTTPS callable: delete a student and all their homework + attendance docs.
+ * HTTPS callable: take a student out of a class, deleting their homework and
+ * attendance in it. If it's the only class they're in, the student and their
+ * parents' links are deleted too. (Named for what it did when a student could
+ * only be in one class; installed builds call it by this name.)
  * Uses Admin SDK so security rules are bypassed — the caller just needs to be
  * the class owner or an invited teacher.
  */
@@ -699,47 +721,55 @@ export const deleteStudentData = onCall(async (request) => {
   }
 
   // Verify the student belongs to this class
-  const studentDoc = await db.collection('students').doc(studentId).get();
+  const studentRef = db.collection('students').doc(studentId);
+  const [studentDoc, enrollmentSnapshot] = await Promise.all([
+    studentRef.get(),
+    db.collection('enrollments').where('studentId', '==', studentId).get(),
+  ]);
   if (!studentDoc.exists) {
     throw new HttpsError('not-found', 'Student not found');
   }
-  if (studentDoc.data()!.classId !== classId) {
+  const inThisClass = enrollmentSnapshot.docs.filter((d) => d.data().classId === classId);
+  if (studentDoc.data()!.classId !== classId && inThisClass.length === 0) {
     throw new HttpsError('invalid-argument', 'Student does not belong to this class');
   }
 
-  // Delete all homework for this student (no teacherId filter — gets all teachers' records)
-  const homeworkSnapshot = await db.collection('homework')
-    .where('studentId', '==', studentId)
-    .get();
+  // Someone also in another class only leaves this one: that class, its
+  // teachers' records and the parents' access are not this caller's to delete.
+  const staysElsewhere = (await otherClassesOf(studentDoc, classId)).length > 0;
 
-  // Delete all attendance for this student
-  const attendanceSnapshot = await db.collection('attendance')
-    .where('studentId', '==', studentId)
-    .get();
+  // No teacherId filter: records by every teacher of the class.
+  const recordsOf = (name: string) => {
+    const q = db.collection(name).where('studentId', '==', studentId);
+    return (staysElsewhere ? q.where('classId', '==', classId) : q).get();
+  };
+  const [homeworkSnapshot, attendanceSnapshot] = await Promise.all([recordsOf('homework'), recordsOf('attendance')]);
 
-  // Enrolments too — class membership lives there now, so leaving them would
-  // keep a deleted student on the roster.
-  const enrollmentSnapshot = await db.collection('enrollments')
-    .where('studentId', '==', studentId)
-    .get();
+  // Records first, the student last, so an interrupted run is finished by
+  // running it again.
+  await deleteInChunks([...homeworkSnapshot.docs, ...attendanceSnapshot.docs].map((d) => d.ref));
 
-  const batch = db.batch();
-  homeworkSnapshot.docs.forEach((d) => batch.delete(d.ref));
-  attendanceSnapshot.docs.forEach((d) => batch.delete(d.ref));
-  enrollmentSnapshot.docs.forEach((d) => batch.delete(d.ref));
-  batch.delete(db.collection('students').doc(studentId));
-  await batch.commit();
+  if (staysElsewhere) {
+    await deleteInChunks(inThisClass.map((d) => d.ref));
+    await syncStudentClasses(studentId);
+    await restoreParents(studentId);
+  } else {
+    await unlinkParents(studentDoc);
+    // Enrolments too, or a deleted student would stay on the roster.
+    await deleteInChunks([...enrollmentSnapshot.docs.map((d) => d.ref), studentRef]);
+  }
 
   return {
     deletedHomework: homeworkSnapshot.size,
     deletedAttendance: attendanceSnapshot.size,
+    studentDeleted: !staysElsewhere,
   };
 });
 
 /**
- * HTTPS callable: delete a class and all its students, homework, attendance,
- * and parent/invite links. Uses Admin SDK so security rules are bypassed.
- * Only the class owner can call this.
+ * HTTPS callable: delete a class with its homework and attendance, and every
+ * student (with parent/invite links) who isn't also in another class. Uses
+ * Admin SDK so security rules are bypassed. Only the class owner can call this.
  */
 export const deleteClassData = onCall(async (request) => {
   if (!request.auth) {
@@ -762,36 +792,32 @@ export const deleteClassData = onCall(async (request) => {
     throw new HttpsError('permission-denied', 'Only the class owner can delete the class');
   }
 
-  // 1. Unlink all parents from every student in the class
-  const studentsSnapshot = await db.collection('students')
-    .where('classId', '==', classId)
-    .get();
-
-  for (const studentDoc of studentsSnapshot.docs) {
-    const parents = (studentDoc.data().parents || []) as Parent[];
-    for (const parent of parents) {
-      try {
-        const userId = parent.userId;
-        if (userId) {
-          await db.collection('users').doc(userId).update({
-            studentIds: FieldValue.arrayRemove(studentDoc.id),
-          });
-        }
-        // Delete invite docs for this parent+student
-        if (parent.email) {
-          const inviteSnap = await db.collection('invites')
-            .where('email', '==', parent.email.toLowerCase())
-            .where('studentId', '==', studentDoc.id)
-            .get();
-          for (const inv of inviteSnap.docs) {
-            await inv.ref.delete();
-          }
-        }
-      } catch (err) {
-        console.error(`Failed to unlink parent ${parent.email} from student ${studentDoc.id}:`, err);
-      }
-    }
+  // 1. Everyone in the class: enrolled in it, or filed under it with the
+  // enrolment not written yet. Students also in another class only leave this
+  // one; the rest are deleted, and taken off their parents' accounts.
+  const [enrollmentSnapshot, filedSnapshot] = await Promise.all([
+    db.collection('enrollments').where('classId', '==', classId).get(),
+    db.collection('students').where('classId', '==', classId).get(),
+  ]);
+  const students = new Map<string, FirebaseFirestore.DocumentSnapshot>(filedSnapshot.docs.map((d) => [d.id, d]));
+  const enrolledElsewhere = [
+    ...new Set(enrollmentSnapshot.docs.map((d) => d.data().studentId as string)),
+  ].filter((id) => id && !students.has(id));
+  if (enrolledElsewhere.length > 0) {
+    const docs = await db.getAll(...enrolledElsewhere.map((id) => db.collection('students').doc(id)));
+    for (const d of docs) if (d.exists) students.set(d.id, d);
   }
+
+  const staying: string[] = [];
+  const leaving: FirebaseFirestore.DocumentReference[] = [];
+  await inGroups([...students.values()], async (student) => {
+    if ((await otherClassesOf(student, classId)).length > 0) {
+      staying.push(student.id);
+    } else {
+      leaving.push(student.ref);
+      await unlinkParents(student);
+    }
+  });
 
   // 2. Collect all docs to delete (no teacherId filter — gets ALL teachers' records)
   const homeworkSnapshot = await db.collection('homework')
@@ -803,25 +829,16 @@ export const deleteClassData = onCall(async (request) => {
     .get();
 
   // Enrolments for this class go too — they are the class membership now, and
-  // one left behind would name a class that no longer exists.
-  const enrollmentSnapshot = await db.collection('enrollments')
-    .where('classId', '==', classId)
-    .get();
-
-  const allRefs = [
+  // one left behind would name a class that no longer exists. The class
+  // itself goes last, so an interrupted run can be run again.
+  await deleteInChunks([
     ...homeworkSnapshot.docs.map((d) => d.ref),
     ...attendanceSnapshot.docs.map((d) => d.ref),
-    ...studentsSnapshot.docs.map((d) => d.ref),
+    ...leaving,
     ...enrollmentSnapshot.docs.map((d) => d.ref),
     classDoc.ref,
-  ];
-
-  // Firestore batches limited to 500 ops — chunk accordingly
-  for (let i = 0; i < allRefs.length; i += 500) {
-    const batch = db.batch();
-    allRefs.slice(i, i + 500).forEach((ref) => batch.delete(ref));
-    await batch.commit();
-  }
+  ]);
+  await inGroups(staying, syncStudentClasses);
 
   // 3. Remove classId from owner's classIds
   await db.collection('users').doc(callerUid).update({
@@ -843,7 +860,7 @@ export const deleteClassData = onCall(async (request) => {
   }
 
   return {
-    deletedStudents: studentsSnapshot.size,
+    deletedStudents: leaving.length,
     deletedHomework: homeworkSnapshot.size,
     deletedAttendance: attendanceSnapshot.size,
   };
@@ -959,3 +976,4 @@ export * from './scheduleTemplates';
 export * from './importStudents';
 export * from './health';
 export * from './events';
+export { syncStudentClassesOnEnrollment } from './studentClasses';

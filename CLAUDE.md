@@ -55,6 +55,12 @@ So a query scoped to one class costs **one** cached read no matter how many
 documents come back, and a parent's query scoped to one child likewise. Only a
 query spanning 11+ distinct classes breaks. Each `get()` is a billed read.
 
+A query by document id (`documentId() in [...]`) is different: every document
+is checked in the same request, against that limit and the 1,000-expression one.
+Measured 2026-12-22: 30 students in one such query are refused even for the
+class owner. Read them one by one, as `getStudentsByIds` does; the cost is the
+same.
+
 `isLinkedParent` and `isAdminOfClass` were removed from `firestore.rules`
 because they read the *caller's own* user document — a privilege escalation —
 not because of any list-query limitation. See `todo.md` #1.
@@ -64,7 +70,8 @@ not because of any list-query limitation. See `todo.md` #1.
 |---|---|---|
 | `users` | `role`, `classIds`, `studentIds`, `adminClassIds`, `emailVerified` | Own profile |
 | `classes` | `teacherId`, `admins[]`, `adminUserIds[]`, `studentCount` | Owner + invited teachers |
-| `students` | `teacherId`, `classId`, `parents[]`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
+| `enrollments` | doc id = `{studentId}_{classId}`; `studentId`, `classId`, `active` | Who is in which class. Read: that class's teachers + parents. Write: Admin SDK only |
+| `students` | `teacherId`, `classId`, `classIds[]`, `parents[]`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
 | `homework` | `teacherId`, `classId`, `studentId`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
 | `attendance` | `teacherId`, `classId`, `studentId`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
 | `invites` | `email`, `studentId`, `teacherId`, `status` | Any authenticated user |
@@ -333,6 +340,15 @@ never from the caller's own user profile. `users/{uid}.adminClassIds` and
   app; the trigger derives it from `admins[]` on every class write, which is
   why older app builds keep working.
 - **Records** — `invitedTeacherIds` / `parentUserIds` on each document.
+- **A student can be in several classes.** `enrollments` decides it.
+  `students.classIds`, `classId`, `teacherId` and `invitedTeacherIds` are worked
+  out from it by `syncStudentClasses` (`functions/src/studentClasses.ts`) on
+  every enrolment write and whenever a class's teachers change. Clients can't
+  write `classId` or `classIds`, and can create a student only in a class they
+  teach.
+- **Records belong to a class, not just a student.** Ask for homework or
+  attendance by student *and* class. Deleting a student or a class deletes
+  only that class's records when the student is in another one.
 - A co-teacher may update a class but not its `teacherId`, `admins` or
   `adminUserIds`.
 
