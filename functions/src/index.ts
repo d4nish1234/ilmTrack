@@ -977,3 +977,4 @@ export * from './importStudents';
 export * from './health';
 export * from './events';
 export { syncStudentClassesOnEnrollment } from './studentClasses';
+export { addStudent, enrollStudent, findChildren } from './enrollment';

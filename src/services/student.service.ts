@@ -2,7 +2,6 @@ import { firestore, functions } from '../config/firebase';
 import {
   collection,
   doc,
-  addDoc,
   getDoc,
   getDocs,
   updateDoc,
@@ -10,11 +9,10 @@ import {
   where,
   onSnapshot,
   serverTimestamp,
-  arrayUnion,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { Student, CreateStudentData, UpdateStudentData, Parent, User } from '../types';
-import { incrementStudentCount, decrementStudentCount, getClass } from './class.service';
+import { decrementStudentCount, getClass } from './class.service';
 import { getStudentsInClass, subscribeToEnrolledStudents } from './enrollment.service';
 
 const studentsRef = collection(firestore, 'students');
@@ -49,56 +47,60 @@ export async function getInvitedTeacherIds(classId: string): Promise<string[]> {
  * Function (functions/src/importStudents.ts), writes students the same way:
  * change the two together.
  */
-export async function createStudent(
+/** One of this parent's children, as findChildren and addStudent describe them. */
+export interface FoundChild {
+  studentId: string;
+  firstName: string;
+  lastName: string;
+  /** Already in the class being added to. */
+  inClass: boolean;
+}
+
+/** `email` is the parent's email they share with the new child, for enrollStudent. */
+export type SimilarChild = FoundChild & { email: string };
+
+/**
+ * This parent's children that may be added to the class: those in a class you
+ * teach, or in one of the same school. `parent` is their name as those
+ * records have it, null when no child was found.
+ */
+export async function findChildren(
   classId: string,
-  teacherId: string,
-  data: CreateStudentData
-): Promise<string> {
-  // Prepare parents with initial invite status
-  const parents: Parent[] = data.parents.map((parent) => ({
-    ...parent,
-    email: parent.email.toLowerCase(),
-    inviteStatus: 'pending' as const,
-  }));
+  email: string
+): Promise<{ children: FoundChild[]; parent: { firstName: string; lastName: string } | null }> {
+  return (await httpsCallable<object, Awaited<ReturnType<typeof findChildren>>>(functions, 'findChildren')({ classId, email })).data;
+}
 
-  // Get invited teacher IDs for this class
-  const invitedTeacherIds = await getInvitedTeacherIds(classId);
+/** Put a child findChildren returned in this class too: the same record, not a copy. */
+export async function enrollStudent(
+  classId: string,
+  studentId: string,
+  email: string
+): Promise<{ status: 'enrolled' | 'already-in-class' }> {
+  return (
+    await httpsCallable<object, Awaited<ReturnType<typeof enrollStudent>>>(functions, 'enrollStudent')({ classId, studentId, email })
+  ).data;
+}
 
-  const docRef = await addDoc(studentsRef, {
-    ...data,
-    classId,
-    teacherId,
-    parents,
-    parentUserIds: [],
-    invitedTeacherIds,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+/** An id for one Add Student form, so sending it twice adds one child. */
+export const newRequestId = (): string => doc(studentsRef).id;
 
-  // Increment student count in class (non-blocking — don't fail the whole operation)
-  try {
-    await incrementStudentCount(classId);
-  } catch (err) {
-    console.error('Failed to increment student count:', err);
-  }
-
-  // Create invite documents for each parent (triggers sendParentInviteEmail Cloud Function)
-  const invitesRef = collection(firestore, 'invites');
-  for (const parent of parents) {
-    try {
-      await addDoc(invitesRef, {
-        email: parent.email,
-        studentId: docRef.id,
-        teacherId,
-        status: 'pending',
-        createdAt: serverTimestamp(),
-      });
-    } catch (err) {
-      console.error(`Failed to create invite for ${parent.email}:`, err);
-    }
-  }
-
-  return docRef.id;
+/**
+ * Add a new child. Writes nothing and returns `similar` when a child of the
+ * same parent has a name like this one; call again with them in
+ * `differentFrom` once the teacher says it's a different child.
+ */
+export async function addStudent(
+  classId: string,
+  requestId: string,
+  student: CreateStudentData,
+  differentFrom: string[]
+): Promise<{ status: 'added'; studentId: string } | { status: 'similar'; children: SimilarChild[] }> {
+  return (
+    await httpsCallable<object, Awaited<ReturnType<typeof addStudent>>>(functions, 'addStudent')({
+      classId, requestId, student, differentFrom,
+    })
+  ).data;
 }
 
 /**
@@ -187,15 +189,20 @@ export async function backfillParentUserIds(
   await backfill({ studentId, addedParentUserIds, removedParentUserIds });
 }
 
-export async function updateStudentSurahAyahMode(
-  studentId: string,
-  enabled: boolean
-): Promise<void> {
-  const docRef = doc(firestore, 'students', studentId);
-  await updateDoc(docRef, {
-    surahAyahMode: enabled,
-    updatedAt: serverTimestamp(),
-  });
+/**
+ * Whether this class uses Quran Mode for this student. Each class keeps its
+ * own, on the enrolment; until a class has set one, what older builds saved
+ * on the student counts.
+ */
+export async function getQuranMode(studentId: string, classId: string, student: Student | null): Promise<boolean> {
+  // Refused rather than missing when there is no such enrolment (see
+  // getStudentsByIds in enrollment.service.ts); the student's setting then.
+  const enrolment = await getDoc(doc(firestore, 'enrollments', `${studentId}_${classId}`)).catch(() => null);
+  return enrolment?.data()?.surahAyahMode ?? student?.surahAyahMode ?? false;
+}
+
+export async function setQuranMode(studentId: string, classId: string, enabled: boolean): Promise<void> {
+  await updateDoc(doc(firestore, 'enrollments', `${studentId}_${classId}`), { surahAyahMode: enabled });
 }
 
 export async function updateStudent(
@@ -254,21 +261,6 @@ export async function searchStudents(
   );
 }
 
-export async function getStudentsByParentEmail(
-  email: string
-): Promise<Student[]> {
-  const q = query(
-    studentsRef,
-    where('parents', 'array-contains', { email: email.toLowerCase() })
-  );
-  const snapshot = await getDocs(q);
-
-  return snapshot.docs.map((doc) => ({
-    id: doc.id,
-    ...doc.data(),
-  })) as Student[];
-}
-
 // Look up invited parent info by email (for signup pre-fill)
 export async function getInvitedParentInfo(
   email: string
@@ -304,75 +296,4 @@ export async function getUserById(userId: string): Promise<User | null> {
   const userDoc = await getDoc(doc(firestore, 'users', userId));
   if (!userDoc.exists()) return null;
   return { uid: userDoc.id, ...userDoc.data() } as User;
-}
-
-// Link an existing student to a new class by copying the student record
-export async function linkExistingStudentToClass(
-  studentId: string,
-  newClassId: string
-): Promise<string> {
-  // Get the existing student
-  const existingStudent = await getStudent(studentId);
-  if (!existingStudent) {
-    throw new Error('Student not found');
-  }
-
-  // Check if already in this class
-  if (existingStudent.classId === newClassId) {
-    throw new Error('Student is already in this class');
-  }
-
-  // Get parentUserIds from existing parents and invitedTeacherIds from new class
-  const parentUserIds = getParentUserIds(existingStudent.parents || []);
-  const invitedTeacherIds = await getInvitedTeacherIds(newClassId);
-
-  // Create a new student record for this class with the same info
-  const docRef = await addDoc(studentsRef, {
-    firstName: existingStudent.firstName,
-    lastName: existingStudent.lastName,
-    classId: newClassId,
-    teacherId: existingStudent.teacherId,
-    parents: existingStudent.parents,
-    parentUserIds,
-    invitedTeacherIds,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-
-  const newStudentId = docRef.id;
-
-  // Increment student count in the new class (non-blocking)
-  try {
-    await incrementStudentCount(newClassId);
-  } catch (err) {
-    console.error('Failed to increment student count:', err);
-  }
-
-  // Handle parents: link already-signed-up parents directly, create invites for others
-  const invitesRef = collection(firestore, 'invites');
-
-  for (const parent of existingStudent.parents || []) {
-    try {
-      if (parent.userId && parent.inviteStatus === 'accepted') {
-        // Parent already signed up - directly add new studentId to their profile
-        const userRef = doc(firestore, 'users', parent.userId);
-        await updateDoc(userRef, {
-          studentIds: arrayUnion(newStudentId),
-        });
-      } else {
-        // Parent hasn't signed up yet - create an invite for the new student record
-        await addDoc(invitesRef, {
-          email: parent.email,
-          studentId: newStudentId,
-          teacherId: existingStudent.teacherId,
-          status: 'pending',
-          createdAt: serverTimestamp(),
-        });
-      }
-    } catch (err) {
-      console.error(`Failed to process parent ${parent.email}:`, err);
-    }
-  }
-
-  return newStudentId;
 }

@@ -169,3 +169,51 @@ describe('importStudents', () => {
     expect(await refusal(call(OWNER, { classId: 'c1', students: many }))).toBe('invalid-argument');
   });
 });
+
+describe('importStudents and children the school already has', () => {
+  const child = async (id: string, classId: string, firstName: string) => {
+    await db.doc(`students/${id}`).set({
+      firstName, lastName: 'Ali', classId, teacherId: 'other', parents: [{ ...parent('zainab@x.co'), inviteStatus: 'accepted', userId: 'z' }],
+      parentUserIds: ['z'], invitedTeacherIds: ['other'],
+    });
+    await db.doc(`enrollments/${id}_${classId}`).set({ studentId: id, classId, active: true });
+    await db.collection('invites').add({ email: 'zainab@x.co', studentId: id, status: 'accepted' });
+  };
+
+  beforeEach(async () => {
+    await db.doc('classes/c2').set({ name: 'Other class', teacherId: 'other', orgId: 'org1', admins: [] });
+    await db.doc('classes/far').set({ name: 'Other school', teacherId: 'else', orgId: 'org2', admins: [] });
+  });
+
+  it('enrols the same child instead of adding them again, and emails nobody about it', async () => {
+    await child('known', 'c2', 'Fatima');
+    const preview = await call(OWNER, { classId: 'c1', students, dryRun: true });
+    expect(preview).toMatchObject({ added: 2, invites: 2 });
+    expect(preview.rows[0]).toMatchObject({ status: 'ready', joins: true });
+    expect(await db.collection('enrollments').get().then((s) => s.size)).toBe(1);
+
+    const result = await call(OWNER, { classId: 'c1', students });
+    expect(result.rows[0]).toMatchObject({ status: 'created', studentId: 'known', joins: true });
+    const known = (await db.doc('students/known').get()).data()!;
+    expect(known.classIds).toEqual(['c2', 'c1']);
+    expect(known.parentUserIds).toEqual(['z']);
+    expect((await db.collection('students').get()).size).toBe(2);
+    expect((await db.doc('classes/c1').get()).data()!.studentCount).toBe(2);
+    // Again: both are in the class now.
+    expect(await call(OWNER, { classId: 'c1', students })).toMatchObject({ added: 0, skipped: 2 });
+  });
+
+  it('points out a close name, but adds the child', async () => {
+    await child('known', 'c2', 'Fatimah');
+    const result = await call(OWNER, { classId: 'c1', students });
+    expect(result.rows[0]).toMatchObject({ status: 'created', similarTo: 'Fatimah Ali' });
+    expect(result.rows[0].studentId).not.toBe('known');
+  });
+
+  it('says nothing about another school\'s child', async () => {
+    await child('theirs', 'far', 'Fatima');
+    const { rows } = await call(OWNER, { classId: 'c1', students, dryRun: true });
+    expect(rows[0]).not.toHaveProperty('joins');
+    expect(rows[0]).not.toHaveProperty('similarTo');
+  });
+});

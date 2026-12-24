@@ -7,18 +7,18 @@ Firestore CRUD operations. One file per collection. All list queries include `te
 - `getClasses(teacherId)` / `subscribeToClasses(teacherId, ...)` — list queries with `where('teacherId', '==', teacherId)`
 - `getClass(classId)` — single doc read
 - `updateClass(classId, data)` / `deleteClass(classId)` — delete also deletes the class's records and the students who aren't in another class
-- `incrementStudentCount(classId)` / `decrementStudentCount(classId)`
+- `decrementStudentCount(classId)` — after a removal; adding sets the count on the server
 - `addAdmin(classId, email)` — adds invited teacher to class `admins[]`, creates `adminInvites` doc
 - `removeAdmin(classId, email)` — removes from `admins[]`, removes classId from their `adminClassIds`
 - `getClassesByIds(classIds)` / `subscribeToClassesByIds(classIds, ...)` — for invited teachers
 
 ## student.service.ts
-- `createStudent(classId, teacherId, data)` — creates student + invite docs, includes `parentUserIds: []` and `invitedTeacherIds` (fetched from class admins)
-- `getStudents(classId, teacherId)` / `subscribeToStudents(classId, teacherId, ...)` — filtered by both classId AND teacherId
+- `findChildren(classId, email)`, `enrollStudent(classId, studentId, email)`, `addStudent(classId, requestId, data, differentFrom)` — the callables in `functions/src/enrollment.ts`. `addStudent` returns `similar` (nothing saved) when it may be a child already here
+- `getQuranMode(studentId, classId, student)` / `setQuranMode(studentId, classId, on)` — per student *and* class, on the enrolment; falls back to what older builds saved on the student
+- `getStudents(classId)` / `subscribeToStudents(classId, ...)` — the class's enrolments (`enrollment.service.ts`), live per student
 - `getStudent(studentId)` / `subscribeToStudent(studentId, ...)` — single doc reads
 - `updateStudent(studentId, data)` — recalculates `parentUserIds` when parents change
 - `removeStudentFromClass(studentId, classId)` — calls `deleteStudentData`: deletes their homework + attendance in this class, and the student and parent links too when it's their only class
-- `linkExistingStudentToClass(studentId, newClassId)` — copies student record to new class
 - `getParentUserIds(parents)` — helper: extracts accepted parent userIds
 - `getInvitedTeacherIds(classId)` — helper: fetches class doc, extracts accepted admin userIds
 

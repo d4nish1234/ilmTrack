@@ -72,29 +72,65 @@ export async function getStudentsInClass(classId: string): Promise<Student[]> {
 }
 
 /**
- * Live roster for a class.
+ * Live roster for a class: who is enrolled, and each student's own fields.
  *
- * Two hops — enrolments, then the students they name — so a change to either
- * has to re-read the other. The enrolment list is what is watched, because
- * that is what changes when someone joins or leaves; edits to a student's own
- * fields are picked up on the next roster change or screen load, which is the
- * same freshness the previous single-query version gave.
+ * One listener on the class's enrolments and one per student (not a query
+ * over students; see getStudentsByIds). Nothing is reported until every
+ * student has been read once, so a class never shows half its list.
  */
 export function subscribeToEnrolledStudents(
   classId: string,
   onUpdate: (students: Student[]) => void,
   onError: (error: Error) => void
 ): () => void {
-  return onSnapshot(
-    query(enrollmentsRef, where('classId', '==', classId), where('active', '==', true)),
-    async (snapshot: QuerySnapshot) => {
-      try {
-        const ids = [...new Set(snapshot.docs.map((d) => d.data().studentId as string).filter(Boolean))];
-        onUpdate(await getStudentsByIds(ids));
-      } catch (error) {
-        onError(error as Error);
+  // null: read, but gone or no longer ours to see.
+  const students = new Map<string, Student | null>();
+  const listeners = new Map<string, () => void>();
+  let stopped = false;
+
+  const report = () => {
+    if (stopped || students.size < listeners.size) return;
+    onUpdate([...students.values()].filter((s): s is Student => s !== null).sort(byLastName));
+  };
+
+  const follow = (id: string) => {
+    const unsubscribe = onSnapshot(
+      doc(studentsRef, id),
+      (snap) => {
+        students.set(id, snap.exists() ? ({ id: snap.id, ...snap.data() } as Student) : null);
+        report();
+      },
+      (error) => {
+        // As in getStudentsByIds: a student deleted a moment ago. The
+        // listener is dead now, so a later enrolment change starts a new one.
+        if ((error as { code?: string }).code !== 'permission-denied') return onError(error);
+        console.error(`Could not read student ${id}:`, error);
+        students.set(id, null);
+        report();
       }
+    );
+    listeners.set(id, unsubscribe);
+  };
+
+  const stopRoster = onSnapshot(
+    query(enrollmentsRef, where('classId', '==', classId), where('active', '==', true)),
+    (snapshot: QuerySnapshot) => {
+      const ids = new Set(snapshot.docs.map((d) => d.data().studentId as string).filter(Boolean));
+      for (const [id, unsubscribe] of [...listeners]) {
+        if (ids.has(id) && students.get(id) !== null) continue;
+        unsubscribe();
+        listeners.delete(id);
+        students.delete(id);
+      }
+      for (const id of ids) if (!listeners.has(id)) follow(id);
+      report();
     },
-    (error) => onError(error)
+    onError
   );
+
+  return () => {
+    stopped = true;
+    stopRoster();
+    listeners.forEach((unsubscribe) => unsubscribe());
+  };
 }

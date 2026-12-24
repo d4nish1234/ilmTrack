@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Switch, Text } from 'react-native-paper';
 import { useAuth } from '../../contexts/AuthContext';
 import { createHomework, getHomeworkAssignedToday } from '../../services/homework.service';
-import { getStudent, getInvitedTeacherIds, updateStudentSurahAyahMode } from '../../services/student.service';
+import { getStudent, getInvitedTeacherIds, getQuranMode, setQuranMode as saveQuranMode } from '../../services/student.service';
 import { AppSnackbar, Button, Input, SheetFooter, Tappable, useFinish, useUnsavedChanges } from '../common';
 import { SurahAyahInput, SurahAyahSelection } from './SurahAyahInput';
 import { surahAyahRangeProblem } from '../../data/quranSurahs';
@@ -37,7 +37,7 @@ interface AddHomeworkFormProps {
  * action opens.
  *
  * Quran Mode (pick a surah and ayah range instead of typing a title) is a
- * switch at the top, remembered per student.
+ * switch at the top, remembered per student in each class.
  */
 export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormProps) {
   const { user } = useAuth();
@@ -60,15 +60,12 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
   const [rangeError, setRangeError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (studentId) {
-      getStudent(studentId).then((s) => {
-        setStudent(s);
-        if (s?.surahAyahMode) {
-          setQuranMode(true);
-        }
-      });
-    }
-  }, [studentId]);
+    if (!studentId || !classId) return;
+    getStudent(studentId).then(async (s) => {
+      setStudent(s);
+      if (await getQuranMode(studentId, classId, s)) setQuranMode(true);
+    }).catch((err) => console.error('Failed to load student:', err));
+  }, [studentId, classId]);
 
   const {
     control,
@@ -90,10 +87,10 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
     const newMode = !quranMode;
     setQuranMode(newMode);
 
-    // Persist setting to student doc
-    if (studentId) {
+    // Remembered for this student in this class.
+    if (studentId && classId) {
       try {
-        await updateStudentSurahAyahMode(studentId, newMode);
+        await saveQuranMode(studentId, classId, newMode);
       } catch (err) {
         console.error('Failed to update Quran mode:', err);
       }

@@ -1166,7 +1166,7 @@ describe('Users collection', () => {
   });
 
   it('user can create their own profile', async () => {
-    const db = testEnv.authenticatedContext('newUser1').firestore();
+    const db = testEnv.authenticatedContext('newUser1', { email: 'new@test.com' }).firestore();
     await assertSucceeds(
       setDoc(doc(db, 'users', 'newUser1'), {
         email: 'new@test.com',
@@ -1985,5 +1985,69 @@ describe('Usage events', () => {
     await assertFails(getDocs(query(collection(db, 'events'), where('uid', '==', PARENT_UID))));
     await assertFails(updateDoc(doc(db, 'events', 'e1'), { name: 'form_saved' }));
     await assertFails(deleteDoc(doc(db, 'events', 'e1')));
+  });
+});
+
+// ─── Enrolment 2.0: what older builds still do is allowed, the holes are not ───
+
+describe('Records and profiles belong where they say', () => {
+  const as = (uid: string, token = {}) => testEnv.authenticatedContext(uid, token).firestore();
+  const record = (extra: object = {}) => ({
+    studentId: STUDENT_ID, classId: CLASS_ID, teacherId: TEACHER_UID, parentUserIds: [PARENT_UID],
+    invitedTeacherIds: [INVITED_TEACHER_UID], ...extra,
+  });
+  const seed = (path: string, data: object) =>
+    testEnv.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), path), data));
+
+  for (const col of ['homework', 'attendance']) {
+    it(`${col}: CANNOT be created for a class you don't teach`, async () => {
+      await assertFails(setDoc(doc(as(OTHER_TEACHER_UID), col, 'new'), record({ teacherId: OTHER_TEACHER_UID })));
+    });
+
+    it(`${col}: CANNOT name a student of another class`, async () => {
+      await seed('classes/theirs', { name: 'Theirs', teacherId: OTHER_TEACHER_UID, admins: [], adminUserIds: [OTHER_TEACHER_UID] });
+      await assertFails(
+        setDoc(doc(as(OTHER_TEACHER_UID), col, 'new'), record({ classId: 'theirs', teacherId: OTHER_TEACHER_UID }))
+      );
+    });
+
+    it(`${col}: works in a student's second class`, async () => {
+      await seed('classes/second', { name: 'Second', teacherId: OTHER_TEACHER_UID, admins: [], adminUserIds: [OTHER_TEACHER_UID] });
+      await testEnv.withSecurityRulesDisabled((c) =>
+        updateDoc(doc(c.firestore(), 'students', STUDENT_ID), { classIds: [CLASS_ID, 'second'] })
+      );
+      await assertSucceeds(
+        setDoc(doc(as(OTHER_TEACHER_UID), col, 'new'), record({ classId: 'second', teacherId: OTHER_TEACHER_UID }))
+      );
+    });
+
+    it(`${col}: CANNOT be moved to another student or class`, async () => {
+      const id = col === 'homework' ? 'hw1' : 'att1';
+      await assertFails(updateDoc(doc(as(TEACHER_UID), col, id), { studentId: 'someoneElse' }));
+      await assertFails(updateDoc(doc(as(TEACHER_UID), col, id), { classId: 'elsewhere' }));
+    });
+  }
+
+  it("CANNOT change an email on a profile, your own or anyone's", async () => {
+    await assertFails(updateDoc(doc(as(PARENT_UID), 'users', PARENT_UID), { email: 'invited@test.com' }));
+    await assertFails(updateDoc(doc(as(PARENT_UID), 'users', TEACHER_UID), { email: 'x@test.com' }));
+  });
+
+  it("CANNOT sign up under someone else's email", async () => {
+    const db = as('sneaky', { email: 'sneaky@test.com' });
+    const profile = { role: 'teacher', firstName: 'S', lastName: 'N', classIds: [] };
+    await assertFails(setDoc(doc(db, 'users', 'sneaky'), { ...profile, email: 'invited@test.com' }));
+    await assertSucceeds(setDoc(doc(db, 'users', 'sneaky'), { ...profile, email: 'sneaky@test.com' }));
+  });
+
+  it('Quran Mode is the only thing a class teacher sets on an enrolment', async () => {
+    const path = `enrollments/${STUDENT_ID}_${CLASS_ID}`;
+    await seed(path, { studentId: STUDENT_ID, classId: CLASS_ID, active: true });
+    await assertSucceeds(updateDoc(doc(as(INVITED_TEACHER_UID), path), { surahAyahMode: true }));
+    await assertFails(updateDoc(doc(as(TEACHER_UID), path), { surahAyahMode: true, classId: 'elsewhere' }));
+    await assertFails(updateDoc(doc(as(TEACHER_UID), path), { active: false }));
+    await assertFails(updateDoc(doc(as(TEACHER_UID), path), { surahAyahMode: 'yes' }));
+    await assertFails(updateDoc(doc(as(OTHER_TEACHER_UID), path), { surahAyahMode: false }));
+    await assertFails(updateDoc(doc(as(PARENT_UID), path), { surahAyahMode: false }));
   });
 });

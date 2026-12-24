@@ -3,8 +3,8 @@
  * console (ilmTrack Admin) uploads. The console only reads the file and shows
  * the result; every rule lives here.
  *
- * Each student is written the way the app's createStudent()
- * (src/services/student.service.ts) writes one: the same student fields, one
+ * Each new student is written the way addStudent (enrollment.ts) writes one:
+ * the same student fields, one
  * `invites` document per parent (which emails them, through
  * sendParentInviteEmail), and an enrolment. Keep the two in step.
  *
@@ -19,6 +19,10 @@
  * without writing, which the console shows as its preview. Then call again
  * without it.
  *
+ * A child who is already in another class of the school (or one the caller
+ * teaches), with the same name and a shared parent, is enrolled in this one:
+ * one child, one record, as in the app's Add Student (enrollment.ts).
+ *
  * Safe to re-run. A row matching a student already in the class (same name
  * and a shared parent email) is skipped, so rows written by an interrupted
  * run are not added twice. The class's studentCount is set from a real count
@@ -28,6 +32,9 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { randomUUID } from 'node:crypto';
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
 import { parentInviteEmail, resendApiKey, sendEmailBatch, type EmailMessage } from './email';
+import { childrenOf, mayAddTo, setStudentCount, type ClassDoc } from './enrollment';
+import { looksLikeSameChild, sameName } from './enrollmentCore';
+import { enrollInClass, inGroups } from './studentClasses';
 import { IMPORT_LIMITS, planImport, type ExistingStudent, type RowResult } from './importStudentsCore';
 
 const REGION = 'us-central1';
@@ -38,16 +45,18 @@ const LOCK_MS = 10 * 60 * 1000;
 
 const db = () => getFirestore();
 
-interface ClassDoc {
-  teacherId: string;
-  orgId?: string;
-  admins?: { userId?: string; inviteStatus?: string }[];
-}
-
 export type ImportRowResult =
   | Exclude<RowResult, { status: 'ready' }>
-  | { row: number; status: 'ready'; firstName: string; lastName: string; parentCount: number }
-  | { row: number; status: 'created'; studentId: string; firstName: string; lastName: string; parentCount: number };
+  | ({ row: number; status: 'ready'; firstName: string; lastName: string; parentCount: number } & KnownChild)
+  | ({ row: number; status: 'created'; studentId: string; firstName: string; lastName: string; parentCount: number } & KnownChild);
+
+/** What the school already knows about a row's child, by a shared parent. */
+interface KnownChild {
+  /** Already in another class here, same name: enrolled in this one, not added again. Their parents get no new invite. */
+  joins?: boolean;
+  /** A child of the same parent with a name this close. Added as a new child; the preview points it out. */
+  similarTo?: string;
+}
 
 export interface ImportResult {
   dryRun: boolean;
@@ -82,15 +91,6 @@ async function takeLock(classId: string, uid: string): Promise<boolean> {
   });
 }
 
-/** Owner, accepted co-teacher, or an admin of the class's organization. */
-async function mayImport(uid: string, cls: ClassDoc): Promise<boolean> {
-  if (cls.teacherId === uid) return true;
-  if ((cls.admins ?? []).some((a) => a.userId === uid && a.inviteStatus === 'accepted')) return true;
-  if (!cls.orgId) return false;
-  const org = await db().collection('organizations').doc(cls.orgId).get();
-  return ((org.data()?.memberUserIds as string[] | undefined) ?? []).includes(uid);
-}
-
 export const importStudents = onCall({ region: REGION, timeoutSeconds: 300, secrets: [resendApiKey] }, async (request): Promise<ImportResult> => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   const uid = request.auth.uid;
@@ -112,7 +112,7 @@ export const importStudents = onCall({ region: REGION, timeoutSeconds: 300, secr
   const classRef = db().collection('classes').doc(classId);
   const classSnap = await classRef.get();
   // Missing and not-yours read the same, so a class id can't be probed.
-  if (!classSnap.exists || !(await mayImport(uid, classSnap.data() as ClassDoc))) {
+  if (!classSnap.exists || !(await mayAddTo(uid, classSnap.data() as ClassDoc))) {
     throw new HttpsError('permission-denied', 'You cannot add students to this class.');
   }
   const cls = classSnap.data() as ClassDoc;
@@ -121,7 +121,7 @@ export const importStudents = onCall({ region: REGION, timeoutSeconds: 300, secr
     throw new HttpsError('failed-precondition', 'Another import into this class is running. Try again in a few minutes.');
   }
   try {
-    return await runImport(classId, cls, data.students, dryRun);
+    return await runImport(uid, classId, cls, data.students, dryRun);
   } finally {
     if (!dryRun) await db().collection('importLocks').doc(classId).delete();
   }
@@ -147,10 +147,33 @@ async function studentsInClass(classId: string): Promise<ExistingStudent[]> {
   return [...byId.values()].map((d) => ({ id: d.id, ...(d.data() as Omit<ExistingStudent, 'id'>) }));
 }
 
-async function runImport(classId: string, cls: ClassDoc, students: unknown[], dryRun: boolean): Promise<ImportResult> {
-  const classRef = db().collection('classes').doc(classId);
+interface Match {
+  studentId?: string;
+  similarTo?: string;
+}
+
+/** For each row to add: the child the school already has, if any (see KnownChild). */
+async function matchKnownChildren(uid: string, classId: string, cls: ClassDoc, plan: RowResult[]): Promise<Map<number, Match>> {
+  const ready = plan.flatMap((r) => (r.status === 'ready' ? [r] : []));
+  const byEmail = new Map<string, Awaited<ReturnType<typeof childrenOf>>>();
+  await inGroups([...new Set(ready.flatMap((r) => r.student.parents.map((p) => p.email)))], async (email) => {
+    byEmail.set(email, await childrenOf(email, uid, classId, cls));
+  });
+  const matches = new Map<number, Match>();
+  for (const { row, student } of ready) {
+    const known = student.parents.flatMap((p) => byEmail.get(p.email) ?? []);
+    const same = known.find((c) => sameName(c.data, student));
+    const close = known.find((c) => looksLikeSameChild(c.data, student));
+    if (same) matches.set(row, { studentId: same.id });
+    else if (close) matches.set(row, { similarTo: `${close.data.firstName} ${close.data.lastName}` });
+  }
+  return matches;
+}
+
+async function runImport(uid: string, classId: string, cls: ClassDoc, students: unknown[], dryRun: boolean): Promise<ImportResult> {
   const existing = await studentsInClass(classId);
   const plan = planImport(students, existing);
+  const matches = await matchKnownChildren(uid, classId, cls, plan);
 
   const summarize = (rows: ImportRowResult[]): ImportResult => {
     const added = rows.filter((r) => r.status === 'ready' || r.status === 'created');
@@ -160,18 +183,22 @@ async function runImport(classId: string, cls: ClassDoc, students: unknown[], dr
       added: added.length,
       skipped: rows.filter((r) => r.status === 'duplicate').length,
       invalid: rows.filter((r) => r.status === 'invalid').length,
-      invites: added.reduce((n, r) => n + (r as { parentCount: number }).parentCount, 0),
+      invites: added.reduce((n, r) => n + ('joins' in r && r.joins ? 0 : (r as { parentCount: number }).parentCount), 0),
     };
   };
 
+  const known = (row: number): KnownChild => {
+    const m = matches.get(row);
+    return { ...(m?.studentId ? { joins: true } : {}), ...(m?.similarTo ? { similarTo: m.similarTo } : {}) };
+  };
   const shown = (r: RowResult): ImportRowResult =>
     r.status === 'ready'
-      ? { row: r.row, status: 'ready', firstName: r.student.firstName, lastName: r.student.lastName, parentCount: r.student.parents.length }
+      ? { row: r.row, status: 'ready', firstName: r.student.firstName, lastName: r.student.lastName, parentCount: r.student.parents.length, ...known(r.row) }
       : r;
 
   if (dryRun) return summarize(plan.map(shown));
 
-  // The same list createStudent() stores: owner plus accepted co-teachers
+  // The same list addStudent stores: owner plus accepted co-teachers
   // with an account. Goes away with the rest of the array in phase 4.
   const invitedTeacherIds = [
     cls.teacherId,
@@ -185,10 +212,19 @@ async function runImport(classId: string, cls: ClassDoc, students: unknown[], dr
     await Promise.all(
       ready.slice(start, start + STUDENTS_AT_ONCE).map(async ({ r, i }) => {
         const { student } = r;
+        const joining = matches.get(r.row)?.studentId;
+        if (joining) {
+          await enrollInClass(joining, classId, cls);
+          results[i] = {
+            row: r.row, status: 'created', studentId: joining, firstName: student.firstName, lastName: student.lastName,
+            parentCount: student.parents.length, joins: true,
+          };
+          return;
+        }
         const studentRef = db().collection('students').doc();
         const batch = db().batch();
 
-        // Field for field what createStudent() writes. The invite's
+        // Field for field what addStudent writes. The invite's
         // teacherId is the class owner, as in the app, so the email names them.
         batch.set(studentRef, {
           firstName: student.firstName,
@@ -231,6 +267,7 @@ async function runImport(classId: string, cls: ClassDoc, students: unknown[], dr
           firstName: student.firstName,
           lastName: student.lastName,
           parentCount: student.parents.length,
+          ...known(r.row),
         };
       })
     );
@@ -239,21 +276,16 @@ async function runImport(classId: string, cls: ClassDoc, students: unknown[], dr
   // The same email sendParentInviteEmail sends, naming the class owner.
   const owner = (await db().collection('users').doc(cls.teacherId).get()).data();
   const teacherName = owner ? `${owner.firstName} ${owner.lastName}` : 'Your teacher';
-  const messages: EmailMessage[] = ready.flatMap(({ r }) =>
+  const messages: EmailMessage[] = ready.filter(({ r }) => !matches.get(r.row)?.studentId).flatMap(({ r }) =>
     r.student.parents.map((p) =>
       parentInviteEmail({ email: p.email, studentName: `${r.student.firstName} ${r.student.lastName}`, teacherName })
     )
   );
   const emails = await sendEmailBatch(messages, `import-${classId}-${randomUUID()}`);
 
-  if (ready.length > 0) {
-    // A real count rather than an increment, so it is right even after a
-    // re-run or an earlier drift.
-    await db().runTransaction(async (t) => {
-      const count = await t.get(db().collection('students').where('classId', '==', classId).count());
-      t.update(classRef, { studentCount: count.data().count });
-    });
-  }
+  // A real count rather than an increment, so it is right even after a
+  // re-run or an earlier drift.
+  if (ready.length > 0) await setStudentCount(classId);
 
   return { ...summarize(results), emails };
 }

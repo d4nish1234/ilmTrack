@@ -89,6 +89,38 @@ export async function syncStudentClasses(studentId: string): Promise<void> {
   });
 }
 
+/**
+ * Put a student who already has a record in one more class. Safe to repeat.
+ *
+ * Their class and teacher lists are extended in the same write as the
+ * enrolment: the app's roster reads each student the moment an enrolment
+ * appears, and leaves out one the rules don't let it read yet.
+ * Returns false if the student is gone.
+ */
+export async function enrollInClass(studentId: string, classId: string, cls: ClassData): Promise<boolean> {
+  const studentRef = db().collection('students').doc(studentId);
+  const enrollmentRef = db().collection('enrollments').doc(`${studentId}_${classId}`);
+  const found = await db().runTransaction(async (t) => {
+    const [student, enrollment] = await t.getAll(studentRef, enrollmentRef);
+    if (!student.exists) return false;
+    if (enrollment.data()?.active === true) return true;
+    t.update(studentRef, {
+      classIds: FieldValue.arrayUnion(classId),
+      invitedTeacherIds: FieldValue.arrayUnion(...teachersOf(cls)),
+    });
+    t.set(enrollmentRef, {
+      studentId,
+      classId,
+      active: true,
+      joinedAt: FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return true;
+  });
+  if (found) await syncStudentClasses(studentId);
+  return found;
+}
+
 /** Keeps the student in step whenever an enrolment is added, changed or removed. */
 export const syncStudentClassesOnEnrollment = onDocumentWritten(
   { document: 'enrollments/{enrollmentId}', region: 'us-central1' },

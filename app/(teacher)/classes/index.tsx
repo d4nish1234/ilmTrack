@@ -23,6 +23,7 @@ import {
   setAttendanceForDate,
 } from '../../../src/services/attendance.service';
 import { subscribeToPendingHomeworkCounts } from '../../../src/services/homework.service';
+import { subscribeToEnrolledStudents } from '../../../src/services/enrollment.service';
 import { getInvitedTeacherIds } from '../../../src/services/student.service';
 import { colors, fontWeight, spacing, typography, headerButtonColor } from '../../../src/constants/theme';
 
@@ -111,27 +112,9 @@ export default function ClassesScreen() {
     // them while this class loads.
     setStudents([]);
     setFilteredStudents([]);
-    const studentsRef = collection(firestore, 'students');
-    const selectedClass = classes.find((c) => c.id === selectedClassId);
-    const isOwner = selectedClass?.teacherId === user?.uid;
-    const q = isOwner
-      ? query(
-          studentsRef,
-          where('classId', '==', selectedClassId),
-          where('teacherId', '==', user?.uid)
-        )
-      : query(
-          studentsRef,
-          where('classId', '==', selectedClassId),
-          where('invitedTeacherIds', 'array-contains', user?.uid)
-        );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const studentList = snapshot.docs
-          .map((doc) => ({ id: doc.id, ...doc.data() } as Student))
-          .sort((a, b) => a.lastName.localeCompare(b.lastName));
+    return subscribeToEnrolledStudents(
+      selectedClassId,
+      (studentList) => {
         setStudents(studentList);
         setFilteredStudents(studentList);
         setLoading(false);
@@ -141,9 +124,7 @@ export default function ClassesScreen() {
         setLoading(false);
       }
     );
-
-    return unsubscribe;
-  }, [selectedClassId, user?.uid, classes]);
+  }, [selectedClassId, user?.uid]);
 
   // Real-time listener for today's attendance
   useEffect(() => {

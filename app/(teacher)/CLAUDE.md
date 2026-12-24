@@ -66,7 +66,7 @@ A feature that needs explaining gets a help sheet: what you can do there, as a f
 - **reports.tsx** — From / To dates (the shared `DateField`), then attendance, homework or class-summary reports to preview and export as a PDF. Students are the class's roster (`getStudentsInClass`); homework and attendance are queried by `classId` and `teacherId`.
 
 ## classes/[classId]/students/
-- **add.tsx** — 3-step flow: (1) enter parent email, (2) select existing child or add new, (3) student + parent info form. Calls `createStudent(classId, teacherId, data)` or `linkExistingStudentToClass`. Queries students with `where('teacherId', '==', uid)` to find existing children for that parent.
+- **add.tsx** — (1) parent's email → `findChildren`, (2) pick a child who is already here (`enrollStudent`) or add a new one, (3) student + parent form → `addStudent`. If its name is close to one of that parent's children, the function saves nothing and the sheet asks "Is this the same child?" first. All rules are in `functions/src/enrollment.ts`.
 - **add-many.tsx** — "Adding many students at once?" (a `HelpLink` on add's email step): a help sheet saying how to import a whole class on the website, from its template (`WEBSITE_URL` in `src/config/links.ts`, the ilmTrack-admin console, which calls `importStudents`), with Share and Copy link (expo-clipboard) to get the link to a computer. Never opens by itself. Its steps name the console's **Import students** button; keep them in step if that changes.
 
 ## classes/[classId]/students/[studentId]/

@@ -51,6 +51,10 @@
 - Add a student with first name, last name, and at least one parent email
 - Student appears in class list with correct name
 - Invite email sent to parent
+- Another teacher at the same school enters that parent's email — the child is offered; adding them puts the same child in both classes, and the parent still sees one
+- The same, but choose "Add a new child" and misspell the name — asked "Is this the same child?"; Yes enrols, No adds a second child
+- A teacher outside the school enters that parent's email — nothing is found
+- Turn Quran Mode on for that student in one class — the other class's stays as it was
 
 ### 3.2 Edit Student
 - Edit a student's name — change reflected in list and detail view

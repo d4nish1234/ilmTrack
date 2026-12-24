@@ -118,13 +118,6 @@ export async function deleteClass(
   await deleteClassData({ classId });
 }
 
-export async function incrementStudentCount(classId: string): Promise<void> {
-  const docRef = doc(firestore, 'classes', classId);
-  await updateDoc(docRef, {
-    studentCount: increment(1),
-  });
-}
-
 export async function decrementStudentCount(classId: string): Promise<void> {
   const docRef = doc(firestore, 'classes', classId);
   await updateDoc(docRef, {

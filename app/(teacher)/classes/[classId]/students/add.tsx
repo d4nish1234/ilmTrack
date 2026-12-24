@@ -8,47 +8,11 @@ import * as yup from 'yup';
 import { emailKey, emailMatches, INVALID_EMAIL } from '../../../../../src/utils/email';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '../../../../../src/contexts/AuthContext';
-import { createStudent, linkExistingStudentToClass } from '../../../../../src/services/student.service';
+import { addStudent, enrollStudent, findChildren, newRequestId, type FoundChild, type SimilarChild } from '../../../../../src/services/student.service';
 import { getClass } from '../../../../../src/services/class.service';
 import { AppSnackbar, Button, HeaderBack, HelpLink, Input, Tappable, SheetFooter, headerButtons, useFinish, useUnsavedChanges } from '../../../../../src/components/common';
-import { firestore } from '../../../../../src/config/firebase';
-import { collection, query, where, getDocs, limit } from 'firebase/firestore';
-import { Student, User } from '../../../../../src/types';
 import { colors, fontWeight, radius, spacing, typography } from '../../../../../src/constants/theme';
 import { logEvent } from '../../../../../src/services/event.service';
-
-// Look up if a user account exists with this email
-async function getUserByEmail(email: string): Promise<User | null> {
-  const usersRef = collection(firestore, 'users');
-  const q = query(usersRef, where('email', '==', email.toLowerCase()), limit(1));
-  const snapshot = await getDocs(q);
-  if (snapshot.empty) return null;
-  const doc = snapshot.docs[0];
-  return { uid: doc.id, ...doc.data() } as User;
-}
-
-// Deduplicate students by name (same child in multiple classes)
-function deduplicateStudentsByName(students: Student[]): Student[] {
-  const seen = new Map<string, Student>();
-  for (const student of students) {
-    const key = `${student.firstName.toLowerCase()}-${student.lastName.toLowerCase()}`;
-    if (!seen.has(key)) {
-      seen.set(key, student);
-    }
-  }
-  return Array.from(seen.values());
-}
-
-// Check if a student with the same name is already in a specific class
-function isStudentNameInClass(students: Student[], studentName: { firstName: string; lastName: string }, classId: string): boolean {
-  return students.some(
-    (s) =>
-      s.firstName.toLowerCase() === studentName.firstName.toLowerCase() &&
-      s.lastName.toLowerCase() === studentName.lastName.toLowerCase() &&
-      s.classId === classId
-  );
-}
 
 // Step 1: Email lookup schema
 const emailSchema = yup.object({
@@ -92,20 +56,17 @@ const studentSchema = yup.object({
 type EmailFormData = yup.InferType<typeof emailSchema>;
 type StudentFormData = yup.InferType<typeof studentSchema>;
 
-type Step = 'email' | 'select-or-add' | 'add-student';
+type Step = 'email' | 'select-or-add' | 'add-student' | 'same-child';
 
 export default function AddStudentScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
-  const { user } = useAuth();
-  const [classOwnerId, setClassOwnerId] = useState<string | null>(null);
   const [className, setClassName] = useState<string | null>(null);
 
-  // Fetch the class owner's teacherId so co-teachers create students under the correct owner
+  // For Add many's title.
   useEffect(() => {
     if (!classId) return;
     getClass(classId).then((cls) => {
       if (cls) {
-        setClassOwnerId(cls.teacherId);
         setClassName(cls.name);
       }
     });
@@ -116,12 +77,15 @@ export default function AddStudentScreen() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [parentEmail, setParentEmail] = useState('');
-  const [allMatchingStudents, setAllMatchingStudents] = useState<Student[]>([]);
-  const [uniqueStudents, setUniqueStudents] = useState<Student[]>([]);
+  // This parent's children you could add to the class.
+  const [children, setChildren] = useState<FoundChild[]>([]);
+  // Children the new one might be (the same-child step), and the ones the
+  // teacher has said it isn't.
+  const [similar, setSimilar] = useState<SimilarChild[]>([]);
+  const [differentFrom, setDifferentFrom] = useState<string[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
-  // Track if parents have existing accounts (to show their names as read-only)
-  // Key is parent index (0 or 1)
-  const [existingParentUsers, setExistingParentUsers] = useState<Record<number, { firstName: string; lastName: string }>>({});
+  // One per opening of the sheet: a retry can't add the child twice.
+  const [requestId] = useState(newRequestId);
 
   // Email form
   const emailForm = useForm<EmailFormData>({
@@ -171,65 +135,23 @@ export default function AddStudentScreen() {
     (parentValues || []).every((p) => !!p?.firstName?.trim() && !!p?.lastName?.trim() && !!p?.email?.trim());
 
   const handleEmailLookup = async (data: EmailFormData) => {
+    if (!classId) return;
     setLoading(true);
     setError(null);
 
     try {
-      const normalizedEmail = data.email.toLowerCase().trim();
-      setParentEmail(normalizedEmail);
-
-      // Check if a user account already exists with this email
-      const existingUser = await getUserByEmail(normalizedEmail);
-      if (existingUser) {
-        setExistingParentUsers((prev) => ({
-          ...prev,
-          0: { firstName: existingUser.firstName, lastName: existingUser.lastName },
-        }));
-        // Pre-fill their name in the form
-        studentForm.setValue('parents.0.firstName', existingUser.firstName);
-        studentForm.setValue('parents.0.lastName', existingUser.lastName);
-      } else {
-        setExistingParentUsers((prev) => {
-          const { 0: _, ...rest } = prev;
-          return rest;
-        });
+      const email = data.email.toLowerCase().trim();
+      const found = await findChildren(classId, email);
+      setParentEmail(email);
+      setChildren(found.children);
+      setSelectedStudentId(null);
+      studentForm.setValue('parents.0.email', email);
+      // Their name as their other children's records have it.
+      if (found.parent) {
+        studentForm.setValue('parents.0.firstName', found.parent.firstName);
+        studentForm.setValue('parents.0.lastName', found.parent.lastName);
       }
-
-      // Look for students with this parent email
-      // Co-teachers must query via invitedTeacherIds to satisfy security rules
-      const studentsRef = collection(firestore, 'students');
-      const isOwner = !classOwnerId || classOwnerId === user?.uid;
-      const q = isOwner
-        ? query(studentsRef, where('teacherId', '==', user?.uid))
-        : query(studentsRef, where('invitedTeacherIds', 'array-contains', user?.uid));
-      const snapshot = await getDocs(q);
-
-      const matchingStudents: Student[] = [];
-      snapshot.docs.forEach((doc) => {
-        const student = { id: doc.id, ...doc.data() } as Student;
-        // Check if any parent has this email
-        const hasParent = student.parents?.some(
-          (p) => p.email.toLowerCase() === normalizedEmail
-        );
-        if (hasParent) {
-          matchingStudents.push(student);
-        }
-      });
-
-      setAllMatchingStudents(matchingStudents);
-      const deduplicated = deduplicateStudentsByName(matchingStudents);
-      setUniqueStudents(deduplicated);
-
-      // Pre-fill the parent email in the student form
-      studentForm.setValue('parents.0.email', normalizedEmail);
-
-      if (deduplicated.length > 0) {
-        // Show selection screen
-        setStep('select-or-add');
-      } else {
-        // Go directly to add student
-        setStep('add-student');
-      }
+      setStep(found.children.length > 0 ? 'select-or-add' : 'add-student');
     } catch (err) {
       console.error('Error looking up email:', err);
       setError('Failed to look up email. Please try again.');
@@ -238,49 +160,61 @@ export default function AddStudentScreen() {
     }
   };
 
-  const handleSelectExisting = async () => {
-    if (!selectedStudentId || !classId) return;
+  // A child who is already here joins this class: the same record, so the
+  // parent goes on seeing one child.
+  const enroll = async (child: FoundChild | undefined, email: string) => {
+    if (!child || !classId) return;
 
     setLoading(true);
     setError(null);
 
     try {
-      await linkExistingStudentToClass(selectedStudentId, classId);
+      await enrollStudent(classId, child.studentId, email);
       logEvent('form_saved', { form: 'add_student', classId });
       finish();
-    } catch (err: any) {
-      console.error('Error linking student:', err);
-      if (err.message?.includes('already in this class')) {
-        setError('This student is already in this class.');
-      } else {
-        setError('Failed to add student to class. Please try again.');
-      }
+    } catch (err) {
+      console.error('Error enrolling student:', err);
+      setError('Failed to add student to class. Please try again.');
       setLoading(false);
     }
   };
 
-  const handleAddNewStudent = async (data: StudentFormData) => {
-    if (!classId || !user) return;
+  const handleAddNewStudent = async (data: StudentFormData, notThese: string[] = differentFrom) => {
+    if (!classId) return;
 
     setLoading(true);
     setError(null);
 
     try {
-      await createStudent(classId, classOwnerId || user.uid, {
-        firstName: data.firstName,
-        lastName: data.lastName,
-        parents: data.parents as any,
-      });
+      const result = await addStudent(
+        classId,
+        requestId,
+        { firstName: data.firstName, lastName: data.lastName, parents: data.parents ?? [] },
+        notThese
+      );
+      if (result.status === 'similar') {
+        setSimilar(result.children);
+        setSelectedStudentId(result.children.length === 1 ? result.children[0].studentId : null);
+        setStep('same-child');
+        setLoading(false);
+        return;
+      }
       const parentNames = (data.parents || []).map((p) => p.firstName).join(' & ');
       setSuccess(`Student added! Invite sent to ${parentNames}`);
       setLeaveDelay(2000);
       logEvent('form_saved', { form: 'add_student', classId });
       finish();
-    } catch (err: any) {
-      console.error('Error creating student:', err);
+    } catch (err) {
+      console.error('Error adding student:', err);
       setError('Failed to add student. Please try again.');
       setLoading(false);
     }
+  };
+
+  const addAsDifferentChild = () => {
+    const notThese = [...new Set([...differentFrom, ...similar.map((c) => c.studentId)])];
+    setDifferentFrom(notThese);
+    studentForm.handleSubmit((data) => handleAddNewStudent(data, notThese))();
   };
 
   const addParent = () => {
@@ -289,46 +223,22 @@ export default function AddStudentScreen() {
     }
   };
 
-  // Look up if a parent email has an existing account
-  const lookupParentEmail = async (index: number) => {
-    const email = studentForm.getValues(`parents.${index}.email`);
-    if (!email) return;
-
-    const normalizedEmail = email.toLowerCase().trim();
-    const existingUser = await getUserByEmail(normalizedEmail);
-
-    if (existingUser) {
-      setExistingParentUsers((prev) => ({
-        ...prev,
-        [index]: { firstName: existingUser.firstName, lastName: existingUser.lastName },
-      }));
-      // Pre-fill their name in the form
-      studentForm.setValue(`parents.${index}.firstName`, existingUser.firstName);
-      studentForm.setValue(`parents.${index}.lastName`, existingUser.lastName);
-    } else {
-      // Clear if no account found
-      setExistingParentUsers((prev) => {
-        const { [index]: _, ...rest } = prev;
-        return rest;
-      });
-    }
-  };
-
   // A step back, from the header arrow or Android's back button. Leaving the
   // whole sheet is the X (or a drag down), which asks first.
   const goBack = useCallback(() => {
-    if (step === 'add-student' && uniqueStudents.length > 0) {
+    if (step === 'same-child') {
+      setStep('add-student');
+    } else if (step === 'add-student' && children.length > 0) {
+      setSelectedStudentId(null);
       setStep('select-or-add');
     } else if (step === 'add-student' || step === 'select-or-add') {
       setStep('email');
-      setAllMatchingStudents([]);
-      setUniqueStudents([]);
+      setChildren([]);
       setSelectedStudentId(null);
-      setExistingParentUsers({});
     } else {
       router.back();
     }
-  }, [step, uniqueStudents.length]);
+  }, [step, children.length]);
 
   useEffect(() => {
     if (step === 'email') return;
@@ -366,7 +276,7 @@ export default function AddStudentScreen() {
               Add Student
             </Text>
             <Text variant={typography.body} style={styles.stepDescription}>
-              Enter a parent&apos;s email to check if they already have children in your classes.
+              Enter a parent&apos;s email to check if their child is already here.
             </Text>
 
             <Input
@@ -410,8 +320,33 @@ export default function AddStudentScreen() {
     );
   }
 
+  const childCards = (list: FoundChild[]) => (
+    <RadioButton.Group value={selectedStudentId || ''} onValueChange={setSelectedStudentId}>
+      {list.map((child) => (
+        <Tappable key={child.studentId} onPress={() => setSelectedStudentId(child.studentId)}>
+          <Card style={[styles.studentCard, selectedStudentId === child.studentId && styles.studentCardSelected]}>
+            <Card.Content style={styles.studentCardContent}>
+              <RadioButton value={child.studentId} />
+              <View style={styles.studentInfo}>
+                <Text variant={typography.h4}>
+                  {child.firstName} {child.lastName}
+                </Text>
+                {child.inClass && (
+                  <Text variant={typography.caption} style={styles.alreadyInClass}>
+                    Already in this class
+                  </Text>
+                )}
+              </View>
+            </Card.Content>
+          </Card>
+        </Tappable>
+      ))}
+    </RadioButton.Group>
+  );
+
   // Step 2: Select existing or add new
   if (step === 'select-or-add') {
+    const selected = children.find((c) => c.studentId === selectedStudentId);
     return (
       <SafeAreaView style={styles.container} edges={[]}>
         {header}
@@ -420,45 +355,11 @@ export default function AddStudentScreen() {
             Existing Children Found
           </Text>
           <Text variant={typography.body} style={styles.stepDescription}>
-            We found {uniqueStudents.length} child{uniqueStudents.length > 1 ? 'ren' : ''} linked to {parentEmail}.
+            We found {children.length} child{children.length > 1 ? 'ren' : ''} linked to {parentEmail}.
             Select one to add to this class, or add a new child.
           </Text>
 
-          <RadioButton.Group
-            value={selectedStudentId || ''}
-            onValueChange={(value) => setSelectedStudentId(value)}
-          >
-            {uniqueStudents.map((student) => {
-              const alreadyInThisClass = isStudentNameInClass(allMatchingStudents, student, classId!);
-              return (
-                <Tappable
-                  key={student.id}
-                  onPress={() => setSelectedStudentId(student.id)}
-                >
-                  <Card
-                    style={[
-                      styles.studentCard,
-                      selectedStudentId === student.id && styles.studentCardSelected,
-                    ]}
-                  >
-                    <Card.Content style={styles.studentCardContent}>
-                      <RadioButton value={student.id} />
-                      <View style={styles.studentInfo}>
-                        <Text variant={typography.h4}>
-                          {student.firstName} {student.lastName}
-                        </Text>
-                        {alreadyInThisClass && (
-                          <Text variant={typography.caption} style={styles.alreadyInClass}>
-                            Already in this class
-                          </Text>
-                        )}
-                      </View>
-                    </Card.Content>
-                  </Card>
-                </Tappable>
-              );
-            })}
-          </RadioButton.Group>
+          {childCards(children)}
 
           <Divider style={styles.divider} />
 
@@ -475,18 +376,53 @@ export default function AddStudentScreen() {
 
         <SheetFooter>
           <Button
-            onPress={handleSelectExisting}
+            onPress={() => enroll(selected, parentEmail)}
             loading={loading}
-            disabled={loading || !selectedStudentId || (() => {
-              const selected = uniqueStudents.find(s => s.id === selectedStudentId);
-              return selected ? isStudentNameInClass(allMatchingStudents, selected, classId!) : false;
-            })()}
+            disabled={loading || !selected || selected.inClass}
           >
             Add Selected Student
           </Button>
         </SheetFooter>
 
         <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
+      </SafeAreaView>
+    );
+  }
+
+  // After step 3, only when the new child's name is close to one already here
+  if (step === 'same-child') {
+    const selected = similar.find((c) => c.studentId === selectedStudentId);
+    return (
+      <SafeAreaView style={styles.container} edges={[]}>
+        {header}
+        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.scrollContent}>
+          <Text variant={typography.h3} style={styles.stepTitle}>
+            Is This the Same Child?
+          </Text>
+          <Text variant={typography.body} style={styles.stepDescription}>
+            You&apos;re adding {studentFirst?.trim()} {studentLast?.trim()}. This parent already has a child here with a
+            similar name. If it&apos;s the same child, add them to this class as they are, so their parent sees one
+            child and not two.
+          </Text>
+
+          {childCards(similar)}
+        </ScrollView>
+
+        <SheetFooter>
+          <Button
+            onPress={() => enroll(selected, selected?.email ?? '')}
+            loading={loading}
+            disabled={loading || !selected || selected.inClass}
+          >
+            {selected?.inClass ? 'Already in This Class' : 'Yes, Same Child'}
+          </Button>
+          <Button mode="outlined" onPress={addAsDifferentChild} disabled={loading}>
+            No, a Different Child
+          </Button>
+        </SheetFooter>
+
+        <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
+        <AppSnackbar type="success" message={success} onDismiss={() => setSuccess(null)} wrapInPortal={false} />
       </SafeAreaView>
     );
   }
@@ -548,9 +484,6 @@ export default function AddStudentScreen() {
           </View>
 
           {fields.map((field, index) => {
-            // Check if this parent has an existing account
-            const existingParent = existingParentUsers[index];
-
             return (
               <View key={field.id} style={styles.parentSection}>
                 <View style={styles.parentTitleRow}>
@@ -561,85 +494,41 @@ export default function AddStudentScreen() {
                     <IconButton
                       icon="close"
                       size={16}
-                      onPress={() => {
-                        remove(index);
-                        // Clear existing parent lookup for this index
-                        setExistingParentUsers((prev) => {
-                          const { [index]: _, ...rest } = prev;
-                          return rest;
-                        });
-                      }}
+                      onPress={() => remove(index)}
                     />
                   )}
                 </View>
 
-                {existingParent ? (
-                  // Show read-only name for existing account
-                  <View style={styles.existingParentInfo}>
-                    <Text variant={typography.caption} style={styles.existingParentLabel}>
-                      Account found - name from their profile:
-                    </Text>
-                    <Text variant={typography.h4} style={styles.existingParentName}>
-                      {existingParent.firstName} {existingParent.lastName}
-                    </Text>
-                  </View>
-                ) : (
-                  // Editable name fields for new parent
-                  <View style={styles.nameRow}>
-                    <View style={styles.nameField}>
-                      <Input
-                        control={studentForm.control}
-                        name={`parents.${index}.firstName`}
-                        label="First Name *"
-                        autoCapitalize="words"
-                      />
-                    </View>
-                    <View style={styles.nameField}>
-                      <Input
-                        control={studentForm.control}
-                        name={`parents.${index}.lastName`}
-                        label="Last Name *"
-                        autoCapitalize="words"
-                      />
-                    </View>
-                  </View>
-                )}
-
-                {/* First parent email is pre-filled and disabled */}
-                {index === 0 ? (
-                  <Input
-                    control={studentForm.control}
-                    name={`parents.${index}.email`}
-                    label="Email *"
-                    placeholder="parent@example.com"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoComplete="email"
-                    disabled
-                  />
-                ) : (
-                  // Second parent - show email with lookup button
-                  <View style={styles.emailWithLookup}>
-                    <View style={styles.emailField}>
-                      <Input
-                        control={studentForm.control}
-                        name={`parents.${index}.email`}
-                        label="Email *"
-                        placeholder="parent@example.com"
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        autoComplete="email"
-                      />
-                    </View>
-                    <IconButton
-                      icon="account-search"
-                      mode="contained"
-                      size={20}
-                      onPress={() => lookupParentEmail(index)}
-                      style={styles.lookupButton}
+                <View style={styles.nameRow}>
+                  <View style={styles.nameField}>
+                    <Input
+                      control={studentForm.control}
+                      name={`parents.${index}.firstName`}
+                      label="First Name *"
+                      autoCapitalize="words"
                     />
                   </View>
-                )}
+                  <View style={styles.nameField}>
+                    <Input
+                      control={studentForm.control}
+                      name={`parents.${index}.lastName`}
+                      label="Last Name *"
+                      autoCapitalize="words"
+                    />
+                  </View>
+                </View>
+
+                {/* The first parent's email is the one looked up. */}
+                <Input
+                  control={studentForm.control}
+                  name={`parents.${index}.email`}
+                  label="Email *"
+                  placeholder="parent@example.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  disabled={index === 0}
+                />
               </View>
             );
           })}
@@ -652,7 +541,7 @@ export default function AddStudentScreen() {
 
         <SheetFooter>
           <Button
-            onPress={studentForm.handleSubmit(handleAddNewStudent)}
+            onPress={studentForm.handleSubmit((data) => handleAddNewStudent(data))}
             loading={loading}
             disabled={loading || !studentReady}
           >
@@ -725,31 +614,6 @@ const styles = StyleSheet.create({
   },
   parentTitle: {
     color: colors.textSecondary,
-  },
-  existingParentInfo: {
-    backgroundColor: colors.successSoft,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    marginBottom: spacing.md,
-  },
-  existingParentLabel: {
-    color: colors.success,
-    marginBottom: spacing.xs,
-  },
-  existingParentName: {
-    color: colors.success,
-    fontWeight: fontWeight.semibold,
-  },
-  emailWithLookup: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  emailField: {
-    flex: 1,
-  },
-  lookupButton: {
-    marginTop: spacing.sm,
   },
   inviteNote: {
     color: colors.textSecondary,

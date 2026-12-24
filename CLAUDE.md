@@ -19,7 +19,7 @@ the same things on the web (class rosters, reports, bulk student import), and
 it does them the way the app does. When you change something it mirrors (how
 a student is created, report maths or defaults, who may do what), update the
 console too, or list the difference in its `docs/differences-from-app.md`.
-Pairs to keep in step: `createStudent()` ↔ `functions/src/importStudents.ts`;
+Pairs to keep in step: `addStudent` (`functions/src/enrollment.ts`) ↔ `functions/src/importStudents.ts`;
 `src/utils/reportUtils.ts` ↔ the console's `src/lib/reports/rows.ts`.
 
 ## Firestore Security Rules Pattern
@@ -70,7 +70,7 @@ not because of any list-query limitation. See `todo.md` #1.
 |---|---|---|
 | `users` | `role`, `classIds`, `studentIds`, `adminClassIds`, `emailVerified` | Own profile |
 | `classes` | `teacherId`, `admins[]`, `adminUserIds[]`, `studentCount` | Owner + invited teachers |
-| `enrollments` | doc id = `{studentId}_{classId}`; `studentId`, `classId`, `active` | Who is in which class. Read: that class's teachers + parents. Write: Admin SDK only |
+| `enrollments` | doc id = `{studentId}_{classId}`; `studentId`, `classId`, `active`, `surahAyahMode?` | Who is in which class. Read: that class's teachers + parents. Write: Admin SDK only, except Quran Mode (`surahAyahMode`) by the class's teachers |
 | `students` | `teacherId`, `classId`, `classIds[]`, `parents[]`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
 | `homework` | `teacherId`, `classId`, `studentId`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
 | `attendance` | `teacherId`, `classId`, `studentId`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
@@ -367,8 +367,17 @@ never from the caller's own user profile. `users/{uid}.adminClassIds` and
   `students.classIds`, `classId`, `teacherId` and `invitedTeacherIds` are worked
   out from it by `syncStudentClasses` (`functions/src/studentClasses.ts`) on
   every enrolment write and whenever a class's teachers change. Clients can't
-  write `classId` or `classIds`, and can create a student only in a class they
-  teach.
+  write `classId` or `classIds`, can create a student only in a class they
+  teach, and can file homework or attendance only for a student of one.
+- **One child, one record inside a school.** Adding a student goes through
+  Cloud Functions (`functions/src/enrollment.ts`): look up by a parent's email,
+  enrol the child who is already there, and ask "same child?" when a new name
+  is close to one. Offered: children in a class you teach or in the same
+  school. Never a child who is also at a different school, and nothing hints
+  that one exists. Never copy a student, never merge without asking, and never
+  look people up by email from the app.
+- **A class's list comes from `enrollments`** (`subscribeToEnrolledStudents`,
+  `getStudentsInClass`), never from `students.classId`, which names one class.
 - **Records belong to a class, not just a student.** Ask for homework or
   attendance by student *and* class. Deleting a student or a class deletes
   only that class's records when the student is in another one.

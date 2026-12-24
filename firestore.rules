@@ -97,6 +97,15 @@ service cloud.firestore {
         || (ids.size() > 4 && isClassMemberOf(ids[4]));
     }
 
+    // Is this student in this class? For new homework and attendance, so a
+    // record can't be filed under (and its parents notified about) a student
+    // of someone else's class.
+    function studentIsInClass(studentId, classId) {
+      let path = /databases/$(database)/documents/students/$(studentId);
+      return studentId is string && exists(path)
+        && (get(path).data.classId == classId || classId in get(path).data.get('classIds', []));
+    }
+
     // Field-based: user's uid is in parentUserIds array on the document
     function isInParentUserIds(data) {
       return data.keys().hasAll(['parentUserIds']) && request.auth.uid in data.parentUserIds;
@@ -257,7 +266,9 @@ service cloud.firestore {
     // Users collection
     match /users/{userId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && isOwner(userId);
+      // Under your own address only; see `email` below.
+      allow create: if isAuthenticated() && isOwner(userId)
+        && request.resource.data.email == request.auth.token.email.lower();
 
       // Still open to any authenticated caller, because three client-side
       // writes target *other people's* user documents and would break in every
@@ -267,7 +278,11 @@ service cloud.firestore {
       // reads them — so they are UI hints and the cross-user writes are
       // harmless.
       //
-      // `role` is the exception and is frozen. ilmtrack-admin's resolveRole()
+      // `email` is frozen too: inviting a co-teacher finds their account by it
+      // (class.service.ts), so whoever could write it could be added to a class
+      // in someone else's place. The app sets it once, at signup.
+      //
+      // `role` is the other exception and is frozen. ilmtrack-admin's resolveRole()
       // trusts users/{uid}.role == 'teacher' to grant console access, so a
       // writable role is the same self-attesting pattern that the removed
       // isAdminOfClass()/isLinkedParent() helpers were. Nothing legitimate
@@ -286,7 +301,7 @@ service cloud.firestore {
       // nothing: Firestore still rejects the write as not-found.
       allow update: if isAuthenticated() && (
         resource == null
-        || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
+        || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'email'])
       );
 
       allow delete: if isAuthenticated() && isOwner(userId);
@@ -366,11 +381,22 @@ service cloud.firestore {
         isInInvitedTeacherIds(resource.data)
         || isClassMemberOf(resource.data.classId)
       );
-      allow create: if isAuthenticated() && (
+      // Only for a student of a class you teach.
+      allow create: if isAuthenticated()
+        && isClassMemberOf(request.resource.data.classId)
+        && studentIsInClass(request.resource.data.studentId, request.resource.data.classId)
+        && (
         request.resource.data.teacherId == request.auth.uid ||
         isInInvitedTeacherIds(request.resource.data)
       );
-      allow update, delete: if isAuthenticated() && (
+      // A record stays with its student and class: moving one would get round create.
+      allow update: if isAuthenticated()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['studentId', 'classId'])
+        && (
+        resource.data.teacherId == request.auth.uid ||
+        isInInvitedTeacherIds(resource.data)
+      );
+      allow delete: if isAuthenticated() && (
         resource.data.teacherId == request.auth.uid ||
         isInInvitedTeacherIds(resource.data)
       );
@@ -384,11 +410,22 @@ service cloud.firestore {
         isInInvitedTeacherIds(resource.data)
         || isClassMemberOf(resource.data.classId)
       );
-      allow create: if isAuthenticated() && (
+      // Only for a student of a class you teach.
+      allow create: if isAuthenticated()
+        && isClassMemberOf(request.resource.data.classId)
+        && studentIsInClass(request.resource.data.studentId, request.resource.data.classId)
+        && (
         request.resource.data.teacherId == request.auth.uid ||
         isInInvitedTeacherIds(request.resource.data)
       );
-      allow update, delete: if isAuthenticated() && (
+      // A record stays with its student and class: moving one would get round create.
+      allow update: if isAuthenticated()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['studentId', 'classId'])
+        && (
+        resource.data.teacherId == request.auth.uid ||
+        isInInvitedTeacherIds(resource.data)
+      );
+      allow delete: if isAuthenticated() && (
         resource.data.teacherId == request.auth.uid ||
         isInInvitedTeacherIds(resource.data)
       );
@@ -412,7 +449,13 @@ service cloud.firestore {
              get(/databases/$(database)/documents/students/$(resource.data.studentId)).data.parentUserIds
         )
       );
-      allow create, update, delete: if false;
+      // Who is in a class is written only by Cloud Functions. The one thing a
+      // class's teachers may set is how they work with this student (Quran Mode).
+      allow update: if isAuthenticated()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['surahAyahMode'])
+        && request.resource.data.surahAyahMode is bool
+        && isClassMemberOf(resource.data.classId);
+      allow create, delete: if false;
     }
 
     // Parent invites. acceptParentInvites() links a caller to every student

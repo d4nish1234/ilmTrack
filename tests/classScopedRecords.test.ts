@@ -4,8 +4,8 @@
  * against the emulator, with the security rules on.
  */
 import { initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc, Timestamp } from 'firebase/firestore';
-import { readFileSync } from 'fs';
+import { deleteDoc, doc, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
+import { readdirSync, readFileSync } from 'fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const holder = vi.hoisted(() => ({ firestore: null as any }));
@@ -67,6 +67,44 @@ describe("a student in two of a teacher's classes", () => {
   it('is on both rosters', async () => {
     expect(idsOf(await enrollment.getStudentsInClass('a'))).toEqual(['s1']);
     expect(idsOf(await enrollment.getStudentsInClass('b'))).toEqual(['s1']);
+  });
+
+  it('the live roster follows a child joining, a new name, and leaving', async () => {
+    const admin = (write: (db: any) => Promise<unknown>) =>
+      testEnv.withSecurityRulesDisabled(async (ctx) => { await write(ctx.firestore()); });
+    let latest: string[] | null = null;
+    const shows = (names: string[]) => vi.waitFor(() => expect(latest).toEqual(names), 4000);
+    const stop = enrollment.subscribeToEnrolledStudents(
+      'b',
+      (list) => { latest = list.map((s) => s.lastName); },
+      (e) => { throw e; }
+    );
+    // s1 is filed under a, and still shows in b.
+    await shows(['S']);
+
+    // As enrollInClass writes it: another teacher's student, both at once.
+    const other = { teacherId: 'x', invitedTeacherIds: ['x'], parentUserIds: [], lastName: 'Z', classId: 'elsewhere' };
+    await admin((db) => setDoc(doc(db, 'students', 's2'), { ...other, classIds: ['elsewhere'] }));
+    await admin(async (db) => {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'students', 's2'), { classIds: ['elsewhere', 'b'], invitedTeacherIds: ['x', TEACHER] });
+      batch.set(doc(db, 'enrollments', 's2_b'), { studentId: 's2', classId: 'b', active: true });
+      await batch.commit();
+    });
+    await shows(['S', 'Z']);
+
+    await admin((db) => updateDoc(doc(db, 'students', 's2'), { lastName: 'A' }));
+    await shows(['A', 'S']);
+
+    await admin((db) => deleteDoc(doc(db, 'enrollments', 's2_b')));
+    await shows(['S']);
+    stop();
+  });
+
+  it('no screen lists a class by the one class a student is filed under', () => {
+    const files = readdirSync('app', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx'));
+    const bad = files.filter((f) => /collection\(firestore, 'students'\)/.test(readFileSync(`app/${f}`, 'utf8')));
+    expect(bad).toEqual([]);
   });
 
   it("homework: each class sees its own", async () => {
