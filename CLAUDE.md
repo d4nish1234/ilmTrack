@@ -68,14 +68,14 @@ not because of any list-query limitation. See `todo.md` #1.
 ## Key Collections
 | Collection | Key Fields | Access |
 |---|---|---|
-| `users` | `role`, `classIds`, `studentIds`, `adminClassIds`, `emailVerified` | Own profile |
-| `classes` | `teacherId`, `admins[]`, `adminUserIds[]`, `studentCount` | Owner + invited teachers |
+| `users` | `role`, `classIds`, `studentIds`, `adminClassIds`, `emailVerified` | Own profile only, see "Who can read what" |
+| `classes` | `teacherId`, `orgId?`, `admins[]`, `adminUserIds[]`, `studentCount` | Owner + invited teachers; read: the school's admins too. `admins`/`teacherId` change only in Cloud Functions |
 | `enrollments` | doc id = `{studentId}_{classId}`; `studentId`, `classId`, `active`, `surahAyahMode?` | Who is in which class. Read: that class's teachers + parents. Write: Admin SDK only, except Quran Mode (`surahAyahMode`) by the class's teachers |
 | `students` | `teacherId`, `classId`, `classIds[]`, `parents[]`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
 | `homework` | `teacherId`, `classId`, `studentId`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
 | `attendance` | `teacherId`, `classId`, `studentId`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
-| `invites` | `email`, `studentId`, `teacherId`, `status` | Any authenticated user |
-| `adminInvites` | `email`, `classId`, `status` | Any authenticated user |
+| `invites` | `email`, `studentId`, `teacherId`, `status` | Create: the student's teachers. Read and delete: Cloud Functions only |
+| `adminInvites` | `email`, `classId`, `status` | Read and accept: whoever has that verified email. The rest: Cloud Functions only |
 | `organizations` | `name`, `members[]`, `memberUserIds[]` | Read: its admins (`memberUserIds`). Write: ilmtrack-admin only |
 | `timekeeping` | doc id = `orgId`; `enabled`, `timezone`, `locations[]` | Org admins (`isOrgAdmin`) |
 | `schedules` | doc id = `{orgId}_{teacherId}_{weekStart}`; `shifts[]` | Write: org admins. Read: org admins + that teacher |
@@ -330,7 +330,7 @@ src/
   services/       # Firestore CRUD operations (one per collection)
   contexts/       # React contexts (Auth, ChildFilter, SelectedClass)
   types/          # TypeScript interfaces
-  utils/          # Helpers (parentLinkCleanup, storage, authErrors)
+  utils/          # Helpers (parentLinkCleanup, serverError, storage, authErrors)
   components/     # Shared UI components
   config/         # Firebase config
 functions/        # Firebase Cloud Functions (notifications, invite processing)
@@ -383,6 +383,27 @@ never from the caller's own user profile. `users/{uid}.adminClassIds` and
   only that class's records when the student is in another one.
 - A co-teacher may update a class but not its `teacherId`, `admins` or
   `adminUserIds`.
+
+### Who can read what (since 1.18)
+
+- **No client reads another person's `users` document, an invite, or a class
+  that isn't theirs**, and none looks anyone up by email. A screen that needs
+  a name calls a function that checks why the caller may see it and returns
+  only what is shown: `getOrgPeople` and `getParentNames`
+  (`functions/src/people.ts`), `findChildren` (`functions/src/enrollment.ts`).
+- **Who teaches a class changes only in `functions/src/classTeachers.ts`**:
+  `addCoTeacher`, `removeCoTeacher`, `transferClass`. An email counts as a
+  teacher's account only once it is verified; until then the invite is pending.
+- **A school's class (`orgId`) belongs to the school.** Its admin hands it to
+  another teacher (Organization > Classes); the students, records and
+  co-teachers stay. Only its admins can delete it (`deleteClassData`), and a
+  teacher can't delete their account while they own one.
+- **`appsBefore118()` in `firestore.rules`** keeps the old, wider access alive
+  while apps before 1.18 are in use. Everything marked with it is still open
+  until it returns `false`. In this order: deploy the functions and rules;
+  ship 1.18.0; when both stores have had it a day or two, raise the minimum
+  version to 1.18.0; only then change it to `false` and deploy the rules.
+  `tests/firestoreRulesLockdown.test.ts` tests the rules with it off.
 
 ## Running locally
 

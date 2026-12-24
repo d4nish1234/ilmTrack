@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { StyleSheet, View, ScrollView } from 'react-native';
 import { Text, Card, Chip, IconButton, Menu } from 'react-native-paper';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
-import { subscribeToStudent, getUserById } from '../../../../../../src/services/student.service';
+import { subscribeToStudent, getParentNames } from '../../../../../../src/services/student.service';
 import { subscribeToHomeworkAsTeacher } from '../../../../../../src/services/homework.service';
 import { subscribeToAttendanceAsTeacher } from '../../../../../../src/services/attendance.service';
 import { useAuth } from '../../../../../../src/contexts/AuthContext';
@@ -34,31 +34,20 @@ export default function StudentDetailScreen() {
   const [menuKey, setMenuKey] = useState(0);
   const lastMenuActionRef = useRef(0);
 
-  // Fetch parent names from user profiles when they've signed up
+  // The name a parent signed up with, or the one the teacher typed until they have.
   const fetchParentDisplayInfo = async (parents: Parent[]) => {
-    const displayInfo: ParentDisplayInfo[] = await Promise.all(
-      parents.map(async (parent) => {
-        // If parent has signed up, get their name from user profile
-        if (parent.userId) {
-          const user = await getUserById(parent.userId);
-          if (user) {
-            return {
-              firstName: user.firstName,
-              lastName: user.lastName,
-              email: parent.email,
-              inviteStatus: parent.inviteStatus,
-            };
-          }
-        }
-        // Fall back to the name teacher entered
-        return {
-          firstName: parent.firstName,
-          lastName: parent.lastName,
-          email: parent.email,
-          inviteStatus: parent.inviteStatus,
-        };
-      })
-    );
+    const names =
+      studentId && parents.some((p) => p.userId)
+        ? await getParentNames(studentId).catch((err) => {
+            console.error('Error loading parent names:', err);
+            return {} as Awaited<ReturnType<typeof getParentNames>>;
+          })
+        : {};
+    const displayInfo: ParentDisplayInfo[] = parents.map((parent) => ({
+      ...((parent.userId && names[parent.userId]) || { firstName: parent.firstName, lastName: parent.lastName }),
+      email: parent.email,
+      inviteStatus: parent.inviteStatus,
+    }));
     setParentDisplayInfo(displayInfo);
   };
 

@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { AppSnackbar, Button, FormPopup } from '../common';
 import { firestore } from '../../config/firebase';
 import { removePushToken } from '../../services/notification.service';
+import { serverMessage } from '../../utils/serverError';
 import { colors, fontWeight, radius, spacing, typography } from '../../constants/theme';
 
 interface SettingsScreenProps {
@@ -18,6 +19,8 @@ interface SettingsScreenProps {
   deleteSummary: string;
   /** Deletes the account (re-authenticating with the password). */
   deleteAccount: (password: string) => Promise<void>;
+  /** Why the account can't be deleted yet, shown instead of the button. */
+  deleteBlocked?: React.ReactNode;
   /** What the role loses, shown in the delete confirmation: DeleteList and DeleteNote. */
   deleteDetails?: React.ReactNode;
 }
@@ -28,7 +31,7 @@ interface SettingsScreenProps {
  * role's route passes only what differs: its label, help page, and what
  * deleting the account takes with it.
  */
-export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccount, deleteDetails }: SettingsScreenProps) {
+export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccount, deleteBlocked, deleteDetails }: SettingsScreenProps) {
   const { user, signOut, refreshUser, resetPassword, registerPushNotifications } = useAuth();
   const [showEditName, setShowEditName] = useState(false);
   const [firstName, setFirstName] = useState(user?.firstName || '');
@@ -122,6 +125,9 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
       const code = (error as { code?: string })?.code;
       if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
         Alert.alert('Incorrect Password', 'The password you entered is incorrect. Please try again.');
+      } else if (code === 'functions/failed-precondition') {
+        // A school's class to hand over first; the function's message names it.
+        Alert.alert("Can't delete yet", serverMessage(error, 'Failed to delete account. Please try again.'));
       } else {
         Alert.alert('Error', 'Failed to delete account. Please try again.');
       }
@@ -236,17 +242,19 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
             Danger Zone
           </Text>
           <Text variant={typography.caption} style={styles.dangerNote}>
-            {deleteSummary}
+            {deleteBlocked ?? deleteSummary}
           </Text>
-          <Button
-            mode="outlined"
-            onPress={openDeleteConfirm}
-            textColor={colors.danger}
-            style={styles.deleteButton}
-            icon="delete"
-          >
-            Delete Account
-          </Button>
+          {!deleteBlocked && (
+            <Button
+              mode="outlined"
+              onPress={openDeleteConfirm}
+              textColor={colors.danger}
+              style={styles.deleteButton}
+              icon="delete"
+            >
+              Delete Account
+            </Button>
+          )}
         </View>
       </ScrollView>
 

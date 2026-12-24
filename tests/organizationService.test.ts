@@ -4,11 +4,14 @@ import { describe, it, expect, vi } from 'vitest';
 // the pure helper can be tested without a network, as studentService.test.ts does.
 vi.mock('../src/config/firebase', () => ({
   firestore: {},
+  functions: {},
 }));
+
+const askPeople = vi.hoisted(() => vi.fn());
+vi.mock('firebase/functions', () => ({ httpsCallable: () => askPeople }));
 
 vi.mock('firebase/firestore', () => ({
   collection: () => ({}),
-  documentId: () => '__name__',
   getDocs: vi.fn(),
   onSnapshot: vi.fn(),
   query: () => ({}),
@@ -39,19 +42,16 @@ describe('orgTeacherIds', () => {
   });
 });
 
+const person = (uid: string, firstName: string) => ({ uid, firstName, lastName: 'M', email: `${uid}@x.com` });
+
 describe('getOrgTeachers', () => {
   it("includes the org's admins, who may track time without teaching a class", async () => {
-    vi.mocked(getDocs)
-      // classes in the org
-      .mockResolvedValueOnce(snap([{ id: 'c1', data: { name: 'Hifz A', teacherId: 't1', adminUserIds: ['t1'] } }]) as never)
-      // the users, in one batch
-      .mockResolvedValueOnce(
-        snap([
-          { id: 't1', data: { firstName: 'Sara', lastName: 'M', email: 's@x.com' } },
-          { id: 'a1', data: { firstName: 'Ali', lastName: 'K', email: 'a@x.com' } },
-        ]) as never
-      );
+    vi.mocked(getDocs).mockResolvedValueOnce(
+      snap([{ id: 'c1', data: { name: 'Hifz A', teacherId: 't1', adminUserIds: ['t1'] } }]) as never
+    );
+    askPeople.mockResolvedValueOnce({ data: { people: [person('t1', 'Sara'), person('a1', 'Ali')] } });
     const teachers = await getOrgTeachers('org1', ['a1', 't1']);
+    expect(askPeople).toHaveBeenCalledWith({ orgId: 'org1', uids: ['a1', 't1'], teachers: true });
     expect(teachers.map((t) => [t.uid, t.classNames])).toEqual([
       ['a1', []],
       ['t1', ['Hifz A']],
@@ -60,26 +60,12 @@ describe('getOrgTeachers', () => {
 });
 
 describe('getPeople', () => {
-  it('reads only those users, no classes, skipping deleted accounts', async () => {
+  it('asks for only those people, once each, and reads no classes', async () => {
     vi.mocked(getDocs).mockReset();
-    vi.mocked(getDocs).mockResolvedValueOnce(
-      snap([
-        { id: 'b', data: { firstName: 'Zara', lastName: 'Q', email: 'z@x.com' } },
-        { id: 'a', data: { firstName: 'Ali', lastName: 'K', email: 'a@x.com' } },
-      ]) as never
-    );
-    const people = await getPeople(['b', 'a', 'gone', 'a']);
-    expect(vi.mocked(getDocs)).toHaveBeenCalledTimes(1); // one users batch, no classes query
-    expect(people.map((p) => [p.uid, p.classNames])).toEqual([
-      ['a', []],
-      ['b', []],
-    ]);
-  });
-
-  it('batches more than 30 people', async () => {
-    vi.mocked(getDocs).mockReset();
-    vi.mocked(getDocs).mockResolvedValue(snap([]) as never);
-    await getPeople(Array.from({ length: 31 }, (_, i) => `u${i}`));
-    expect(vi.mocked(getDocs)).toHaveBeenCalledTimes(2);
+    askPeople.mockResolvedValueOnce({ data: { people: [person('b', 'Zara'), person('a', 'Ali')] } });
+    const people = await getPeople('org1', ['b', 'a', 'a']);
+    expect(askPeople).toHaveBeenLastCalledWith({ orgId: 'org1', uids: ['b', 'a'] });
+    expect(vi.mocked(getDocs)).not.toHaveBeenCalled();
+    expect(people.map((p) => p.uid)).toEqual(['a', 'b']);
   });
 });

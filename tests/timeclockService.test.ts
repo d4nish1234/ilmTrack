@@ -38,9 +38,9 @@ import {
   getMyWeek,
   getPendingEnd,
   isRetryable,
-  timeclockErrorMessage,
   timeclockErrorReason,
 } from '../src/services/timeclock.service';
+import { serverMessage } from '../src/utils/serverError';
 
 const failure = (code: string, message = 'server says no', reason?: string) =>
   Object.assign(new Error(message), { code, details: reason ? { reason } : undefined });
@@ -130,13 +130,13 @@ describe('sending a queued end', () => {
 describe('error messages', () => {
   it("shows the server's own wording for its refusals", () => {
     const e = failure('functions/failed-precondition', "You're about 2.1 km from Main campus.", 'too-far');
-    expect(timeclockErrorMessage(e, 'fallback')).toBe("You're about 2.1 km from Main campus.");
+    expect(serverMessage(e, 'fallback')).toBe("You're about 2.1 km from Main campus.");
     expect(timeclockErrorReason(e)).toBe('too-far');
   });
 
   it('hides anything else behind the fallback', () => {
-    expect(timeclockErrorMessage(failure('functions/internal', 'INTERNAL'), 'fallback')).toBe('fallback');
-    expect(timeclockErrorMessage(new Error('boom'), 'fallback')).toBe('fallback');
+    expect(serverMessage(failure('functions/internal', 'INTERNAL'), 'fallback')).toBe('fallback');
+    expect(serverMessage(new Error('boom'), 'fallback')).toBe('fallback');
   });
 
   it('treats only no-answer failures as worth retrying', () => {

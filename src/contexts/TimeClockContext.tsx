@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { useAuth } from './AuthContext';
 import { useOrganizations } from './OrganizationContext';
 import { useClasses } from '../hooks/useClasses';
+import { serverMessage } from '../utils/serverError';
 import { useSelectedClass } from './SelectedClassContext';
 import {
   endShift,
@@ -14,7 +15,6 @@ import {
   setShiftNote,
   startShift,
   subscribeToMyEntries,
-  timeclockErrorMessage,
   timeclockErrorReason,
 } from '../services/timeclock.service';
 import { getShiftPosition, type PositionProblem } from '../services/shiftLocation.service';
@@ -185,7 +185,7 @@ export function TimeClockProvider({ children }: { children: ReactNode }) {
         await refresh();
         return { ok: true };
       } catch (error) {
-        return { ok: false, message: timeclockErrorMessage(error, GENERIC), reason: timeclockErrorReason(error) };
+        return { ok: false, message: serverMessage(error, GENERIC), reason: timeclockErrorReason(error) };
       }
     },
     [refresh]
@@ -198,7 +198,7 @@ export function TimeClockProvider({ children }: { children: ReactNode }) {
         await refresh();
         return { ok: true };
       } catch (error) {
-        return { ok: false, message: timeclockErrorMessage(error, GENERIC), reason: timeclockErrorReason(error) };
+        return { ok: false, message: serverMessage(error, GENERIC), reason: timeclockErrorReason(error) };
       }
     },
     [refresh]
@@ -230,7 +230,7 @@ export function TimeClockProvider({ children }: { children: ReactNode }) {
         await refresh();
         return { ok: true, queued: outcome === 'queued' };
       } catch (error) {
-        return { ok: false, message: timeclockErrorMessage(error, GENERIC) };
+        return { ok: false, message: serverMessage(error, GENERIC) };
       }
     },
     saveNote: (entryId, note) => plain(() => setShiftNote(entryId, note)),

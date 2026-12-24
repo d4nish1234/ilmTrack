@@ -8,6 +8,16 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Apps before 1.18 look people up by email, add co-teachers and unlink
+    // parents by reading and writing other people's documents themselves.
+    // Everything allowed only for them is marked with this. Once 1.18.0 is the
+    // minimum version (npm run min-version in ilmtrack-admin), return false
+    // and deploy; not before, or those apps break. tests/firestoreRules.test.ts
+    // checks both.
+    function appsBefore118() {
+      return true;
+    }
+
     // Helper function to check if user owns the document
     function isOwner(userId) {
       return request.auth.uid == userId;
@@ -265,18 +275,16 @@ service cloud.firestore {
 
     // Users collection
     match /users/{userId} {
-      allow read: if isAuthenticated();
+      // Your own only: it holds an email and a push token. Names of others come
+      // from functions/src/people.ts.
+      allow read: if isAuthenticated() && (isOwner(userId) || appsBefore118());
       // Under your own address only; see `email` below.
       allow create: if isAuthenticated() && isOwner(userId)
         && request.resource.data.email == request.auth.token.email.lower();
 
-      // Still open to any authenticated caller, because three client-side
-      // writes target *other people's* user documents and would break in every
-      // installed build: adminClassIds on an invited co-teacher
-      // (class.service.ts), the same on removal, and studentIds on a parent
-      // (student.service.ts). Those arrays grant nothing any more — no rule
-      // reads them — so they are UI hints and the cross-user writes are
-      // harmless.
+      // Your own only. Apps before 1.18 also write *other people's*:
+      // adminClassIds on a co-teacher and studentIds on a parent. Those arrays
+      // grant nothing (no rule reads them), so until then that is harmless.
       //
       // `email` is frozen too: inviting a co-teacher finds their account by it
       // (class.service.ts), so whoever could write it could be added to a class
@@ -299,7 +307,7 @@ service cloud.firestore {
       // deleted, and since #2 now treats permission-denied as fatal it would
       // abort the whole cleanup. Allowing the rule through here changes
       // nothing: Firestore still rejects the write as not-found.
-      allow update: if isAuthenticated() && (
+      allow update: if isAuthenticated() && (isOwner(userId) || appsBefore118()) && (
         resource == null
         || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'email'])
       );
@@ -309,8 +317,7 @@ service cloud.firestore {
 
     // Classes collection
     // A class's organization is assigned by ilmtrack-admin (Admin SDK) only.
-    // Classes are readable by everyone signed in, so organization ids are not
-    // secret; without this, anyone could attach their class to an organization
+    // Organization ids are not secret; without this, anyone could attach their class to an organization
     // and join its teacher roster, or detach a class from one. Nothing in the
     // app writes orgId. Compared with get() so adding, changing and removing
     // the field are all caught.
@@ -319,25 +326,40 @@ service cloud.firestore {
     }
 
     match /classes/{classId} {
-      allow read: if isAuthenticated();
+      // Its teachers, and the admins of its school. A class that is gone reads
+      // as gone.
+      allow read: if isAuthenticated() && (
+        resource == null
+        || resource.data.teacherId == request.auth.uid
+        || isClassMember(resource.data)
+        || isOrgAdmin(resource.data.get('orgId', null))
+        || appsBefore118()
+      );
       allow create: if isAuthenticated() &&
         request.resource.data.teacherId == request.auth.uid &&
         !request.resource.data.keys().hasAny(['orgId']);
       // A co-teacher may edit the class (name, studentCount, ...) but may not
       // change who owns it or who administers it. That belongs to the owner,
       // and it is what stopped the old escalation from becoming permanent.
-      // Neither may change its organization.
-      allow update: if isAuthenticated() && orgIdUnchanged() && (
-        resource.data.teacherId == request.auth.uid ||
+      // Neither may change its organization, or who owns it: handing a class
+      // over is transferClass, for the school's admins. Co-teachers are added
+      // and removed by functions too.
+      allow update: if isAuthenticated() && orgIdUnchanged()
+        && request.resource.data.teacherId == resource.data.teacherId && (
+        (resource.data.teacherId == request.auth.uid && (
+          appsBefore118()
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins', 'adminUserIds'])
+        )) ||
         (
           isClassMember(resource.data) &&
-          request.resource.data.teacherId == resource.data.teacherId &&
           request.resource.data.admins == resource.data.admins &&
           request.resource.data.adminUserIds == resource.data.adminUserIds
         )
       );
+      // A school's class is deleted by its admins, through deleteClassData.
       allow delete: if isAuthenticated() &&
-        resource.data.teacherId == request.auth.uid;
+        resource.data.teacherId == request.auth.uid &&
+        resource.data.get('orgId', null) == null;
     }
 
     // Students collection
@@ -352,7 +374,8 @@ service cloud.firestore {
       // Only into a class you teach. Creating a student also enrols them
       // (backfillEnrollmentOnStudentCreate), so without the class check anyone
       // signed in could put a student on any class's roster.
-      allow create: if isAuthenticated()
+      // The app adds students through addStudent since 1.17.
+      allow create: if isAuthenticated() && appsBefore118()
         && isClassMemberOf(request.resource.data.classId)
         && !request.resource.data.keys().hasAny(['classIds'])
         && (
@@ -462,7 +485,8 @@ service cloud.firestore {
     // named by an invite carrying their verified email, so whoever can write
     // these documents decides who sees which child.
     match /invites/{inviteId} {
-      allow read: if isAuthenticated();
+      // Read only by functions: an invite says which child has which parent.
+      allow read: if isAuthenticated() && appsBefore118();
 
       // Create only for a student you already teach. Without this, forging an
       // invite with your own address and someone else's studentId is enough
@@ -482,9 +506,8 @@ service cloud.firestore {
       // caller itself — flipping status to 'accepted' was the whole exploit.
       allow update: if false;
 
-      // Deleting an invite only withdraws access, so it stays open to the
-      // teacher doing parent cleanup, whose student may already be gone.
-      allow delete: if isAuthenticated();
+      // Withdrawn by unlinkStudentParents.
+      allow delete: if isAuthenticated() && appsBefore118();
     }
 
     // Teacher invites collection - for shared class access tracking
@@ -492,10 +515,13 @@ service cloud.firestore {
     // the onTeacherInviteAccepted trigger — which, being a trigger, has no
     // caller to verify. The gate has to be here.
     match /adminInvites/{inviteId} {
-      allow read: if isAuthenticated();
+      // Your own, to accept them at sign-in.
+      allow read: if isAuthenticated() && (
+        (verifiedEmail() != '' && resource.data.email == verifiedEmail()) || appsBefore118()
+      );
 
-      // Only someone already on the class may invite to it.
-      allow create: if isAuthenticated()
+      // Only someone already on the class may invite to it (addCoTeacher now).
+      allow create: if isAuthenticated() && appsBefore118()
         && canManageClass(request.resource.data.classId);
 
       // Accepting your own invite, and only your own. Both halves matter:
@@ -509,7 +535,7 @@ service cloud.firestore {
         && request.resource.data.email == resource.data.email
         && request.resource.data.classId == resource.data.classId;
 
-      allow delete: if isAuthenticated();
+      allow delete: if isAuthenticated() && appsBefore118();
     }
   }
 }

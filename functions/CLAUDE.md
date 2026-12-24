@@ -36,6 +36,7 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 - Sets the student's `classIds`, `classId`, `teacherId` and `invitedTeacherIds` outright from their active enrolments and those class docs. Re-runnable; the one place these are worked out
 
 ### deleteStudentData / deleteClassData (callables)
+- `deleteClassData`: a school's class only by the school's admins, any other by its owner
 - A student in another class that still exists only leaves this one: this class's homework, attendance and enrolment go, the rest stays. Otherwise the student, all their records, parent links and invites go
 - `restoreParents` puts back what app builds up to 1.16 unlink before calling `deleteStudentData`; delete it once the minimum version is above 1.16
 - `studentCount` is still decremented by the app after `deleteStudentData`, because installed builds do it too
@@ -46,6 +47,21 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 - On any change of accepted teachers, runs `syncStudentClasses` for everyone enrolled in the class
 - Detects removed admin userIds by comparing before/after `admins[]`
 - Removes their userId from `invitedTeacherIds` on all student + homework + attendance docs
+- The owner counts as a teacher, so a co-teacher who becomes the owner isn't treated as removed
+
+## Who teaches a class (functions/src/classTeachers.ts)
+The only place `admins`, `adminUserIds` and `teacherId` of a class change from the app.
+- `addCoTeacher({classId, email})` / `removeCoTeacher({classId, email})` — class owner only. A verified teacher account is added at once (`accepted`); any other address waits as `pending` until they sign up and verify
+- `transferClass({classId, toUserId | toEmail, keepPrevious})` — the school's admins only. Records first, then the class; re-runnable. If the previous teacher leaves, records they wrote get the new owner's `teacherId`, because the rules let a record's `teacherId` read it
+- `closeTeacherAccount()` — deletes the caller's own classes, co-teaching and profile. Refused, with nothing changed, while they own a class with an `orgId`
+- `deleteClassAndRecords` — shared by `closeTeacherAccount` and `deleteClassData`
+- Tests: `tests/classTeachers.test.ts`
+
+## Other people's names (functions/src/people.ts)
+Clients can't read another person's `users` document, so these return names after checking the caller's reason.
+- `getOrgPeople({orgId, uids, teachers?})` — the school's admins; people who teach, administer or have hours there
+- `getParentNames({studentId})` — the student's teachers
+- `unlinkStudentParents({studentId, emails})` — the student's teachers, before a parent is removed: takes the student off the parent's account and withdraws the invites
 
 ## Adding students (functions/src/enrollment.ts)
 Pure rules (`mayOffer`: whose children may be shown; `looksLikeSameChild`) are in `enrollmentCore.ts`, tested without the emulator.

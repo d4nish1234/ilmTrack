@@ -5,9 +5,9 @@ import { initializeApp } from 'firebase-admin/app';
 import { Expo, ExpoPushMessage } from 'expo-server-sdk';
 import { parentInviteEmail, resendApiKey, sendEmail } from './email';
 import { recordPushResult } from './systemStatus';
+import { deleteClassAndRecords, isOrgAdmin } from './classTeachers';
 import {
   deleteInChunks,
-  inGroups,
   otherClassesOf,
   restoreParents,
   syncStudentClasses,
@@ -548,7 +548,7 @@ export const onTeacherInviteAccepted = onDocumentUpdated(
 );
 
 /**
- * When a class's teachers change (admins array changes):
+ * When a class's teachers change (its owner or admins array):
  * - removed: take their userId off invitedTeacherIds on all student/homework/attendance docs in that class
  * - added or removed: work out again who teaches each enrolled student. A student
  *   in two classes may be filed under the other one, which the query by classId
@@ -563,25 +563,18 @@ export const onTeacherRemoved = onDocumentUpdated(
 
     const classId = event.params.classId;
 
-    // Find removed admin userIds
-    const beforeAdminUserIds = new Set(
-      (before.admins || [])
-        .filter((a: { userId?: string; inviteStatus: string }) => a.userId && a.inviteStatus === 'accepted')
-        .map((a: { userId: string }) => a.userId)
-    );
-    const afterAdminUserIds = new Set(
-      (after.admins || [])
-        .filter((a: { userId?: string; inviteStatus: string }) => a.userId && a.inviteStatus === 'accepted')
-        .map((a: { userId: string }) => a.userId)
-    );
-
-    // Find userIds that were removed
-    const removedUserIds: string[] = [];
-    beforeAdminUserIds.forEach((uid) => {
-      if (!afterAdminUserIds.has(uid)) {
-        removedUserIds.push(uid as string);
-      }
-    });
+    // The owner counts: handing a class over (transferClass) makes a
+    // co-teacher its owner, which must not read as removing them.
+    const teachers = (cls: FirebaseFirestore.DocumentData) =>
+      new Set<string>([
+        cls.teacherId,
+        ...(cls.admins || [])
+          .filter((a: { userId?: string; inviteStatus: string }) => a.userId && a.inviteStatus === 'accepted')
+          .map((a: { userId: string }) => a.userId),
+      ]);
+    const beforeAdminUserIds = teachers(before);
+    const afterAdminUserIds = teachers(after);
+    const removedUserIds = [...beforeAdminUserIds].filter((uid) => !afterAdminUserIds.has(uid));
 
     const added = [...afterAdminUserIds].some((uid) => !beforeAdminUserIds.has(uid));
     if (removedUserIds.length === 0 && !added) return;
@@ -783,87 +776,21 @@ export const deleteClassData = onCall(async (request) => {
     throw new HttpsError('invalid-argument', 'classId is required');
   }
 
-  // Verify the caller is the class owner
+  // A school's class is the school's, so only its admins delete it; any other
+  // class, its owner.
   const classDoc = await db.collection('classes').doc(classId).get();
   if (!classDoc.exists) {
     throw new HttpsError('not-found', 'Class not found');
   }
-  if (classDoc.data()!.teacherId !== callerUid) {
-    throw new HttpsError('permission-denied', 'Only the class owner can delete the class');
+  const { orgId, teacherId } = classDoc.data()!;
+  if (orgId ? !(await isOrgAdmin(callerUid, orgId)) : teacherId !== callerUid) {
+    throw new HttpsError(
+      'permission-denied',
+      orgId ? "This class belongs to a school. Only the school's admin can delete it." : 'Only the class owner can delete the class'
+    );
   }
 
-  // 1. Everyone in the class: enrolled in it, or filed under it with the
-  // enrolment not written yet. Students also in another class only leave this
-  // one; the rest are deleted, and taken off their parents' accounts.
-  const [enrollmentSnapshot, filedSnapshot] = await Promise.all([
-    db.collection('enrollments').where('classId', '==', classId).get(),
-    db.collection('students').where('classId', '==', classId).get(),
-  ]);
-  const students = new Map<string, FirebaseFirestore.DocumentSnapshot>(filedSnapshot.docs.map((d) => [d.id, d]));
-  const enrolledElsewhere = [
-    ...new Set(enrollmentSnapshot.docs.map((d) => d.data().studentId as string)),
-  ].filter((id) => id && !students.has(id));
-  if (enrolledElsewhere.length > 0) {
-    const docs = await db.getAll(...enrolledElsewhere.map((id) => db.collection('students').doc(id)));
-    for (const d of docs) if (d.exists) students.set(d.id, d);
-  }
-
-  const staying: string[] = [];
-  const leaving: FirebaseFirestore.DocumentReference[] = [];
-  await inGroups([...students.values()], async (student) => {
-    if ((await otherClassesOf(student, classId)).length > 0) {
-      staying.push(student.id);
-    } else {
-      leaving.push(student.ref);
-      await unlinkParents(student);
-    }
-  });
-
-  // 2. Collect all docs to delete (no teacherId filter — gets ALL teachers' records)
-  const homeworkSnapshot = await db.collection('homework')
-    .where('classId', '==', classId)
-    .get();
-
-  const attendanceSnapshot = await db.collection('attendance')
-    .where('classId', '==', classId)
-    .get();
-
-  // Enrolments for this class go too — they are the class membership now, and
-  // one left behind would name a class that no longer exists. The class
-  // itself goes last, so an interrupted run can be run again.
-  await deleteInChunks([
-    ...homeworkSnapshot.docs.map((d) => d.ref),
-    ...attendanceSnapshot.docs.map((d) => d.ref),
-    ...leaving,
-    ...enrollmentSnapshot.docs.map((d) => d.ref),
-    classDoc.ref,
-  ]);
-  await inGroups(staying, syncStudentClasses);
-
-  // 3. Remove classId from owner's classIds
-  await db.collection('users').doc(callerUid).update({
-    classIds: FieldValue.arrayRemove(classId),
-  });
-
-  // 4. Remove classId from all co-teachers' adminClassIds
-  const admins = (classDoc.data()!.admins || []) as { userId?: string }[];
-  for (const admin of admins) {
-    if (admin.userId) {
-      try {
-        await db.collection('users').doc(admin.userId).update({
-          adminClassIds: FieldValue.arrayRemove(classId),
-        });
-      } catch (err) {
-        console.error(`Failed to remove classId from admin ${admin.userId}:`, err);
-      }
-    }
-  }
-
-  return {
-    deletedStudents: leaving.length,
-    deletedHomework: homeworkSnapshot.size,
-    deletedAttendance: attendanceSnapshot.size,
-  };
+  return deleteClassAndRecords(classDoc);
 });
 
 /**
@@ -978,3 +905,5 @@ export * from './health';
 export * from './events';
 export { syncStudentClassesOnEnrollment } from './studentClasses';
 export { addStudent, enrollStudent, findChildren } from './enrollment';
+export { addCoTeacher, closeTeacherAccount, removeCoTeacher, transferClass } from './classTeachers';
+export { getOrgPeople, getParentNames, unlinkStudentParents } from './people';

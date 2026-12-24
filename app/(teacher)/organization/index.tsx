@@ -82,6 +82,13 @@ export default function OrganizationScreen() {
             right={(props) => <List.Icon {...props} icon="chevron-right" />}
             onPress={() => router.push('/(teacher)/organization/timekeeping')}
           />
+          <List.Item
+            title="Classes"
+            description="See every class, or hand one to another teacher"
+            left={(props) => <List.Icon {...props} icon="google-classroom" />}
+            right={(props) => <List.Icon {...props} icon="chevron-right" />}
+            onPress={() => router.push('/(teacher)/organization/classes')}
+          />
         </List.Section>
 
         {canSwitch && (

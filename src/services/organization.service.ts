@@ -11,21 +11,17 @@
  */
 import {
   collection,
-  documentId,
   getDocs,
   onSnapshot,
   query,
   where,
 } from 'firebase/firestore';
-import { firestore } from '../config/firebase';
-import type { Class, Organization, OrgTeacher, User } from '../types';
+import { httpsCallable } from 'firebase/functions';
+import { firestore, functions } from '../config/firebase';
+import type { Class, Organization, OrgTeacher } from '../types';
 
 const organizationsRef = collection(firestore, 'organizations');
 const classesRef = collection(firestore, 'classes');
-const usersRef = collection(firestore, 'users');
-
-/** Firestore caps an `in` filter at 30 values. */
-const IN_LIMIT = 30;
 
 /** The organizations this person administers, live. Empty for everyone else. */
 export function subscribeToMyOrganizations(
@@ -65,58 +61,62 @@ export function orgTeacherIds(
   return [...ids];
 }
 
+/** The organization's classes, live, by name. Only its admins may read them all. */
+export function subscribeToOrgClasses(
+  orgId: string,
+  onUpdate: (classes: Class[]) => void,
+  onError: (error: Error) => void
+): () => void {
+  return onSnapshot(
+    query(classesRef, where('orgId', '==', orgId)),
+    (snapshot) =>
+      onUpdate(
+        snapshot.docs.map((d) => ({ ...d.data(), id: d.id }) as Class).sort((a, b) => a.name.localeCompare(b.name))
+      ),
+    onError
+  );
+}
+
 /**
  * The organization's teachers with names, sorted by name. `alsoInclude` adds
  * people who don't teach one of its classes — its admins, who may track their
  * own time — so they can be scheduled too.
  */
 export async function getOrgTeachers(orgId: string, alsoInclude: string[] = []): Promise<OrgTeacher[]> {
-  const classSnap = await getDocs(query(classesRef, where('orgId', '==', orgId)));
-  const classes = classSnap.docs.map((d) => ({ ...d.data(), id: d.id }) as Class);
-
-  const uids = [...new Set([...orgTeacherIds(classes), ...alsoInclude])];
-  return toOrgTeachers(uids, await getUsers(uids), classes);
+  const [classSnap, people] = await Promise.all([
+    getDocs(query(classesRef, where('orgId', '==', orgId))),
+    fetchPeople({ orgId, uids: alsoInclude, teachers: true }),
+  ]);
+  return toOrgTeachers(people, classSnap.docs.map((d) => ({ ...d.data(), id: d.id }) as Class));
 }
 
 /**
  * Just these people, for adding to a list already loaded with
  * getOrgTeachers: the Timekeeping screen fetches only the people a new week
- * brings in rather than the whole organization again. Reads one user document
- * per person and no classes, so `classNames` is empty; anyone who teaches one
- * of the organization's classes is already in the first load.
+ * brings in rather than the whole organization again. No classes are read, so
+ * `classNames` is empty; anyone who teaches one of the organization's classes
+ * is already in the first load.
  */
-export async function getPeople(uids: string[]): Promise<OrgTeacher[]> {
-  const unique = [...new Set(uids)];
-  return toOrgTeachers(unique, await getUsers(unique), []);
+export async function getPeople(orgId: string, uids: string[]): Promise<OrgTeacher[]> {
+  return toOrgTeachers(await fetchPeople({ orgId, uids: [...new Set(uids)] }), []);
 }
 
-async function getUsers(uids: string[]): Promise<Map<string, User>> {
-  const users = new Map<string, User>();
-  for (let i = 0; i < uids.length; i += IN_LIMIT) {
-    const snap = await getDocs(
-      query(usersRef, where(documentId(), 'in', uids.slice(i, i + IN_LIMIT)))
-    );
-    for (const d of snap.docs) users.set(d.id, d.data() as User);
-  }
-  return users;
+type Person = Pick<OrgTeacher, 'uid' | 'firstName' | 'lastName' | 'email'>;
+
+/** No client may read another person's `users` document; the function returns names and emails. */
+async function fetchPeople(ask: { orgId: string; uids: string[]; teachers?: boolean }): Promise<Person[]> {
+  return (await httpsCallable<typeof ask, { people: Person[] }>(functions, 'getOrgPeople')(ask)).data.people;
 }
 
-function toOrgTeachers(uids: string[], users: Map<string, User>, classes: Class[]): OrgTeacher[] {
-  return uids
-    .filter((uid) => users.has(uid)) // a deleted account leaves nothing to show
-    .map((uid) => {
-      const user = users.get(uid)!;
-      return {
-        uid,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        email: user.email,
-        classNames: classes
-          .filter((c) => orgTeacherIds([c]).includes(uid))
-          .map((c) => c.name)
-          .sort((a, b) => a.localeCompare(b)),
-      };
-    })
+function toOrgTeachers(people: Person[], classes: Class[]): OrgTeacher[] {
+  return people
+    .map((person) => ({
+      ...person,
+      classNames: classes
+        .filter((c) => orgTeacherIds([c]).includes(person.uid))
+        .map((c) => c.name)
+        .sort((a, b) => a.localeCompare(b)),
+    }))
     .sort(byName);
 }
 

@@ -148,7 +148,7 @@ export default function TimesheetExportScreen() {
       const uids = chosen ?? [...new Set([...people.map((p) => p.uid), ...shiftsBy.keys(), ...entriesBy.keys()])];
       const known = new Map((teachers ?? []).map((t) => [t.uid, t]));
       const missing = uids.filter((uid) => !known.has(uid));
-      if (missing.length) (await getPeople(missing)).forEach((t) => known.set(t.uid, t));
+      if (missing.length) (await getPeople(orgId, missing)).forEach((t) => known.set(t.uid, t));
 
       const now = Date.now();
       const exported: ExportPerson[] = uids

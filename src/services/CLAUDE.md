@@ -8,9 +8,12 @@ Firestore CRUD operations. One file per collection. All list queries include `te
 - `getClass(classId)` — single doc read
 - `updateClass(classId, data)` / `deleteClass(classId)` — delete also deletes the class's records and the students who aren't in another class
 - `decrementStudentCount(classId)` — after a removal; adding sets the count on the server
-- `addAdmin(classId, email)` — adds invited teacher to class `admins[]`, creates `adminInvites` doc
-- `removeAdmin(classId, email)` — removes from `admins[]`, removes classId from their `adminClassIds`
-- `getClassesByIds(classIds)` / `subscribeToClassesByIds(classIds, ...)` — for invited teachers
+- `addAdmin(classId, email)` / `removeAdmin(classId, email)` — the callables `addCoTeacher` and `removeCoTeacher`; adding returns `accepted` or `pending`
+- `transferClass(classId, {toUserId} | {toEmail}, keepPrevious)` — a school's admin hands its class to another teacher
+- `closeTeacherAccount()` — a teacher's classes, co-teaching and profile, before the sign-in is deleted; refused while they own a school's class
+- `subscribeToCoTaughtClasses(uid, ...)` — `where('adminUserIds', 'array-contains', uid)`, never from `users.adminClassIds`
+
+Show a callable's refusal with `serverMessage(err, fallback)` (`utils/serverError.ts`): the functions word theirs to be shown.
 
 ## student.service.ts
 - `findChildren(classId, email)`, `enrollStudent(classId, studentId, email)`, `addStudent(classId, requestId, data, differentFrom)` — the callables in `functions/src/enrollment.ts`. `addStudent` returns `similar` (nothing saved) when it may be a child already here
@@ -19,6 +22,7 @@ Firestore CRUD operations. One file per collection. All list queries include `te
 - `getStudent(studentId)` / `subscribeToStudent(studentId, ...)` — single doc reads
 - `updateStudent(studentId, data)` — recalculates `parentUserIds` when parents change
 - `removeStudentFromClass(studentId, classId)` — calls `deleteStudentData`: deletes their homework + attendance in this class, and the student and parent links too when it's their only class
+- `getParentNames(studentId)` — the names parents signed up with, from a callable
 - `getParentUserIds(parents)` — helper: extracts accepted parent userIds
 - `getInvitedTeacherIds(classId)` — helper: fetches class doc, extracts accepted admin userIds
 
@@ -43,8 +47,9 @@ Same pattern as homework, including the `classId`:
 Read-only; organizations are written by ilmtrack-admin.
 - `subscribeToMyOrganizations(uid, ...)` — orgs this user administers, `where('memberUserIds', 'array-contains', uid)`
 - `orgTeacherIds(classes)` — owners + co-teachers of the given classes (pure helper)
-- `getOrgTeachers(orgId)` — classes `where('orgId', '==', orgId)`, then those teachers' user docs
-- `getPeople(uids)` — just those users' docs (no classes query), `classNames` empty; for adding people to a list already loaded with `getOrgTeachers` (the Timekeeping screen, when a week brings in someone new)
+- `subscribeToOrgClasses(orgId, ...)` — the school's classes, live, by name
+- `getOrgTeachers(orgId, alsoInclude)` — its classes, and those teachers' names from the `getOrgPeople` callable
+- `getPeople(orgId, uids)` — just those people (no classes query), `classNames` empty; for adding people to a list already loaded with `getOrgTeachers` (the Timekeeping screen, when a week brings in someone new)
 
 ## timekeeping.service.ts
 Org admins' writes; each is a transaction setting absolute values.

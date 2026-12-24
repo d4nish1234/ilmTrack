@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Class } from '../types';
-import { subscribeToClasses, subscribeToClassesByIds } from '../services/class.service';
+import { subscribeToClasses, subscribeToCoTaughtClasses } from '../services/class.service';
 import { useAuth } from '../contexts/AuthContext';
 
 export function useClasses() {
@@ -63,36 +63,25 @@ export function useClasses() {
       }
     );
 
-    // Subscribe to admin classes if user has any
-    const adminClassIds = user.adminClassIds || [];
-    let unsubscribeAdmin = () => {};
-
-    if (adminClassIds.length > 0) {
-      unsubscribeAdmin = subscribeToClassesByIds(
-        adminClassIds,
-        (updatedClasses) => {
-          // Filter to only classes where this user is still an active admin
-          adminClassesRef.current = updatedClasses.filter((c) =>
-            c.admins?.some((a) => a.userId === user.uid)
-          );
-          adminLoaded = true;
-          if (ownedLoaded && adminLoaded) {
-            setLoading(false);
-          }
-          updateCombinedClasses();
-        },
-        (err) => {
-          console.error('Error fetching admin classes:', err);
-          adminLoaded = true;
-          if (ownedLoaded && adminLoaded) {
-            setLoading(false);
-          }
+    // And the classes they co-teach.
+    const unsubscribeAdmin = subscribeToCoTaughtClasses(
+      user.uid,
+      (updatedClasses) => {
+        adminClassesRef.current = updatedClasses;
+        adminLoaded = true;
+        if (ownedLoaded && adminLoaded) {
+          setLoading(false);
         }
-      );
-    } else {
-      adminLoaded = true;
-      adminClassesRef.current = [];
-    }
+        updateCombinedClasses();
+      },
+      (err) => {
+        console.error('Error fetching admin classes:', err);
+        adminLoaded = true;
+        if (ownedLoaded && adminLoaded) {
+          setLoading(false);
+        }
+      }
+    );
 
     return () => {
       unsubscribeOwned();

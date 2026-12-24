@@ -274,7 +274,7 @@ export default function TimekeepingScreen() {
     const missing = (extraKey ? extraKey.split(',') : []).filter((uid) => !known.has(uid));
     if (missing.length === 0) return;
     missing.forEach((uid) => known.add(uid));
-    getPeople(missing)
+    getPeople(orgId, missing)
       .then((more) =>
         setTeachers((current) => [...current, ...more.filter((m) => !current.some((t) => t.uid === m.uid))].sort(byName))
       )

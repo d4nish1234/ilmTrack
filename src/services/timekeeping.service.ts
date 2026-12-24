@@ -17,6 +17,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
+import { serverMessage } from '../utils/serverError';
 import { firestore, functions } from '../config/firebase';
 import type {
   ScheduleTemplate,
@@ -476,11 +477,8 @@ async function callAdmin<T>(name: string, data: object, timeout?: number): Promi
   try {
     return (await httpsCallable<object, T>(functions, name, timeout ? { timeout } : undefined)(data)).data;
   } catch (error) {
-    const e = error as { code?: string; message?: string };
-    // The server's refusals are written to be shown; anything else isn't.
-    if (e.code && e.code !== 'functions/internal' && e.code !== 'functions/unavailable' && e.message) {
-      throw new TimekeepingError(e.message);
-    }
+    const refusal = serverMessage(error, '');
+    if (refusal) throw new TimekeepingError(refusal);
     throw error;
   }
 }

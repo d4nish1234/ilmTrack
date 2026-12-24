@@ -10,16 +10,18 @@ import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import { serverMessage } from '../../../../src/utils/serverError';
 import { emailMatches, INVALID_EMAIL } from '../../../../src/utils/email';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../src/contexts/AuthContext';
+import { useOrganizations } from '../../../../src/contexts/OrganizationContext';
+import { DeleteClassSection } from '../../../../src/components/classes/DeleteClassSection';
 import {
   getClass,
   updateClass,
   addAdmin,
   removeAdmin,
-  deleteClass,
 } from '../../../../src/services/class.service';
 import {
   Button,
@@ -60,12 +62,12 @@ type FormData = yup.InferType<typeof schema>;
 export default function EditClassScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
   const { user } = useAuth();
+  const { organizations } = useOrganizations();
   const [classData, setClassData] = useState<Class | null>(null);
   const [admins, setAdmins] = useState<Admin[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [addingAdmin, setAddingAdmin] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -168,7 +170,7 @@ export default function EditClassScreen() {
     setError(null);
 
     try {
-      await addAdmin(classId, newAdminEmail);
+      const status = await addAdmin(classId, newAdminEmail);
       // Refresh class data
       const updatedClass = await getClass(classId);
       if (updatedClass) {
@@ -176,10 +178,10 @@ export default function EditClassScreen() {
       }
       setValue('newAdminEmail', '');
       setShowAddAdmin(false);
-      setSuccess('Teacher invite sent');
+      setSuccess(status === 'accepted' ? 'Teacher added' : 'Teacher invite sent');
     } catch (err: any) {
       console.error('Error adding admin:', err);
-      setError(err.message || 'Failed to add admin');
+      setError(serverMessage(err, 'Failed to add the teacher. Please try again.'));
     } finally {
       setAddingAdmin(false);
     }
@@ -206,7 +208,7 @@ export default function EditClassScreen() {
               setSuccess('Teacher access removed');
             } catch (err: any) {
               console.error('Error removing admin:', err);
-              setError(err.message || 'Failed to remove admin');
+              setError(serverMessage(err, 'Failed to remove the teacher. Please try again.'));
             }
           },
         },
@@ -215,35 +217,8 @@ export default function EditClassScreen() {
   };
 
   const isOwner = classData?.teacherId === user?.uid;
-
-  const handleDeleteClass = () => {
-    Alert.alert(
-      'Delete Class',
-      "Are you sure you want to delete this class? This permanently deletes its homework and attendance, and every student who isn't in another class. This action cannot be undone.",
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            if (!classId || !user) return;
-            setDeleting(true);
-            try {
-              await deleteClass(classId);
-              setDeleted(true);
-              Alert.alert('Class Deleted', 'The class and all its records have been deleted.', [
-                { text: 'OK', onPress: () => router.replace('/(teacher)/classes') },
-              ]);
-            } catch (error) {
-              console.error('Error deleting class:', error);
-              setError('Failed to delete class. Please try again.');
-              setDeleting(false);
-            }
-          },
-        },
-      ]
-    );
-  };
+  // A school's class is the school's: only its admins delete it.
+  const canDelete = classData?.orgId ? organizations.some((o) => o.id === classData.orgId) : isOwner;
 
   // Leaving with unsaved class details asks first: Keep editing, Discard, or Save.
   const unsaved = useUnsavedChanges(
@@ -396,27 +371,19 @@ export default function EditClassScreen() {
               )}
             </View>
 
-            {isOwner && (
-              <>
-                <Divider style={styles.dangerDivider} />
-                <View style={styles.dangerZone}>
-                  <Text variant={typography.h4} style={styles.dangerTitle}>
-                    Danger Zone
-                  </Text>
-                  <Text variant={typography.caption} style={styles.dangerNote}>
-                    Deleting this class permanently deletes its homework and attendance, and every student who isn&apos;t in another class.
-                  </Text>
-                  <Button
-                    mode="outlined"
-                    onPress={handleDeleteClass}
-                    loading={deleting}
-                    textColor={colors.danger}
-                    style={styles.deleteButton}
-                  >
-                    Delete Class
-                  </Button>
-                </View>
-              </>
+            {canDelete && classId && (
+              <DeleteClassSection
+                classId={classId}
+                className={classData?.name ?? 'this class'}
+                onDeleted={() => setDeleted(true)}
+                onClose={() => router.replace('/(teacher)/classes')}
+                onError={setError}
+              />
+            )}
+            {isOwner && !canDelete && (
+              <Text variant={typography.caption} style={styles.schoolNote}>
+                This class belongs to your school. Only your school&apos;s admin can delete it.
+              </Text>
             )}
           </ScrollView>
 
@@ -518,28 +485,9 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
     textTransform: 'capitalize',
   },
-  dangerDivider: {
-    marginTop: 32,
-    marginBottom: spacing.lg,
-  },
-  dangerZone: {
-    padding: spacing.lg,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    marginBottom: 32,
-  },
-  dangerTitle: {
-    fontWeight: fontWeight.semibold,
-    color: colors.danger,
-    marginBottom: spacing.sm,
-  },
-  dangerNote: {
+  schoolNote: {
     color: colors.textSecondary,
-    marginBottom: spacing.lg,
-  },
-  deleteButton: {
-    borderColor: colors.danger,
+    marginTop: spacing.lg,
+    marginBottom: 32,
   },
 });

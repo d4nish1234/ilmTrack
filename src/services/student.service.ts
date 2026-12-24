@@ -3,15 +3,12 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
   updateDoc,
-  query,
-  where,
   onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { Student, CreateStudentData, UpdateStudentData, Parent, User } from '../types';
+import { Student, CreateStudentData, UpdateStudentData, Parent } from '../types';
 import { decrementStudentCount, getClass } from './class.service';
 import { getStudentsInClass, subscribeToEnrolledStudents } from './enrollment.service';
 
@@ -261,39 +258,14 @@ export async function searchStudents(
   );
 }
 
-// Look up invited parent info by email (for signup pre-fill)
-export async function getInvitedParentInfo(
-  email: string
-): Promise<{ firstName: string; lastName: string } | null> {
-  const normalizedEmail = email.toLowerCase().trim();
-  const invitesRef = collection(firestore, 'invites');
-  const q = query(invitesRef, where('email', '==', normalizedEmail));
-  const snapshot = await getDocs(q);
-
-  if (snapshot.empty) return null;
-
-  // Get the first invite's student to find the parent name
-  const invite = snapshot.docs[0].data();
-  const studentDoc = await getDoc(doc(firestore, 'students', invite.studentId));
-
-  if (!studentDoc.exists()) return null;
-
-  const student = studentDoc.data() as Student;
-  const parent = student.parents?.find(
-    (p) => p.email.toLowerCase() === normalizedEmail
+/**
+ * The names a student's parents signed up with, by account id. For the
+ * student's teachers; no client may read another person's account.
+ */
+export async function getParentNames(studentId: string): Promise<Record<string, { firstName: string; lastName: string }>> {
+  const get = httpsCallable<{ studentId: string }, { names: Record<string, { firstName: string; lastName: string }> }>(
+    functions,
+    'getParentNames'
   );
-
-  if (!parent) return null;
-
-  return {
-    firstName: parent.firstName,
-    lastName: parent.lastName,
-  };
-}
-
-// Get user info by ID (for looking up signed-up parent names)
-export async function getUserById(userId: string): Promise<User | null> {
-  const userDoc = await getDoc(doc(firestore, 'users', userId));
-  if (!userDoc.exists()) return null;
-  return { uid: userDoc.id, ...userDoc.data() } as User;
+  return (await get({ studentId })).data.names;
 }

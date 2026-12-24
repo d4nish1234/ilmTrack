@@ -41,7 +41,18 @@
 - Add another teacher's email to the class admin list
 - That teacher receives an invite email
 - Teacher accepts the invite and can see the class and its students
+- An email that already has a verified teacher account: "Teacher added", shown as Accepted at once
+- An email with no account: "Teacher invite sent", Pending until they sign up and verify
 - Remove that teacher from class — they lose access to the class data
+
+### 2.2 Hand Over a School's Class (school admin)
+- Organization > Classes lists every class at the school with its teacher
+- Hand a class to a teacher at the school, keeping the current one — the new teacher owns it, the old one is a co-teacher, both see all its students, homework and attendance
+- Hand one over with "Keep … as a co-teacher" off — the old teacher no longer sees the class
+- Choose "Someone new" and type an email with no teacher account — refused with a message, nothing changes
+- Parents still see all their child's homework and attendance
+- Delete a class at the end of that sheet — it and its records are gone
+- As a teacher who isn't an admin, open Edit Class on a school's class — no Delete, a note says only the admin can. On a class outside the school, Delete is there
 
 ---
 
@@ -264,7 +275,8 @@
 - Enter correct password and confirm — loading state shown
 
 ### 12.6 Delete Account — Teacher (Class Owner Only)
-- Teacher owns 2 classes with students and is NOT a co-teacher
+- Teacher owns a school's class: there is no Delete Account button, and Settings names the class to hand over first
+- Teacher owns 2 classes (neither a school's) with students and is NOT a co-teacher
 - Delete account — both classes and all their students, homework, attendance records are deleted
 - Parent links for all students in those classes are cleaned up (studentIds removed from parent user docs)
 - Teacher's `users` doc and Firebase Auth account no longer exist

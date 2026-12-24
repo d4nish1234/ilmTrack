@@ -102,7 +102,6 @@ export default function ReportsScreen() {
     if (date > endDate) setEndDate(date);
   };
 
-  const isOwner = classData?.teacherId === user?.uid;
   const dateRangeLabel = `${format(startDate, 'MMM d, yyyy')} - ${format(endDate, 'MMM d, yyyy')}`;
 
   // The class's roster, as the Classes screen shows it. Asking students by
@@ -137,9 +136,8 @@ export default function ReportsScreen() {
     const studentIdSet = new Set(studentIds);
 
     const homeworkRef = collection(firestore, 'homework');
-    const q = isOwner
-      ? query(homeworkRef, where('classId', '==', classId), where('teacherId', '==', user?.uid))
-      : query(homeworkRef, where('classId', '==', classId), where('invitedTeacherIds', 'array-contains', user?.uid));
+    // Every teacher's homework, not only what this one set.
+    const q = query(homeworkRef, where('classId', '==', classId), where('invitedTeacherIds', 'array-contains', user?.uid));
 
     const snapshot = await getDocs(q);
     return snapshot.docs

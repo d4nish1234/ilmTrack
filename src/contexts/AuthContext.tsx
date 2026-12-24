@@ -40,7 +40,7 @@ import {
   removePushToken,
 } from '../services/notification.service';
 import { clearSelectedClassId } from '../utils/storage';
-import { deleteClass, removeAdmin, getClassesByIds } from '../services/class.service';
+import { closeTeacherAccount } from '../services/class.service';
 
 interface AuthContextType {
   user: User | null;
@@ -523,42 +523,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const credential = EmailAuthProvider.credential(firebaseUser.email, password);
     await reauthenticateWithCredential(firebaseUser, credential);
 
-    // Remove push token
-    try {
-      await removePushToken(firebaseUser.uid);
-    } catch {
-      // Ignore - deletion should proceed
-    }
-
-    // Delete all owned classes (includes full cleanup of students, homework, attendance, parent links)
-    const ownedClassIds = user.classIds || [];
-    for (const classId of ownedClassIds) {
-      try {
-        await deleteClass(classId);
-      } catch (err) {
-        console.error(`Failed to delete owned class ${classId}:`, err);
-      }
-    }
-
-    // Remove self as co-teacher from all admin classes
-    const adminClassIds = user.adminClassIds || [];
-    if (adminClassIds.length > 0) {
-      const adminClasses = await getClassesByIds(adminClassIds);
-      for (const cls of adminClasses) {
-        try {
-          // Find our admin entry by userId to get the email used
-          const adminEntry = cls.admins?.find((a) => a.userId === firebaseUser.uid);
-          if (adminEntry) {
-            await removeAdmin(cls.id, adminEntry.email);
-          }
-        } catch (err) {
-          console.error(`Failed to remove self from admin class ${cls.id}:`, err);
-        }
-      }
-    }
-
-    // Delete Firestore user document
-    await deleteDoc(doc(firestore, 'users', firebaseUser.uid));
+    // Their classes, co-teaching and profile. Refused, with nothing changed,
+    // while they own a school's class (Settings says so first).
+    await closeTeacherAccount();
 
     // Clear persisted class selection
     try {

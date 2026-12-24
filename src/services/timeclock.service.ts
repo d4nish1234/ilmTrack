@@ -140,13 +140,6 @@ export async function flushPendingEnd(teacherId: string): Promise<void> {
   }
 }
 
-/** The server's own message for a refusal, or a generic one for anything else. */
-export function timeclockErrorMessage(error: unknown, fallback: string): string {
-  const e = error as { code?: string; message?: string };
-  const expected = ['functions/failed-precondition', 'functions/not-found', 'functions/permission-denied', 'functions/invalid-argument'];
-  return e?.code && expected.includes(e.code) && e.message ? e.message : fallback;
-}
-
 /** The refusal's machine-readable reason ('too-far', 'too-early', ...). */
 export function timeclockErrorReason(error: unknown): string | undefined {
   return (error as { details?: { reason?: string } })?.details?.reason;
