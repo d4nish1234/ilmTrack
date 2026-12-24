@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { createClass } from '../../../src/services/class.service';
+import { useSelectedClass } from '../../../src/hooks/useSelectedClass';
 import { Button, Input, AppSnackbar, SheetFooter, useFinish, useUnsavedChanges } from '../../../src/components/common';
 import { colors, spacing } from '../../../src/constants/theme';
 import { logEvent } from '../../../src/services/event.service';
@@ -20,6 +22,7 @@ type FormData = yup.InferType<typeof schema>;
 
 export default function CreateClassScreen() {
   const { user } = useAuth();
+  const { selectClass } = useSelectedClass();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,11 +49,13 @@ export default function CreateClassScreen() {
     setError(null);
 
     try {
-      await createClass(user.uid, {
+      const classId = await createClass(user.uid, {
         name: data.name,
         description: data.description,
       });
       logEvent('form_saved', { form: 'create_class' });
+      // Show the new class, not the one that was selected before.
+      await selectClass(classId);
       finish();
     } catch (err: any) {
       console.error('Error creating class:', err);
@@ -69,7 +74,9 @@ export default function CreateClassScreen() {
     <SafeAreaView style={styles.container} edges={[]}>
       <KeyboardAvoidingView
         style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
+        // Counts the header above it; without this the keyboard covers the button.
+        automaticOffset
       >
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"

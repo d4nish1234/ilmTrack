@@ -20,6 +20,9 @@
  * emails). Email is blanked by functions/.env.local, which scripts/emulators.sh
  * refuses to start without.
  *
+ * To seed emulators on other ports, set SEED_FIRESTORE_PORT and SEED_AUTH_PORT.
+ * The host is always this computer.
+ *
  * Deterministic: a seeded random number generator and dates counted back from
  * today, so every run gives the same school with recent activity.
  *
@@ -39,8 +42,9 @@ const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 
 const PROJECT_ID = process.env.DEMO_PROJECT_ID || 'demo-ilmtrack';
 const HOST = '127.0.0.1';
-const FIRESTORE = `${HOST}:8280`;
-const AUTH = `${HOST}:9299`;
+// Only the ports can change, for a second set of emulators beside the usual one.
+const FIRESTORE = `${HOST}:${Number(process.env.SEED_FIRESTORE_PORT) || 8280}`;
+const AUTH = `${HOST}:${Number(process.env.SEED_AUTH_PORT) || 9299}`;
 
 if (!PROJECT_ID.startsWith('demo-')) {
   console.error(`Refusing to seed "${PROJECT_ID}": the project id must start with "demo-".`);

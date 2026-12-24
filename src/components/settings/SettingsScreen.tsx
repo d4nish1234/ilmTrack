@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { StyleSheet, View, ScrollView, Alert } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { List, Divider, Text, Avatar, Portal, Modal, TextInput, HelperText, IconButton, Switch } from 'react-native-paper';
+import { List, Divider, Text, Avatar, TextInput, HelperText, IconButton, Switch } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useAuth } from '../../contexts/AuthContext';
-import { AppSnackbar, Button } from '../common';
+import { AppSnackbar, Button, FormPopup } from '../common';
 import { firestore } from '../../config/firebase';
 import { removePushToken } from '../../services/notification.service';
 import { colors, fontWeight, radius, spacing, typography } from '../../constants/theme';
@@ -250,43 +250,10 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
         </View>
       </ScrollView>
 
-      <Portal>
-        <Modal
-          visible={showEditName}
-          onDismiss={() => setShowEditName(false)}
-          contentContainerStyle={styles.modalContainer}
-        >
-          <Text variant={typography.h3} style={styles.modalTitle}>
-            Edit Name
-          </Text>
-          {/* Like the app's forms: a required field left empty says so once
-              the person leaves it, and Save waits for both names. */}
-          <TextInput
-            label="First Name *"
-            value={firstName}
-            onChangeText={setFirstName}
-            onBlur={() => setNameTouched((t) => ({ ...t, first: true }))}
-            error={nameTouched.first && !firstName.trim()}
-            mode="outlined"
-            style={styles.input}
-            autoCapitalize="words"
-          />
-          {nameTouched.first && !firstName.trim() && (
-            <HelperText type="error">First name is required</HelperText>
-          )}
-          <TextInput
-            label="Last Name *"
-            value={lastName}
-            onChangeText={setLastName}
-            onBlur={() => setNameTouched((t) => ({ ...t, last: true }))}
-            error={nameTouched.last && !lastName.trim()}
-            mode="outlined"
-            style={styles.input}
-            autoCapitalize="words"
-          />
-          {nameTouched.last && !lastName.trim() && (
-            <HelperText type="error">Last name is required</HelperText>
-          )}
+      <FormPopup
+        visible={showEditName}
+        onDismiss={() => setShowEditName(false)}
+        footer={
           <View style={styles.modalActions}>
             <Button onPress={handleSaveName} loading={saving} disabled={saving || !firstName.trim() || !lastName.trim()}>
               Save
@@ -295,47 +262,79 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
               Cancel
             </Button>
           </View>
-        </Modal>
-      </Portal>
+        }
+      >
+        <Text variant={typography.h3} style={styles.modalTitle}>
+          Edit Name
+        </Text>
+        {/* Like the app's forms: a required field left empty says so once
+            the person leaves it, and Save waits for both names. */}
+        <TextInput
+          label="First Name *"
+          value={firstName}
+          onChangeText={setFirstName}
+          onBlur={() => setNameTouched((t) => ({ ...t, first: true }))}
+          error={nameTouched.first && !firstName.trim()}
+          mode="outlined"
+          style={styles.input}
+          autoCapitalize="words"
+        />
+        {nameTouched.first && !firstName.trim() && (
+          <HelperText type="error">First name is required</HelperText>
+        )}
+        <TextInput
+          label="Last Name *"
+          value={lastName}
+          onChangeText={setLastName}
+          onBlur={() => setNameTouched((t) => ({ ...t, last: true }))}
+          error={nameTouched.last && !lastName.trim()}
+          mode="outlined"
+          style={styles.input}
+          autoCapitalize="words"
+        />
+        {nameTouched.last && !lastName.trim() && (
+          <HelperText type="error">Last name is required</HelperText>
+        )}
+      </FormPopup>
 
-      <Portal>
-        <Modal
-          visible={showDeleteConfirm}
-          onDismiss={() => !deleting && setShowDeleteConfirm(false)}
-          contentContainerStyle={styles.modalContainer}
-        >
-          <Text variant={typography.h3} style={styles.deleteModalTitle}>
-            Delete Account?
-          </Text>
+      <FormPopup
+        visible={showDeleteConfirm}
+        onDismiss={() => !deleting && setShowDeleteConfirm(false)}
+        footer={
+          <>
+            <TextInput
+              label="Enter your password to confirm *"
+              value={deletePassword}
+              onChangeText={setDeletePassword}
+              mode="outlined"
+              secureTextEntry
+              style={styles.input}
+              autoCapitalize="none"
+            />
 
-          {deleteDetails}
+            <View style={styles.modalActions}>
+              <Button
+                buttonColor={colors.danger}
+                textColor={colors.onPrimary}
+                onPress={handleDeleteAccount}
+                loading={deleting}
+                disabled={deleting || !deletePassword.trim()}
+              >
+                Yes, Delete My Account
+              </Button>
+              <Button mode="outlined" onPress={() => setShowDeleteConfirm(false)} disabled={deleting}>
+                Cancel
+              </Button>
+            </View>
+          </>
+        }
+      >
+        <Text variant={typography.h3} style={styles.deleteModalTitle}>
+          Delete Account?
+        </Text>
 
-          <TextInput
-            label="Enter your password to confirm *"
-            value={deletePassword}
-            onChangeText={setDeletePassword}
-            mode="outlined"
-            secureTextEntry
-            style={styles.input}
-            autoCapitalize="none"
-          />
-
-          <View style={styles.modalActions}>
-            <Button
-              buttonColor={colors.danger}
-              textColor={colors.onPrimary}
-              onPress={handleDeleteAccount}
-              loading={deleting}
-              disabled={deleting || !deletePassword.trim()}
-            >
-              Yes, Delete My Account
-            </Button>
-            <Button mode="outlined" onPress={() => setShowDeleteConfirm(false)} disabled={deleting}>
-              Cancel
-            </Button>
-          </View>
-        </Modal>
-      </Portal>
+        {deleteDetails}
+      </FormPopup>
 
       <AppSnackbar type={message?.type} message={message?.text ?? null} onDismiss={() => setMessage(null)} />
     </SafeAreaView>
@@ -449,12 +448,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontWeight: fontWeight.semibold,
     marginBottom: 2,
-  },
-  modalContainer: {
-    backgroundColor: colors.card,
-    margin: 20,
-    padding: spacing.xl,
-    borderRadius: radius.lg,
   },
   modalTitle: {
     fontWeight: fontWeight.semibold,

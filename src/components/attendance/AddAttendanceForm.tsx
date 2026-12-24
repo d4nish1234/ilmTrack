@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
+import { StyleSheet, View, Alert } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -145,74 +146,73 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
 
   return (
     <SafeAreaView style={styles.container} edges={[]}>
-      <KeyboardAvoidingView
-        style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      <KeyboardAwareScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        // Keeps the field being typed in above the button, which rides on the keyboard.
+        bottomOffset={96}
       >
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-        >
-          <View style={styles.section}>
-            <Text variant={typography.h4} style={styles.label}>
-              Date
-            </Text>
-            <SegmentedToggle
-              value={dateChoice}
-              onValueChange={(value) => {
-                if (value === 'today') setDate(new Date());
-                if (value === 'yesterday') setDate(addDays(new Date(), -1));
-              }}
-              buttons={[
-                { value: 'today', label: 'Today' },
-                { value: 'yesterday', label: 'Yesterday' },
-                {
-                  value: 'other',
-                  label: dateChoice === 'other' ? format(date, 'EEE, MMM d') : 'Other date',
-                  // Every tap opens the calendar, even when a date is already picked.
-                  onPress: otherDate.show,
-                  accessibilityLabel:
-                    dateChoice === 'other' ? `${format(date, 'EEEE, MMMM d')}. Change date` : 'Other date',
-                },
-              ]}
-            />
-            {otherDate.picker}
-          </View>
-
-          <View style={styles.section}>
-            <Text variant={typography.h4} style={styles.label}>
-              Attendance Status
-            </Text>
-            <SegmentedToggle
-              value={status}
-              onValueChange={(value) => setStatus(value as AttendanceStatus)}
-              buttons={[
-                { value: 'present', label: 'Present' },
-                { value: 'absent', label: 'Absent' },
-                { value: 'late', label: 'Late' },
-                { value: 'excused', label: 'Excused' },
-              ]}
-              style={styles.segmentedButtons}
-            />
-          </View>
-
-          <Input
-            control={control}
-            name="notes"
-            label="Notes (Optional)"
-            multiline
-            numberOfLines={3}
+        <View style={styles.section}>
+          <Text variant={typography.h4} style={styles.label}>
+            Date
+          </Text>
+          <SegmentedToggle
+            value={dateChoice}
+            onValueChange={(value) => {
+              if (value === 'today') setDate(new Date());
+              if (value === 'yesterday') setDate(addDays(new Date(), -1));
+            }}
+            buttons={[
+              { value: 'today', label: 'Today' },
+              { value: 'yesterday', label: 'Yesterday' },
+              {
+                value: 'other',
+                label: dateChoice === 'other' ? format(date, 'EEE, MMM d') : 'Other date',
+                // Every tap opens the calendar, even when a date is already picked.
+                onPress: otherDate.show,
+                accessibilityLabel:
+                  dateChoice === 'other' ? `${format(date, 'EEEE, MMMM d')}. Change date` : 'Other date',
+              },
+            ]}
           />
-        </ScrollView>
+          {otherDate.picker}
+        </View>
 
+        <View style={styles.section}>
+          <Text variant={typography.h4} style={styles.label}>
+            Attendance Status
+          </Text>
+          <SegmentedToggle
+            value={status}
+            onValueChange={(value) => setStatus(value as AttendanceStatus)}
+            buttons={[
+              { value: 'present', label: 'Present' },
+              { value: 'absent', label: 'Absent' },
+              { value: 'late', label: 'Late' },
+              { value: 'excused', label: 'Excused' },
+            ]}
+            style={styles.segmentedButtons}
+          />
+        </View>
+
+        <Input
+          control={control}
+          name="notes"
+          label="Notes (Optional)"
+          multiline
+          numberOfLines={3}
+        />
+      </KeyboardAwareScrollView>
+
+      <KeyboardStickyView>
         <SheetFooter>
           <Button onPress={handleSubmit(onSubmit)} loading={loading}>
             Add Attendance
           </Button>
         </SheetFooter>
-      </KeyboardAvoidingView>
+      </KeyboardStickyView>
 
       <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
     </SafeAreaView>
@@ -223,9 +223,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  keyboardView: {
-    flex: 1,
   },
   scrollContent: {
     padding: spacing.lg,

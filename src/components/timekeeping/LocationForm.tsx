@@ -2,10 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { IconButton, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import * as Location from 'expo-location';
 import { Stack } from 'expo-router';
-import { Button, SegmentedToggle, useUnsavedChanges, headerButtons } from '../common';
+import { Button, SegmentedToggle, SheetFooter, useUnsavedChanges, headerButtons } from '../common';
 import type { TimekeepingLocation } from '../../types';
 import { RADIUS_OPTIONS_M, errorMessage, locationNameFrom, radiusChoice } from '../../utils/timekeeping';
 import { colors, radius, spacing, typography } from '../../constants/theme';
@@ -199,12 +199,13 @@ export function LocationForm({
   }, [done]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <Stack.Screen options={{ ...headerButtons({ left: unsaved.headerLeft }) }} />
       <KeyboardAwareScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        bottomOffset={16}
+        bottomOffset={96}
       >
         {searching ? (
           <>
@@ -298,16 +299,18 @@ export function LocationForm({
 
       {/* Always there, disabled until there's a change that can be saved. */}
       {!done && (
-        <View style={styles.footer}>
-          {changed && (problem || saveError) && (
-            <Text variant={typography.body} style={styles.footerError}>
-              {problem ?? saveError}
-            </Text>
-          )}
-          <Button onPress={save} loading={busy === 'saving'} disabled={!changed || !!busy || !!problem}>
-            Save
-          </Button>
-        </View>
+        <KeyboardStickyView>
+          <SheetFooter>
+            {changed && (problem || saveError) && (
+              <Text variant={typography.body} style={styles.footerError}>
+                {problem ?? saveError}
+              </Text>
+            )}
+            <Button onPress={save} loading={busy === 'saving'} disabled={!changed || !!busy || !!problem}>
+              Save
+            </Button>
+          </SheetFooter>
+        </KeyboardStickyView>
       )}
     </SafeAreaView>
   );
@@ -356,11 +359,6 @@ const styles = StyleSheet.create({
   },
   delete: {
     marginTop: spacing.xl,
-  },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
   },
   footerError: {
     color: colors.danger,

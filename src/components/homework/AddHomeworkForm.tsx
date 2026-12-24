@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Alert, StyleSheet, View, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Switch, Text } from 'react-native-paper';
 import { useAuth } from '../../contexts/AuthContext';
@@ -190,74 +191,73 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
 
   return (
     <SafeAreaView style={styles.container} edges={[]}>
-      <KeyboardAvoidingView
-        style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      <KeyboardAwareScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        // Keeps the field being typed in above the button, which rides on the keyboard.
+        bottomOffset={96}
       >
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+        <Tappable
+          style={styles.quranRow}
+          onPress={toggleQuranMode}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: quranMode }}
         >
-          <Tappable
-            style={styles.quranRow}
-            onPress={toggleQuranMode}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: quranMode }}
-          >
-            <View style={styles.quranText}>
-              <Text variant={typography.bodyLarge}>Quran Mode</Text>
-              <Text variant={typography.caption} style={styles.quranHint}>
-                Pick surahs and ayahs instead of typing a title
-              </Text>
-            </View>
-            <Switch value={quranMode} onValueChange={toggleQuranMode} />
-          </Tappable>
+          <View style={styles.quranText}>
+            <Text variant={typography.bodyLarge}>Quran Mode</Text>
+            <Text variant={typography.caption} style={styles.quranHint}>
+              Pick surahs and ayahs instead of typing a title
+            </Text>
+          </View>
+          <Switch value={quranMode} onValueChange={toggleQuranMode} />
+        </Tappable>
 
-          {quranMode ? (
-            <SurahAyahInput
-              value={surahAyah}
-              onChange={(range) => {
-                setSurahAyah(range);
-                setRangeError(null);
-              }}
-              onTitleChange={handleSurahTitleChange}
-              error={rangeError}
-            />
-          ) : (
-            <Input
-              control={control}
-              name="title"
-              label="Title *"
-              placeholder="e.g., Chapter 5 Exercises"
-            />
-          )}
-
+        {quranMode ? (
+          <SurahAyahInput
+            value={surahAyah}
+            onChange={(range) => {
+              setSurahAyah(range);
+              setRangeError(null);
+            }}
+            onTitleChange={handleSurahTitleChange}
+            error={rangeError}
+          />
+        ) : (
           <Input
             control={control}
-            name="description"
-            label="Description (Optional)"
-            multiline
-            numberOfLines={4}
+            name="title"
+            label="Title *"
+            placeholder="e.g., Chapter 5 Exercises"
           />
+        )}
 
-          <Input
-            control={control}
-            name="notes"
-            label="Notes (Optional)"
-            placeholder="Any additional notes for the student"
-            multiline
-            numberOfLines={2}
-          />
-        </ScrollView>
+        <Input
+          control={control}
+          name="description"
+          label="Description (Optional)"
+          multiline
+          numberOfLines={4}
+        />
 
+        <Input
+          control={control}
+          name="notes"
+          label="Notes (Optional)"
+          placeholder="Any additional notes for the student"
+          multiline
+          numberOfLines={2}
+        />
+      </KeyboardAwareScrollView>
+
+      <KeyboardStickyView>
         <SheetFooter>
           <Button onPress={submit} loading={loading} disabled={loading || !ready}>
             Add Homework
           </Button>
         </SheetFooter>
-      </KeyboardAvoidingView>
+      </KeyboardStickyView>
 
       <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
     </SafeAreaView>
@@ -268,9 +268,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  keyboardView: {
-    flex: 1,
   },
   scrollContent: {
     padding: spacing.lg,

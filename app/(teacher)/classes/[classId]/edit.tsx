@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   Alert,
 } from 'react-native';
@@ -13,6 +11,7 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { emailMatches, INVALID_EMAIL } from '../../../../src/utils/email';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../src/contexts/AuthContext';
 import {
@@ -275,7 +274,9 @@ export default function EditClassScreen() {
       <SafeAreaView style={styles.container} edges={[]}>
         <KeyboardAvoidingView
           style={styles.keyboardView}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
+          // Counts the header above it; without this the keyboard covers the button.
+          automaticOffset
         >
           <ScrollView
             contentInsetAdjustmentBehavior="automatic"

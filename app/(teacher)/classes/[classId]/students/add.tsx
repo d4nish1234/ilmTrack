@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { BackHandler, StyleSheet, View, Keyboard, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { BackHandler, StyleSheet, View, Keyboard, ScrollView } from 'react-native';
 import { Text, Divider, IconButton, Card, RadioButton } from 'react-native-paper';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { emailKey, emailMatches, INVALID_EMAIL } from '../../../../../src/utils/email';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../../src/contexts/AuthContext';
 import { createStudent, linkExistingStudentToClass } from '../../../../../src/services/student.service';
@@ -352,7 +353,9 @@ export default function AddStudentScreen() {
         {header}
         <KeyboardAvoidingView
           style={styles.keyboardView}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
+          // Counts the header above it; without this the keyboard covers the button.
+          automaticOffset
         >
           <ScrollView
             contentInsetAdjustmentBehavior="automatic"
@@ -494,7 +497,9 @@ export default function AddStudentScreen() {
       {header}
       <KeyboardAvoidingView
         style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
+        // Counts the header above it; without this the keyboard covers the button.
+        automaticOffset
       >
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"

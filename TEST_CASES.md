@@ -15,7 +15,7 @@
 
 ### 1.2 Create Class
 - Attempt to create with empty name — validation error shown
-- Create a new class — appears in class list
+- Create a new class — appears in class list and is the selected class when the sheet closes
 
 ### 1.3 Edit Class
 - Rename a class — change saved and reflected in list

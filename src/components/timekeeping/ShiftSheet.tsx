@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { Stack, router } from 'expo-router';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { Chip, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format, parseISO } from 'date-fns';
-import { Button, Tappable, useUnsavedChanges, usePlaceholderAfterLabel } from '../common';
+import { Button, Tappable, SheetFooter, useUnsavedChanges, usePlaceholderAfterLabel } from '../common';
 import { TimeField } from './TimeField';
 import type { Shift, TimekeepingLocation } from '../../types';
 import type { TimesheetRow } from '../../utils/timesheet';
@@ -317,7 +317,7 @@ export function ShiftSheet({
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <Stack.Screen
         options={{
           title,
@@ -328,7 +328,7 @@ export function ShiftSheet({
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        bottomOffset={spacing.lg}
+        bottomOffset={128}
       >
         <View style={styles.header}>
           <Text variant={typography.h3} style={styles.title}>
@@ -379,21 +379,23 @@ export function ShiftSheet({
       {/* Always there while something here can be changed, disabled until
           there's a change that can be saved. */}
       {!done && (!!plan || editable) && (
-        <View style={styles.footer}>
-          {changed && (problem || error) && (
-            <Text variant={typography.body} style={styles.footerError}>
-              {problem ?? error}
-            </Text>
-          )}
-          {changed && !problem && !error && warning && (
-            <Text variant={typography.body} style={styles.footerWarning}>
-              {warning}
-            </Text>
-          )}
-          <Button onPress={save} loading={saving} disabled={!changed || saving || !!problem}>
-            {isNew ? 'Add shift' : 'Save changes'}
-          </Button>
-        </View>
+        <KeyboardStickyView>
+          <SheetFooter>
+            {changed && (problem || error) && (
+              <Text variant={typography.body} style={styles.footerError}>
+                {problem ?? error}
+              </Text>
+            )}
+            {changed && !problem && !error && warning && (
+              <Text variant={typography.body} style={styles.footerWarning}>
+                {warning}
+              </Text>
+            )}
+            <Button onPress={save} loading={saving} disabled={!changed || saving || !!problem}>
+              {isNew ? 'Add shift' : 'Save changes'}
+            </Button>
+          </SheetFooter>
+        </KeyboardStickyView>
       )}
     </SafeAreaView>
   );
@@ -478,11 +480,6 @@ const styles = StyleSheet.create({
   },
   delete: {
     marginTop: 32,
-  },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
   },
   footerError: {
     color: colors.danger,

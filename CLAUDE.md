@@ -211,6 +211,29 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
 - The PDF builders (`utils/reportUtils.ts`, `utils/timesheetExport.ts`) have
   their own CSS and are exempt.
 
+## The keyboard never covers a button
+On every screen, sheet and pop-up with something to type in, the main button
+stays in view above the keyboard, and so does the field being typed in.
+Checked by "keyboard" in `tests/navigationConventions.test.ts`; follow the
+pattern rather than loosening it. Three cases:
+- **Buttons pinned to the bottom, short form:** `SheetFooter` inside
+  `KeyboardAvoidingView` from `react-native-keyboard-controller` (never React
+  Native's own, which ignores the header's height), with `behavior="padding"`
+  and `automaticOffset`. Models: Create Class, Choose People.
+- **Buttons pinned to the bottom, and a field can sit low on the screen:**
+  `KeyboardAwareScrollView` with a `bottomOffset` about the footer's height
+  (96; 128 where a message can show above the button), then
+  `<KeyboardStickyView><SheetFooter>…</SheetFooter></KeyboardStickyView>`.
+  Models: Add Homework, Edit Shift.
+- **Pop-ups:** `FormPopup` (`components/common`), never Paper's `Modal`
+  directly. It centres above the keyboard; pass the buttons as `footer` so
+  they stay put while the rest scrolls. Models: Settings' Edit Name and Delete
+  Account.
+
+`SheetFooter` takes the home-indicator space itself, so its SafeAreaView uses
+`edges={[]}`. Try a new screen with the on-screen keyboard open (in the
+simulator, I/O > Keyboard > Toggle Software Keyboard).
+
 ## Edit screens
 Screens that edit data hide the tab bar, pin Save to the bottom, disabled until
 something has changed, have no Cancel (back is cancel, and asks
@@ -370,6 +393,10 @@ npm run start:local   # the app, connected to the emulators (Metro on 8082)
   in `src/config/firebase.ts`, `scripts/seed-demo.mjs`, the tests (`tests/`,
   `functions/tests/`), and ilmtrack-admin (`src/lib/firebase-admin.ts`,
   `firebase-client.ts`, `scripts/`, `tests/`). Change them all together.
+- **A second set beside the usual one** (for UI testing while `npm run
+  emulators` is in use): start it from a copy of `firebase.json` with other
+  ports, and seed it with `SEED_FIRESTORE_PORT=8380 SEED_AUTH_PORT=9399 npm run
+  seed:demo`. Don't copy the seed script.
 - **Project `demo-ilmtrack`, never production.** `.firebaserc` defaults to
   production, so `scripts/emulators.sh` always passes `--project
   demo-ilmtrack`. A `demo-` project has no cloud side: anything not emulated

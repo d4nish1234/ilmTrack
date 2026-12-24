@@ -1,10 +1,10 @@
 import React, { useState, useRef, useCallback } from 'react';
-import { StyleSheet, View, FlatList, Keyboard, TouchableWithoutFeedback } from 'react-native';
-import { Text, Menu, IconButton, Portal, Modal, Divider, TextInput } from 'react-native-paper';
+import { StyleSheet, View, FlatList, Keyboard } from 'react-native';
+import { Text, Menu, IconButton, Divider, TextInput } from 'react-native-paper';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { getHomeworkPaginatedAsTeacher, updateHomework, deleteHomework } from '../../../../../../../src/services/homework.service';
 import { useAuth } from '../../../../../../../src/contexts/AuthContext';
-import { AddButton, Button, LoadingSpinner, Tappable } from '../../../../../../../src/components/common';
+import { AddButton, Button, FormPopup, LoadingSpinner, Tappable } from '../../../../../../../src/components/common';
 import { HomeworkCard } from '../../../../../../../src/components/homework/HomeworkCard';
 import { logEvent } from '../../../../../../../src/services/event.service';
 import { Homework, HomeworkStatus, HomeworkEvaluation, EVALUATION_LABELS } from '../../../../../../../src/types';
@@ -315,58 +315,52 @@ export default function HomeworkListScreen() {
       />
 
       {/* Evaluation Modal */}
-      <Portal>
-        <Modal
-          visible={!!evaluationModalId}
-          onDismiss={Keyboard.dismiss}
-          dismissable={false}
-          contentContainerStyle={styles.modalContainer}
-        >
-          <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-            <View>
-              <Text variant={typography.h3} style={styles.modalTitle}>
-                Evaluate Homework
-              </Text>
-              <Text variant={typography.body} style={styles.modalSubtitle}>
-                How did the student do?
-              </Text>
+      <FormPopup
+        visible={!!evaluationModalId}
+        onDismiss={Keyboard.dismiss}
+        dismissable={false}
+        footer={
+          <View style={styles.modalActions}>
+            <Tappable
+              style={[styles.modalButton, styles.saveButton, !selectedRating && styles.disabledButton]}
+              onPress={handleSaveEvaluation}
+              disabled={!selectedRating}
+            >
+              <Text style={styles.saveButtonText}>Save</Text>
+            </Tappable>
+            <Tappable
+              style={[styles.modalButton, styles.cancelButton]}
+              onPress={() => {
+                logEvent('form_discarded', { form: 'evaluate', classId });
+                setEvaluationModalId(null);
+                setSelectedRating(undefined);
+                setEvaluationComment('');
+              }}
+            >
+              <Text style={styles.cancelButtonText}>Cancel</Text>
+            </Tappable>
+          </View>
+        }
+      >
+        <Text variant={typography.h3} style={styles.modalTitle}>
+          Evaluate Homework
+        </Text>
+        <Text variant={typography.body} style={styles.modalSubtitle}>
+          How did the student do?
+        </Text>
 
-              <StarRating rating={selectedRating} onRatingChange={setSelectedRating} />
+        <StarRating rating={selectedRating} onRatingChange={setSelectedRating} />
 
-              <TextInput
-                label="Comment (optional)"
-                value={evaluationComment}
-                onChangeText={setEvaluationComment}
-                mode="outlined"
-                style={styles.commentInput}
-                multiline
-                numberOfLines={2}
-              />
-
-              <View style={styles.modalActions}>
-                <Tappable
-                  style={[styles.modalButton, styles.saveButton, !selectedRating && styles.disabledButton]}
-                  onPress={handleSaveEvaluation}
-                  disabled={!selectedRating}
-                >
-                  <Text style={styles.saveButtonText}>Save</Text>
-                </Tappable>
-                <Tappable
-                  style={[styles.modalButton, styles.cancelButton]}
-                  onPress={() => {
-                    logEvent('form_discarded', { form: 'evaluate', classId });
-                    setEvaluationModalId(null);
-                    setSelectedRating(undefined);
-                    setEvaluationComment('');
-                  }}
-                >
-                  <Text style={styles.cancelButtonText}>Cancel</Text>
-                </Tappable>
-              </View>
-            </View>
-          </TouchableWithoutFeedback>
-        </Modal>
-      </Portal>
+        <TextInput
+          label="Comment (optional)"
+          value={evaluationComment}
+          onChangeText={setEvaluationComment}
+          mode="outlined"
+          style={styles.commentInput}
+          multiline
+          numberOfLines={2}
+        />
+      </FormPopup>
     </View>
   );
 }
@@ -397,12 +391,6 @@ const styles = StyleSheet.create({
   loadMoreButton: {
     marginTop: spacing.sm,
     marginBottom: spacing.lg,
-  },
-  modalContainer: {
-    backgroundColor: colors.card,
-    margin: 20,
-    padding: spacing.xl,
-    borderRadius: radius.lg,
   },
   modalTitle: {
     fontWeight: fontWeight.semibold,

@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Checkbox, Divider, Text } from 'react-native-paper';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, SearchField } from '../../../src/components/common';
+import { Button, SearchField, SheetFooter } from '../../../src/components/common';
 import { peoplePickerRequest } from '../../../src/components/timekeeping/peoplePicker';
 import { filterPeople, pickResult } from '../../../src/utils/peoplePicker';
 import { colors, spacing, typography } from '../../../src/constants/theme';
@@ -52,54 +53,56 @@ export default function ChoosePeopleScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      <View style={styles.header}>
-        <Text variant={typography.h5} style={styles.count}>
-          {allTicked ? `Everyone · ${people.length}` : `${tickedCount} of ${people.length} chosen`}
-        </Text>
-        {shown.length > 1 && (
-          <Button mode="text" onPress={() => setShown(!allShownTicked)}>
-            {allShownTicked ? (filtering ? 'Clear these' : 'Clear') : filtering ? 'Select these' : 'Select all'}
-          </Button>
-        )}
-      </View>
-      {people.length > 1 && (
-        <SearchField
-          placeholder="Filter by name"
-          value={search}
-          onChangeText={setSearch}
-          style={styles.search}
-          autoCorrect={false}
-          autoCapitalize="none"
-        />
-      )}
-      <FlatList
-        data={shown}
-        keyExtractor={(p) => p.uid}
-        ItemSeparatorComponent={Divider}
-        keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => (
-          <Checkbox.Item
-            label={item.name}
-            status={ticked.has(item.uid) ? 'checked' : 'unchecked'}
-            onPress={() => toggle(item.uid)}
-            position="leading"
-            labelStyle={styles.label}
+    <SafeAreaView style={styles.container} edges={[]}>
+      <KeyboardAvoidingView style={styles.keyboard} behavior="padding" automaticOffset>
+        <View style={styles.header}>
+          <Text variant={typography.h5} style={styles.count}>
+            {allTicked ? `Everyone · ${people.length}` : `${tickedCount} of ${people.length} chosen`}
+          </Text>
+          {shown.length > 1 && (
+            <Button mode="text" onPress={() => setShown(!allShownTicked)}>
+              {allShownTicked ? (filtering ? 'Clear these' : 'Clear') : filtering ? 'Select these' : 'Select all'}
+            </Button>
+          )}
+        </View>
+        {people.length > 1 && (
+          <SearchField
+            placeholder="Filter by name"
+            value={search}
+            onChangeText={setSearch}
+            style={styles.search}
+            autoCorrect={false}
+            autoCapitalize="none"
           />
         )}
-        ListEmptyComponent={
-          <Text variant={typography.body} style={styles.empty}>
-            {search.trim()
-              ? 'No one matches.'
-              : "No one to choose yet. People appear here once they teach one of the organization's classes."}
-          </Text>
-        }
-      />
-      <View style={styles.footer}>
-        <Button onPress={done} disabled={!request || tickedCount === 0}>
-          {tickedCount === 0 ? 'Choose at least one person' : 'Continue'}
-        </Button>
-      </View>
+        <FlatList
+          data={shown}
+          keyExtractor={(p) => p.uid}
+          ItemSeparatorComponent={Divider}
+          keyboardShouldPersistTaps="handled"
+          renderItem={({ item }) => (
+            <Checkbox.Item
+              label={item.name}
+              status={ticked.has(item.uid) ? 'checked' : 'unchecked'}
+              onPress={() => toggle(item.uid)}
+              position="leading"
+              labelStyle={styles.label}
+            />
+          )}
+          ListEmptyComponent={
+            <Text variant={typography.body} style={styles.empty}>
+              {search.trim()
+                ? 'No one matches.'
+                : "No one to choose yet. People appear here once they teach one of the organization's classes."}
+            </Text>
+          }
+        />
+        <SheetFooter>
+          <Button onPress={done} disabled={!request || tickedCount === 0}>
+            {tickedCount === 0 ? 'Choose at least one person' : 'Continue'}
+          </Button>
+        </SheetFooter>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -124,16 +127,14 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginBottom: spacing.sm,
   },
+  keyboard: {
+    flex: 1,
+  },
   label: {
     textAlign: 'left',
   },
   empty: {
     color: colors.textSecondary,
     padding: spacing.lg,
-  },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
   },
 });

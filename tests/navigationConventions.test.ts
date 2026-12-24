@@ -131,6 +131,65 @@ describe('sheets', () => {
   });
 });
 
+describe('keyboard', () => {
+  // See "The keyboard never covers a button" in the root CLAUDE.md.
+  const typesText = (text: string) => /<(Input|TextInput|SearchField)\b/.test(text);
+
+  it('uses the KeyboardAvoidingView that counts the header', () => {
+    // React Native's own one ignores the header's height, so the keyboard
+    // covers the buttons. The Surah picker is a Modal with no header or buttons.
+    const allowed = new Set(['src/components/homework/SurahPickerModal.tsx']);
+    const bad = files.filter(
+      ({ path, text }) =>
+        !allowed.has(path) && /import \{[^}]*\bKeyboardAvoidingView\b[^}]*\} from 'react-native';/.test(text)
+    );
+    expect(bad.map((f) => f.path)).toEqual([]);
+    const noOffset = files.flatMap(({ path, text }) =>
+      allowed.has(path)
+        ? []
+        : openingTags(text, 'KeyboardAvoidingView')
+            .filter((t) => !t.tag.includes('automaticOffset'))
+            .map((t) => `${path}:${t.line}`)
+    );
+    expect(noOffset).toEqual([]);
+  });
+
+  it('lifts a pinned footer above the keyboard on every screen with a text field', () => {
+    // Evaluate and the Time sheet only have Close in the footer, and save as you go.
+    const allowed = new Set([
+      'src/components/homework/EvaluateHomeworkForm.tsx',
+      'src/components/timeclock/TimeClockSheet.tsx',
+    ]);
+    const bad = files.filter(
+      ({ path, text }) =>
+        !allowed.has(path) &&
+        text.includes('<SheetFooter>') &&
+        typesText(text) &&
+        !/<KeyboardAvoidingView\b|<KeyboardStickyView\b/.test(text)
+    );
+    expect(bad.map((f) => f.path)).toEqual([]);
+  });
+
+  it('pins buttons with SheetFooter, not a footer of its own', () => {
+    // The sign-in screens' footer is a link inside the scrolling form.
+    const bad = files.filter(
+      ({ path, text }) => !path.startsWith('app/(auth)/') && typesText(text) && /style=\{styles\.footer\}/.test(text)
+    );
+    expect(bad.map((f) => f.path)).toEqual([]);
+  });
+
+  it('puts pop-ups with a text field in FormPopup', () => {
+    // Paper's Modal centres on the whole screen, keyboard or not.
+    const bad = files.filter(
+      ({ path, text }) =>
+        path !== 'src/components/common/FormPopup.tsx' &&
+        typesText(text) &&
+        /import \{[^}]*\b(Modal|Dialog)\b[^}]*\} from 'react-native-paper';/.test(text)
+    );
+    expect(bad.map((f) => f.path)).toEqual([]);
+  });
+});
+
 describe('tab icons', () => {
   const glyphs = JSON.parse(
     readFileSync(
