@@ -47,19 +47,21 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 - On any change of accepted teachers, runs `syncStudentClasses` for everyone enrolled in the class
 - Detects removed admin userIds by comparing before/after `admins[]`
 - Removes their userId from `invitedTeacherIds` on all student + homework + attendance docs
+- Gives the homework and attendance they wrote the owner's `teacherId`, because the rules let a record's `teacherId` read it
 - The owner counts as a teacher, so a co-teacher who becomes the owner isn't treated as removed
 
 ## Who teaches a class (functions/src/classTeachers.ts)
 The only place `admins`, `adminUserIds` and `teacherId` of a class change from the app.
-- `addCoTeacher({classId, email})` / `removeCoTeacher({classId, email})` — class owner only. A verified teacher account is added at once (`accepted`); any other address waits as `pending` until they sign up and verify
-- `transferClass({classId, toUserId | toEmail, keepPrevious})` — the school's admins only. Records first, then the class; re-runnable. If the previous teacher leaves, records they wrote get the new owner's `teacherId`, because the rules let a record's `teacherId` read it
-- `closeTeacherAccount()` — deletes the caller's own classes, co-teaching and profile. Refused, with nothing changed, while they own a class with an `orgId`
+- `addCoTeacher({classId, email})` / `removeCoTeacher({classId, email})` — the class owner or its school's admins. A verified teacher account is added at once (`accepted`); any other address waits as `pending` until they sign up and verify
+- `transferClass({classId, toUserId})` — the school's admins only, to someone at the school. Records first, then the class; re-runnable. The old owner stays as a co-teacher
+- `closeTeacherAccount({nextAdmins})` — deletes the caller's own classes, co-teaching and profile; a school's classes go to its admin (owner first, then `heirOf`'s order). The only admin of a school names the next in `nextAdmins` ({orgId: uid}), else it is refused with nothing changed, unless nobody else is there. This is the one place ilmTrack writes `organizations`
 - `deleteClassAndRecords` — shared by `closeTeacherAccount` and `deleteClassData`
 - Tests: `tests/classTeachers.test.ts`
 
 ## Other people's names (functions/src/people.ts)
 Clients can't read another person's `users` document, so these return names after checking the caller's reason.
 - `getOrgPeople({orgId, uids, teachers?})` — the school's admins; people who teach, administer or have hours there
+- `getClassRoster({classId})` — the school's admins; the names in one of its classes, no records
 - `getParentNames({studentId})` — the student's teachers
 - `unlinkStudentParents({studentId, emails})` — the student's teachers, before a parent is removed: takes the student off the parent's account and withdraws the invites
 

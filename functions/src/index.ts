@@ -594,6 +594,14 @@ export const onTeacherRemoved = onDocumentUpdated(
         await updateInChunks(refs, {
           invitedTeacherIds: FieldValue.arrayRemove(removedUserId),
         });
+        // What they wrote belongs to the class: the rules let a record's
+        // teacherId read it, so it goes to the owner.
+        const written = await Promise.all(
+          ['homework', 'attendance'].map((name) =>
+            db.collection(name).where('classId', '==', classId).where('teacherId', '==', removedUserId).get()
+          )
+        );
+        await updateInChunks(written.flatMap((snap) => snap.docs.map((d) => d.ref)), { teacherId: after.teacherId });
       }
       await syncStudentsInClass(classId);
 
@@ -906,4 +914,4 @@ export * from './events';
 export { syncStudentClassesOnEnrollment } from './studentClasses';
 export { addStudent, enrollStudent, findChildren } from './enrollment';
 export { addCoTeacher, closeTeacherAccount, removeCoTeacher, transferClass } from './classTeachers';
-export { getOrgPeople, getParentNames, unlinkStudentParents } from './people';
+export { getClassRoster, getOrgPeople, getParentNames, unlinkStudentParents } from './people';

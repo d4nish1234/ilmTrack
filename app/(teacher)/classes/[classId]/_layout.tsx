@@ -35,6 +35,13 @@ export default function ClassDetailLayout() {
         }}
       />
       <Stack.Screen
+        name="choose-owner"
+        options={{
+          title: 'Class Owner',
+          ...headerButtons({ left: () => <HeaderBack /> }),
+        }}
+      />
+      <Stack.Screen
         name="reports"
         options={{
           title: 'Reports',

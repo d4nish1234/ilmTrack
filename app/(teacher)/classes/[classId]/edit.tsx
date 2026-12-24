@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   View,
   ScrollView,
   Alert,
 } from 'react-native';
-import { Text, IconButton, Chip, Divider } from 'react-native-paper';
-import { router, useLocalSearchParams, Stack } from 'expo-router';
+import { Text, IconButton, Chip, Divider, List } from 'react-native-paper';
+import { router, useFocusEffect, useLocalSearchParams, useSegments, Stack } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
@@ -15,6 +15,7 @@ import { emailMatches, INVALID_EMAIL } from '../../../../src/utils/email';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../src/contexts/AuthContext';
+import { getPeople } from '../../../../src/services/organization.service';
 import { useOrganizations } from '../../../../src/contexts/OrganizationContext';
 import { DeleteClassSection } from '../../../../src/components/classes/DeleteClassSection';
 import {
@@ -65,6 +66,9 @@ export default function EditClassScreen() {
   const { organizations } = useOrganizations();
   const [classData, setClassData] = useState<Class | null>(null);
   const [admins, setAdmins] = useState<Admin[]>([]);
+  const [ownerName, setOwnerName] = useState<string | null>(null);
+  // Also opened from the Organization tab (organization/class/[classId]/edit).
+  const inOrganization = (useSegments() as string[]).includes('organization');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [addingAdmin, setAddingAdmin] = useState(false);
@@ -97,31 +101,60 @@ export default function EditClassScreen() {
   // Save stays disabled while the name is empty.
   const ready = !!watchedName?.trim();
 
-  useEffect(() => {
-    if (!classId) return;
-
-    const fetchClass = async () => {
-      try {
-        const data = await getClass(classId);
-        setClassData(data);
-        if (data) {
+  // On return from Class Owner too: its teachers have changed. What was being
+  // typed stays; only the first load fills the form.
+  const filled = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!classId) return;
+      const fetchClass = async () => {
+        try {
+          const data = await getClass(classId);
+          setClassData(data);
+          if (!data) return;
+          setAdmins(data.admins || []);
+          if (filled.current) return;
+          filled.current = true;
           reset({
             name: data.name,
             description: data.description || '',
             newAdminEmail: '',
           });
-          setAdmins(data.admins || []);
+        } catch (err) {
+          console.error('Error fetching class:', err);
+          setError('Failed to load class data');
+        } finally {
+          setLoading(false);
         }
-      } catch (err) {
-        console.error('Error fetching class:', err);
-        setError('Failed to load class data');
-      } finally {
-        setLoading(false);
-      }
-    };
+      };
+      fetchClass();
+    }, [classId, reset])
+  );
 
-    fetchClass();
-  }, [classId, reset]);
+  // A school's class is the school's: only its admins choose its owner or
+  // delete it, and they manage its teachers as its owner does.
+  const isOwner = classData?.teacherId === user?.uid;
+  const isSchoolAdmin = !!classData?.orgId && organizations.some((o) => o.id === classData.orgId);
+  const canManageTeachers = isOwner || isSchoolAdmin;
+  const canDelete = classData?.orgId ? isSchoolAdmin : isOwner;
+
+  const ownerId = classData?.teacherId;
+  const orgId = classData?.orgId;
+  useEffect(() => {
+    if (!isSchoolAdmin || !orgId || !ownerId) return;
+    let current = true;
+    getPeople(orgId, [ownerId])
+      .then(([owner]) => {
+        if (current) setOwnerName(owner ? `${owner.firstName} ${owner.lastName}`.trim() || owner.email : 'No one');
+      })
+      .catch((err) => {
+        console.error("Error loading the owner's name:", err);
+        if (current) setOwnerName("Couldn't load the name");
+      });
+    return () => {
+      current = false;
+    };
+  }, [isSchoolAdmin, orgId, ownerId]);
 
   const onSubmit = async (data: FormData) => {
     if (!classId || !user || !classData) return;
@@ -155,7 +188,7 @@ export default function EditClassScreen() {
     }
 
     // Check if it's the owner's email
-    if (newAdminEmail.toLowerCase() === user?.email?.toLowerCase()) {
+    if (isOwner && newAdminEmail.toLowerCase() === user?.email?.toLowerCase()) {
       setError('You cannot add yourself as a teacher');
       return;
     }
@@ -215,10 +248,6 @@ export default function EditClassScreen() {
       ]
     );
   };
-
-  const isOwner = classData?.teacherId === user?.uid;
-  // A school's class is the school's: only its admins delete it.
-  const canDelete = classData?.orgId ? organizations.some((o) => o.id === classData.orgId) : isOwner;
 
   // Leaving with unsaved class details asks first: Keep editing, Discard, or Save.
   const unsaved = useUnsavedChanges(
@@ -283,12 +312,32 @@ export default function EditClassScreen() {
 
             <Divider style={styles.divider} />
 
+            {isSchoolAdmin && (
+              <>
+                <View style={styles.section}>
+                  <Text variant={typography.h4} style={styles.sectionTitle}>
+                    Class Owner
+                  </Text>
+                  <List.Item
+                    title={ownerName ?? ' '}
+                    left={(props) => <List.Icon {...props} icon="account-outline" />}
+                    right={(props) => <List.Icon {...props} icon="chevron-right" />}
+                    onPress={() =>
+                      router.push(`/(teacher)/${inOrganization ? 'organization/class' : 'classes'}/${classId}/choose-owner`)
+                    }
+                    style={styles.owner}
+                  />
+                </View>
+                <Divider style={styles.divider} />
+              </>
+            )}
+
             <View style={styles.section}>
               <View style={styles.adminHeader}>
                 <Text variant={typography.h4} style={styles.sectionTitle}>
                   Teacher Access
                 </Text>
-                {isOwner && !showAddAdmin && (
+                {canManageTeachers && !showAddAdmin && (
                   <IconButton
                     icon="plus"
                     mode="contained"
@@ -359,7 +408,7 @@ export default function EditClassScreen() {
                         {admin.inviteStatus}
                       </Chip>
                     </View>
-                    {isOwner && (
+                    {canManageTeachers && (
                       <IconButton
                         icon="close"
                         size={16}
@@ -376,7 +425,9 @@ export default function EditClassScreen() {
                 classId={classId}
                 className={classData?.name ?? 'this class'}
                 onDeleted={() => setDeleted(true)}
-                onClose={() => router.replace('/(teacher)/classes')}
+                onClose={() =>
+                  inOrganization ? router.dismissTo('/(teacher)/organization/classes') : router.replace('/(teacher)/classes')
+                }
                 onError={setError}
               />
             )}
@@ -484,6 +535,10 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: fontSize.xs,
     textTransform: 'capitalize',
+  },
+  owner: {
+    paddingLeft: 0,
+    marginLeft: -8,
   },
   schoolNote: {
     color: colors.textSecondary,

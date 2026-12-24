@@ -64,7 +64,8 @@ interface AuthContextType {
   checkForNewInvites: () => Promise<boolean>;
   checkForNewAdminInvites: () => Promise<boolean>;
   deleteAccount: (password: string) => Promise<void>;
-  deleteTeacherAccount: (password: string) => Promise<void>;
+  /** `nextAdmins`: {orgId: uid} for each school they are the only admin of. */
+  deleteTeacherAccount: (password: string, nextAdmins?: Record<string, string>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -514,7 +515,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await firebaseDeleteUser(firebaseUser);
   }, [firebaseUser, user]);
 
-  const deleteTeacherAccount = useCallback(async (password: string) => {
+  const deleteTeacherAccount = useCallback(async (password: string, nextAdmins: Record<string, string> = {}) => {
     if (!firebaseUser || !user) throw new Error('No user logged in');
     if (user.role !== 'teacher') throw new Error('Only teacher accounts use this method');
     if (!firebaseUser.email) throw new Error('No email on account');
@@ -524,8 +525,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await reauthenticateWithCredential(firebaseUser, credential);
 
     // Their classes, co-teaching and profile. Refused, with nothing changed,
-    // while they own a school's class (Settings says so first).
-    await closeTeacherAccount();
+    // if a school would be left without an admin (Settings asks who is next).
+    await closeTeacherAccount(nextAdmins);
 
     // Clear persisted class selection
     try {

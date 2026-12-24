@@ -123,3 +123,16 @@ function toOrgTeachers(people: Person[], classes: Class[]): OrgTeacher[] {
 /** By first then last name. */
 export const byName = (a: OrgTeacher, b: OrgTeacher) =>
   `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`);
+
+export interface RosterStudent {
+  id: string;
+  firstName: string;
+  lastName: string;
+  parentCount: number;
+}
+
+/** Who is in one of the school's classes, by last name, for its admins. */
+export async function getClassRoster(classId: string): Promise<RosterStudent[]> {
+  const get = httpsCallable<{ classId: string }, { students: RosterStudent[] }>(functions, 'getClassRoster');
+  return (await get({ classId })).data.students;
+}

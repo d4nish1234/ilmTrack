@@ -394,10 +394,13 @@ never from the caller's own user profile. `users/{uid}.adminClassIds` and
 - **Who teaches a class changes only in `functions/src/classTeachers.ts`**:
   `addCoTeacher`, `removeCoTeacher`, `transferClass`. An email counts as a
   teacher's account only once it is verified; until then the invite is pending.
-- **A school's class (`orgId`) belongs to the school.** Its admin hands it to
-  another teacher (Organization > Classes); the students, records and
-  co-teachers stay. Only its admins can delete it (`deleteClassData`), and a
-  teacher can't delete their account while they own one.
+- **A school's class (`orgId`) belongs to the school.** Its admin changes
+  its owner (Organization > Classes > the class > Edit Class > Class Owner);
+  the students, records and co-teachers stay, and the old owner co-teaches. Only its admins can delete it (`deleteClassData`).
+  When its teacher deletes their account, it goes to the school's admin.
+- **Deleting an account is never refused because of a class** (App Store
+  5.1.1(v) and Google Play require it). A school's only admin picks the next
+  one in the same confirmation, so a school always has one.
 - **`appsBefore118()` in `firestore.rules`** keeps the old, wider access alive
   while apps before 1.18 are in use. Everything marked with it is still open
   until it returns `false`. In this order: deploy the functions and rules;

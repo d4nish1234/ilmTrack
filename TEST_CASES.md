@@ -45,13 +45,13 @@
 - An email with no account: "Teacher invite sent", Pending until they sign up and verify
 - Remove that teacher from class — they lose access to the class data
 
-### 2.2 Hand Over a School's Class (school admin)
-- Organization > Classes lists every class at the school with its teacher
-- Hand a class to a teacher at the school, keeping the current one — the new teacher owns it, the old one is a co-teacher, both see all its students, homework and attendance
-- Hand one over with "Keep … as a co-teacher" off — the old teacher no longer sees the class
-- Choose "Someone new" and type an email with no teacher account — refused with a message, nothing changes
+### 2.2 A School's Classes (school admin)
+- Organization > Classes lists every class at the school with its teacher; tapping one lists its students
+- ⋮ > Edit Class: rename it, add and remove a teacher
+- Class Owner: filter, tap a teacher, confirm — back on Edit Class with the new owner; the old one is under Teacher Access and still sees everything
+- Remove the old owner under Teacher Access — they no longer see the class
 - Parents still see all their child's homework and attendance
-- Delete a class at the end of that sheet — it and its records are gone
+- Delete Class at the end — back on the class list, the class and its records gone
 - As a teacher who isn't an admin, open Edit Class on a school's class — no Delete, a note says only the admin can. On a class outside the school, Delete is there
 
 ---
@@ -275,7 +275,8 @@
 - Enter correct password and confirm — loading state shown
 
 ### 12.6 Delete Account — Teacher (Class Owner Only)
-- Teacher owns a school's class: there is no Delete Account button, and Settings names the class to hand over first
+- Teacher owns a school's class: the confirmation says it goes to the school's admin; afterwards the admin owns it with every student and record
+- A school's only admin: must pick the next admin before the red button works; that person then sees the Organization tab and gets their classes
 - Teacher owns 2 classes (neither a school's) with students and is NOT a co-teacher
 - Delete account — both classes and all their students, homework, attendance records are deleted
 - Parent links for all students in those classes are cleaned up (studentIds removed from parent user docs)

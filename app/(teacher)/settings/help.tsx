@@ -64,7 +64,7 @@ const FAQS: Faq[] = [
   {
     question: 'How do I delete my account?',
     answer:
-      'Go to Settings and scroll to Danger Zone at the bottom, then tap Delete Account. Classes you own and their records are permanently deleted, and you are removed as a co-teacher from shared classes.',
+      'Go to Settings and scroll to Danger Zone at the bottom, then tap Delete Account. Your own classes and their records are permanently deleted, and you are removed as a co-teacher from shared classes. Classes that belong to a school go to the school\'s admin. If you are the only admin, you choose the next one first.',
   },
 ];
 

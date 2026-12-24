@@ -16,6 +16,7 @@ const NO_TAB_BAR = new Set([
   'organization/timesheet-export',
   'organization/choose-people',
   'organization/location',
+  'organization/class/[classId]/edit',
   'classes/[classId]/edit',
   'classes/[classId]/students/[studentId]/parents',
   'classes/[classId]/students/[studentId]/edit',

@@ -55,10 +55,12 @@ async function classFor(id: unknown): Promise<{ ref: FirebaseFirestore.DocumentR
   return snap.exists ? { ref: snap.ref, cls: snap.data() as ClassDoc } : null;
 }
 
-/** A class the caller owns. Missing and not-yours read the same. */
-async function ownedClass(uid: string, id: unknown) {
+/** A class whose teachers the caller may change: its owner, or its school's admins. Missing and not-yours read the same. */
+async function managedClass(uid: string, id: unknown) {
   const found = await classFor(id);
-  if (!found || found.cls.teacherId !== uid) throw new HttpsError('permission-denied', 'Only the class owner can do this.');
+  if (!found || !(found.cls.teacherId === uid || (await isOrgAdmin(uid, found.cls.orgId)))) {
+    throw new HttpsError('permission-denied', "Only the class owner or the school's admins can do this.");
+  }
   return found;
 }
 
@@ -108,19 +110,18 @@ async function hint(uid: string, data: FirebaseFirestore.UpdateData<FirebaseFire
 
 export const addCoTeacher = onCall({ region: REGION }, async (request): Promise<{ status: 'accepted' | 'pending' }> => {
   const uid = signedIn(request);
-  const { ref } = await ownedClass(uid, request.data?.classId);
+  const { ref, cls } = await managedClass(uid, request.data?.classId);
   const email = emailOf(request.data?.email);
   if (!EMAIL.test(email)) throw new HttpsError('invalid-argument', 'Enter a valid email.');
-  if (email === emailOf(request.auth?.token.email)) throw new HttpsError('invalid-argument', 'You cannot add yourself as a teacher');
-
   const teacherId = await teacherByEmail(email);
+  if (teacherId === cls.teacherId) throw new HttpsError('already-exists', 'This teacher already owns the class');
   // Records first: the co-teacher's lists fill the moment the class appears.
   if (teacherId) await updateAll(await recordsOf(ref.id), () => ({ invitedTeacherIds: FieldValue.arrayUnion(teacherId) }));
 
   const now = Timestamp.now();
   await db().runTransaction(async (t) => {
     const fresh = (await t.get(ref)).data() as ClassDoc | undefined;
-    if (!fresh || fresh.teacherId !== uid) throw new HttpsError('permission-denied', 'Only the class owner can do this.');
+    if (!fresh || fresh.teacherId !== cls.teacherId) throw new HttpsError('aborted', 'This class just changed. Please try again.');
     if ((fresh.admins ?? []).some((a) => emailOf(a.email) === email)) {
       throw new HttpsError('already-exists', 'This teacher already has access');
     }
@@ -168,52 +169,17 @@ async function dropCoTeachers(ref: FirebaseFirestore.DocumentReference, who: (a:
 }
 
 export const removeCoTeacher = onCall({ region: REGION }, async (request): Promise<{ removed: boolean }> => {
-  const { ref } = await ownedClass(signedIn(request), request.data?.classId);
+  const { ref } = await managedClass(signedIn(request), request.data?.classId);
   const email = emailOf(request.data?.email);
   if (!email) throw new HttpsError('invalid-argument', 'Missing email.');
   return { removed: (await dropCoTeachers(ref, (a) => emailOf(a.email) === email)).length > 0 };
 });
 
 /**
- * Give a school's class to another teacher. Only an admin of that school.
- *
- * To someone at the school (`toUserId`: they teach one of its classes or
- * administer it), or a new teacher by `toEmail`. Everything in the class
- * stays: students, homework, attendance, co-teachers. The teacher it had
- * becomes a co-teacher (`keepPrevious`) or leaves it, and then the records
- * they wrote go to the new teacher, because the rules let a record's
- * `teacherId` read it.
- *
- * The class document changes last but one. Stopped before it, run it again;
- * after it, onTeacherRemoved does what is left.
+ * Make `toId` the owner of a class. Records first, the class last but one:
+ * stopped before it, run it again; after it, onTeacherRemoved does the rest.
  */
-export const transferClass = onCall({ region: REGION }, async (request): Promise<{ status: 'transferred' }> => {
-  const uid = signedIn(request);
-  const found = await classFor(request.data?.classId);
-  if (!found || !(await isOrgAdmin(uid, found.cls.orgId))) {
-    throw new HttpsError('permission-denied', "Only the school's admins can hand over its classes.");
-  }
-  const { ref, cls } = found;
-  const keepPrevious = request.data?.keepPrevious === true;
-
-  const toEmail = emailOf(request.data?.toEmail);
-  let to: string | null = null;
-  if (toEmail) {
-    to = await teacherByEmail(toEmail);
-    if (!to) {
-      throw new HttpsError('not-found', 'No teacher account uses that email. Ask them to sign up in the app as a teacher and verify their email first.');
-    }
-  } else if (typeof request.data?.toUserId === 'string' && request.data.toUserId) {
-    const id: string = request.data.toUserId;
-    if (((await isOrgAdmin(id, cls.orgId)) || (await orgTeacherIds(cls.orgId!)).has(id)) && (await teacherProfile(id))) to = id;
-    if (!to) throw new HttpsError('not-found', "That teacher isn't at this school.");
-  } else {
-    throw new HttpsError('invalid-argument', 'Choose a teacher.');
-  }
-  const from = cls.teacherId;
-  if (to === from) throw new HttpsError('failed-precondition', 'They already teach this class.');
-
-  const toId = to;
+async function giveClass(ref: FirebaseFirestore.DocumentReference, from: string, toId: string, keepPrevious: boolean) {
   const previous = (await db().collection('users').doc(from).get()).data();
   const staying = keepPrevious && !!previous?.email;
   await updateAll(await recordsOf(ref.id), (d) => ({
@@ -256,7 +222,29 @@ export const transferClass = onCall({ region: REGION }, async (request): Promise
   // An invite left over for the new owner would list them as a co-teacher again.
   const old = await db().collection('adminInvites').where('email', '==', newEmail).where('classId', '==', ref.id).get();
   await deleteInChunks(old.docs.map((d) => d.ref));
-  console.log(`transferClass: ${ref.id} from ${from} to ${toId} by ${uid}, previous ${staying ? 'kept' : 'left'}`);
+}
+
+/**
+ * Make another teacher the owner of a school's class. Only an admin of that
+ * school, and only to someone at it (`toUserId`: they teach one of its classes
+ * or administer it). Everything in the class stays, and the teacher it had
+ * becomes a co-teacher; removeCoTeacher takes them off if they are leaving.
+ */
+export const transferClass = onCall({ region: REGION }, async (request): Promise<{ status: 'transferred' }> => {
+  const uid = signedIn(request);
+  const found = await classFor(request.data?.classId);
+  if (!found || !(await isOrgAdmin(uid, found.cls.orgId))) {
+    throw new HttpsError('permission-denied', "Only the school's admins can change who owns its classes.");
+  }
+  const { ref, cls } = found;
+  const to: unknown = request.data?.toUserId;
+  if (typeof to !== 'string' || !to || to.includes('/')) throw new HttpsError('invalid-argument', 'Choose a teacher.');
+  if (to === cls.teacherId) throw new HttpsError('failed-precondition', 'They already own this class.');
+  const atSchool = (await isOrgAdmin(to, cls.orgId)) || (await orgTeacherIds(cls.orgId!)).has(to);
+  if (!atSchool || !(await teacherProfile(to))) throw new HttpsError('not-found', "That teacher isn't at this school.");
+
+  await giveClass(ref, cls.teacherId, to, true);
+  console.log(`transferClass: ${ref.id} from ${cls.teacherId} to ${to} by ${uid}`);
   return { status: 'transferred' };
 });
 
@@ -323,27 +311,105 @@ export async function deleteClassAndRecords(classDoc: FirebaseFirestore.Document
   return { deletedStudents: leaving.length, deletedHomework: homework.size, deletedAttendance: attendance.size };
 }
 
+interface OrgMember {
+  userId: string;
+  email: string;
+  role: 'owner' | 'admin';
+}
+
+const membersOf = (org: FirebaseFirestore.DocumentSnapshot) => (org.data()?.members as OrgMember[] | undefined) ?? [];
+
+/** Those of `uids` who still have a teacher account, in the same order. */
+async function stillTeachers(uids: string[]): Promise<string[]> {
+  if (uids.length === 0) return [];
+  const docs = await db().getAll(...uids.map((id) => db().collection('users').doc(id)));
+  return docs.filter((d) => d.data()?.role === 'teacher').map((d) => d.id);
+}
+
 /**
- * A teacher closing their account: their own classes are deleted, they leave
- * the ones they co-teach, and their profile goes. The app then deletes the
- * sign-in itself. Refused, with nothing changed, while they own a school's
- * class: that is the school's, and its admin hands it over first.
+ * Who a school's class goes to when its teacher leaves: the school's admin,
+ * its owner first. Without one, a co-teacher of the class, then anyone who
+ * teaches there. Null when nobody else is at the school.
+ */
+async function heirOf(cls: ClassDoc, leaving: string): Promise<string | null> {
+  const members = membersOf(await db().collection('organizations').doc(cls.orgId!).get());
+  const inOrder = [
+    ...members.filter((m) => m.role === 'owner').map((m) => m.userId),
+    ...members.map((m) => m.userId),
+    ...teacherIdsOf(cls),
+    ...(await orgTeacherIds(cls.orgId!)),
+  ];
+  return (await stillTeachers([...new Set(inOrder)].filter((id) => id !== leaving)))[0] ?? null;
+}
+
+/**
+ * A teacher closing their account. Their own classes are deleted, they leave
+ * the ones they co-teach, and their profile goes; the app then deletes the
+ * sign-in itself. Never refused because of a class (the stores require that
+ * people can always delete their account): a school's class goes to the
+ * school's admin, with its students and records.
+ *
+ * A school keeps an admin. Its only one names the next in `nextAdmins`
+ * ({orgId: uid}), someone who teaches there; without that nothing changes and
+ * it is refused, unless nobody else is at the school. Safe to run again.
  */
 export const closeTeacherAccount = onCall({ region: REGION, timeoutSeconds: 300 }, async (request): Promise<{ status: 'closed' }> => {
   const uid = signedIn(request);
   const user = (await db().collection('users').doc(uid).get()).data();
   if (user && user.role !== 'teacher') throw new HttpsError('failed-precondition', 'Only teacher accounts use this.');
+  const nextAdmins = (request.data?.nextAdmins ?? {}) as Record<string, unknown>;
 
-  const owned = await db().collection('classes').where('teacherId', '==', uid).get();
-  const schools = owned.docs.filter((d) => d.data().orgId).map((d) => d.data().name as string);
-  if (schools.length > 0) {
-    throw new HttpsError('failed-precondition', `Ask your school's admin to hand over ${schools.join(', ')} first.`, { schoolClasses: schools });
+  // 1. Every school they administer has someone to take over, before anything changes.
+  const orgs = await db().collection('organizations').where('memberUserIds', 'array-contains', uid).get();
+  const plans = await Promise.all(
+    orgs.docs.map(async (org) => {
+      const teachers = await orgTeacherIds(org.id);
+      const others = await stillTeachers(
+        [...new Set([...membersOf(org).map((m) => m.userId), ...teachers])].filter((id) => id !== uid)
+      );
+      const admins = others.filter((id) => membersOf(org).some((m) => m.userId === id));
+      const next = nextAdmins[org.id];
+      if (admins.length === 0 && others.length > 0 && !(typeof next === 'string' && others.includes(next))) {
+        throw needsAdmin(org.data().name, org.id);
+      }
+      // Admins whose accounts are gone, so they don't count as one.
+      const gone = membersOf(org).map((m) => m.userId).filter((id) => !others.includes(id));
+      return { org, others, gone, next: admins.length === 0 && others.length > 0 ? (next as string) : null };
+    })
+  );
+  for (const { org, others, gone, next } of plans) {
+    const nextEmail = next ? emailOf((await db().collection('users').doc(next).get()).data()?.email) : '';
+    await db().runTransaction(async (t) => {
+      const fresh = await t.get(org.ref);
+      const members = membersOf(fresh).filter((m) => m.userId !== uid && !gone.includes(m.userId));
+      if (members.length === 0 && next) members.push({ userId: next, email: nextEmail, role: 'owner' });
+      // The other admin left while this ran.
+      if (members.length === 0 && others.length > 0) throw needsAdmin(org.data().name, org.id);
+      if (members.length > 0 && !members.some((m) => m.role === 'owner')) members[0] = { ...members[0], role: 'owner' };
+      t.update(org.ref, { members, memberUserIds: members.map((m) => m.userId), updatedAt: FieldValue.serverTimestamp() });
+    });
   }
-  for (const d of owned.docs) await deleteClassAndRecords(d);
 
+  // 2. Their classes: a school's to its admin, the rest deleted.
+  const owned = await db().collection('classes').where('teacherId', '==', uid).get();
+  for (const d of owned.docs) {
+    const cls = d.data() as ClassDoc;
+    const heir = cls.orgId ? await heirOf(cls, uid) : null;
+    if (heir) {
+      await giveClass(d.ref, uid, heir, false);
+      console.log(`closeTeacherAccount: ${d.id} from ${uid} to ${heir}`);
+    } else {
+      await deleteClassAndRecords(d);
+    }
+  }
+
+  // 3. What they co-teach, and their profile.
   const coTaught = await db().collection('classes').where('adminUserIds', 'array-contains', uid).get();
   for (const d of coTaught.docs) await dropCoTeachers(d.ref, (a) => a.userId === uid);
 
   await db().collection('users').doc(uid).delete();
   return { status: 'closed' };
 });
+
+const needsAdmin = (name: string, orgId: string) =>
+  new HttpsError('failed-precondition', `You are the only admin of ${name}. Choose who should be its admin next.`, { orgId });

@@ -28,7 +28,7 @@ let db: FirebaseFirestore.Firestore;
 
 type Name =
   | 'addCoTeacher' | 'removeCoTeacher' | 'transferClass' | 'closeTeacherAccount' | 'deleteClassData'
-  | 'getOrgPeople' | 'getParentNames' | 'unlinkStudentParents';
+  | 'getOrgPeople' | 'getClassRoster' | 'getParentNames' | 'unlinkStudentParents';
 type Wrapped = (req: unknown) => Promise<any>;
 const call = (name: Name, uid: string | null, data: object = {}) =>
   (test.wrap(fns[name] as never) as unknown as Wrapped)({ data, auth: uid ? { uid, token: { email: `${uid}@x.co` } } : undefined });
@@ -97,13 +97,21 @@ describe('addCoTeacher', () => {
     expect((await get('classes/c1'))!.adminUserIds).toEqual(['omar', 'cara']);
   });
 
-  it('refuses anyone but the owner, themselves, and someone already there', async () => {
-    for (const uid of ['cara', 'dan', 'head']) {
+  it("refuses other teachers, the owner's own address, and someone already there", async () => {
+    for (const uid of ['cara', 'dan']) {
       expect(await code(call('addCoTeacher', uid, { classId: 'c1', email: 'new@x.co' }))).toBe('permission-denied');
     }
     expect(await code(call('addCoTeacher', null, { classId: 'c1', email: 'new@x.co' }))).toBe('unauthenticated');
-    expect(await code(call('addCoTeacher', 'omar', { classId: 'c1', email: 'omar@x.co' }))).toBe('invalid-argument');
+    expect(await code(call('addCoTeacher', 'omar', { classId: 'c1', email: 'omar@x.co' }))).toBe('already-exists');
     expect(await code(call('addCoTeacher', 'omar', { classId: 'c1', email: 'CARA@x.co' }))).toBe('already-exists');
+    expect(await code(call('addCoTeacher', 'head', { classId: 'solo', email: 'new@x.co' }))).toBe('permission-denied');
+  });
+
+  it("lets the school's admin add a teacher, themselves included", async () => {
+    for (const email of ['new@x.co', 'head@x.co']) {
+      expect(await call('addCoTeacher', 'head', { classId: 'c1', email })).toEqual({ status: 'accepted' });
+    }
+    expect((await get('classes/c1'))!.adminUserIds).toEqual(['omar', 'cara', 'new', 'head']);
   });
 });
 
@@ -125,7 +133,7 @@ describe('removeCoTeacher', () => {
 describe('transferClass', () => {
   it('makes a co-teacher the owner and keeps the old one as co-teacher', async () => {
     const before = (await get('classes/c1'))!;
-    await call('transferClass', 'head', { classId: 'c1', toUserId: 'cara', keepPrevious: true });
+    await call('transferClass', 'head', { classId: 'c1', toUserId: 'cara' });
     await trigger(before);
     const cls = (await get('classes/c1'))!;
     expect(cls.teacherId).toBe('cara');
@@ -140,23 +148,17 @@ describe('transferClass', () => {
     expect((await get('users/cara'))).toMatchObject({ classIds: ['c1'], adminClassIds: [] });
   });
 
-  it('leaves a teacher who has gone with nothing', async () => {
-    const before = (await get('classes/c1'))!;
-    await call('transferClass', 'head', { classId: 'c1', toUserId: 'bilal', keepPrevious: false });
+  it('then lets the admin take the old owner off, who keeps nothing', async () => {
+    let before = (await get('classes/c1'))!;
+    await call('transferClass', 'head', { classId: 'c1', toUserId: 'bilal' });
+    await trigger(before);
+    before = (await get('classes/c1'))!;
+    await call('removeCoTeacher', 'head', { classId: 'c1', email: 'omar@x.co' });
     await trigger(before);
     expect((await get('classes/c1'))!.adminUserIds.sort()).toEqual(['bilal', 'cara']);
     expect(await get('homework/byOmar')).toMatchObject({ teacherId: 'bilal', invitedTeacherIds: ['cara', 'bilal'] });
     expect((await get('attendance/byCara'))!.teacherId).toBe('cara');
     expect((await get('students/s1'))!.invitedTeacherIds.sort()).toEqual(['bilal', 'cara']);
-    expect(await call('closeTeacherAccount', 'omar')).toEqual({ status: 'closed' });
-  });
-
-  it('takes a new teacher by email, only with a verified teacher account', async () => {
-    for (const toEmail of ['nobody@x.co', 'unproven@x.co']) {
-      expect(await code(call('transferClass', 'head', { classId: 'c1', toEmail }))).toBe('not-found');
-    }
-    await call('transferClass', 'head', { classId: 'c1', toEmail: 'new@x.co' });
-    expect((await get('classes/c1'))!.teacherId).toBe('new');
   });
 
   it("is only for the school's admins, their classes, and people at the school", async () => {
@@ -170,11 +172,63 @@ describe('transferClass', () => {
 });
 
 describe('closeTeacherAccount', () => {
-  it("refuses, changing nothing, while they own a school's class", async () => {
-    await db.doc('classes/own').set({ name: 'Own', teacherId: 'omar', admins: [] });
-    expect(await code(call('closeTeacherAccount', 'omar'))).toBe('failed-precondition');
-    expect(await get('classes/own')).toBeDefined();
-    expect(await get('users/omar')).toBeDefined();
+  const members = async () => (await get('organizations/X'))!.members;
+  beforeEach(() => db.doc('organizations/X').update({ members: [{ userId: 'head', email: 'head@x.co', role: 'owner' }] }));
+
+  it("gives a school's class to its admin with everything in it, and deletes their own", async () => {
+    await db.doc('classes/own').set({ name: 'Own', teacherId: 'omar', admins: [], studentCount: 0 });
+    const before = (await get('classes/c1'))!;
+    await call('closeTeacherAccount', 'omar');
+    await trigger(before);
+    expect(await get('classes/c1')).toMatchObject({ teacherId: 'head', orgId: 'X', adminUserIds: ['head', 'cara'] });
+    expect(await get('homework/byOmar')).toMatchObject({ teacherId: 'head', invitedTeacherIds: ['cara', 'head'] });
+    expect((await get('students/s1'))!.teacherId).toBe('head');
+    expect((await get('users/mum'))!.studentIds).toContain('s1');
+    expect(await get('classes/own')).toBeUndefined();
+    expect(await get('users/omar')).toBeUndefined();
+    expect(await call('closeTeacherAccount', 'omar')).toEqual({ status: 'closed' }); // safe to repeat
+  });
+
+  it("changes nothing until a school's only admin names the next, who then gets their classes", async () => {
+    await db.doc('classes/c2').update({ teacherId: 'head', adminUserIds: ['head'] });
+    for (const nextAdmins of [undefined, {}, { X: 'dan' }, { X: 'mum' }, { X: 'head' }]) {
+      expect(await code(call('closeTeacherAccount', 'head', { nextAdmins }))).toBe('failed-precondition');
+    }
+    expect((await get('organizations/X'))!.memberUserIds).toEqual(['head']);
+    expect(await get('users/head')).toBeDefined();
+    await call('closeTeacherAccount', 'head', { nextAdmins: { X: 'cara' } });
+    expect(await members()).toEqual([{ userId: 'cara', email: 'cara@x.co', role: 'owner' }]);
+    expect((await get('organizations/X'))!.memberUserIds).toEqual(['cara']);
+    expect((await get('classes/c2'))!.teacherId).toBe('cara');
+  });
+
+  it('asks nothing when the school has another admin, who becomes its owner', async () => {
+    await db.doc('organizations/X').update({
+      memberUserIds: ['head', 'bilal'], members: [...(await members()), { userId: 'bilal', email: 'bilal@x.co', role: 'admin' }],
+    });
+    await call('closeTeacherAccount', 'head');
+    expect(await members()).toEqual([{ userId: 'bilal', email: 'bilal@x.co', role: 'owner' }]);
+  });
+
+  it("doesn't count an admin whose account is gone", async () => {
+    await db.doc('organizations/X').update({
+      memberUserIds: ['head', 'ghost'], members: [...(await members()), { userId: 'ghost', email: 'ghost@x.co', role: 'admin' }],
+    });
+    expect(await code(call('closeTeacherAccount', 'head'))).toBe('failed-precondition');
+  });
+
+  it('gives the class to a co-teacher when the school has no admin', async () => {
+    await db.doc('organizations/X').update({ members: [], memberUserIds: [] });
+    await call('closeTeacherAccount', 'omar');
+    expect((await get('classes/c1'))!.teacherId).toBe('cara');
+  });
+
+  it('lets the last person at a school go, with its classes', async () => {
+    await db.doc('organizations/Y').set({ name: 'Y', memberUserIds: ['dan'], members: [{ userId: 'dan', email: 'dan@x.co', role: 'owner' }] });
+    await db.doc('classes/solo').update({ orgId: 'Y' });
+    await call('closeTeacherAccount', 'dan');
+    expect(await get('classes/solo')).toBeUndefined();
+    expect((await get('organizations/Y'))!.members).toEqual([]);
   });
 
   it('deletes their own classes and leaves the ones they co-teach', async () => {
@@ -221,6 +275,17 @@ describe('getOrgPeople', () => {
   it('refuses everyone else', async () => {
     expect(await code(call('getOrgPeople', 'omar', { orgId: 'X' }))).toBe('permission-denied');
     expect(await code(call('getOrgPeople', 'head', { orgId: 'nope' }))).toBe('permission-denied');
+  });
+});
+
+describe('getClassRoster', () => {
+  it("gives the school's admins the names in its class, and no one else", async () => {
+    expect(await call('getClassRoster', 'head', { classId: 'c1' })).toEqual({
+      students: [{ id: 's1', firstName: 'A', lastName: 'K', parentCount: 2 }],
+    });
+    expect(await call('getClassRoster', 'head', { classId: 'c2' })).toEqual({ students: [] });
+    for (const uid of ['omar', 'dan', 'mum']) expect(await code(call('getClassRoster', uid, { classId: 'c1' }))).toBe('permission-denied');
+    for (const classId of ['solo', 'gone', undefined]) expect(await code(call('getClassRoster', 'head', { classId }))).toBe('permission-denied');
   });
 });
 

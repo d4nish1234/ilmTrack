@@ -74,20 +74,20 @@ export default function OrganizationScreen() {
         <Divider />
 
         <List.Section>
-          <List.Subheader>Tools</List.Subheader>
+          {/* Keep these rows in alphabetical order by title. */}
+          <List.Item
+            title="Classes"
+            description="Every class, its students and its teachers"
+            left={(props) => <List.Icon {...props} icon="google-classroom" />}
+            right={(props) => <List.Icon {...props} icon="chevron-right" />}
+            onPress={() => router.push('/(teacher)/organization/classes')}
+          />
           <List.Item
             title="Timekeeping"
             description="Shifts and hours for your teachers"
             left={(props) => <List.Icon {...props} icon="timer-outline" />}
             right={(props) => <List.Icon {...props} icon="chevron-right" />}
             onPress={() => router.push('/(teacher)/organization/timekeeping')}
-          />
-          <List.Item
-            title="Classes"
-            description="See every class, or hand one to another teacher"
-            left={(props) => <List.Icon {...props} icon="google-classroom" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => router.push('/(teacher)/organization/classes')}
           />
         </List.Section>
 

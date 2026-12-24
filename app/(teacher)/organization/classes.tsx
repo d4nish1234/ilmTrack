@@ -9,7 +9,7 @@ import { getOrgTeachers, subscribeToOrgClasses } from '../../../src/services/org
 import type { Class } from '../../../src/types';
 import { colors, spacing, typography } from '../../../src/constants/theme';
 
-/** Every class at the organization and who teaches it. Tap one to hand it to another teacher or delete it. */
+/** Every class at the organization and who teaches it. Tap one for its students and Edit Class. */
 export default function OrganizationClassesScreen() {
   const { selectedOrg } = useOrganizations();
   const orgId = selectedOrg?.id;
@@ -52,13 +52,6 @@ export default function OrganizationClassesScreen() {
         data={classes}
         keyExtractor={(c) => c.id}
         ItemSeparatorComponent={Divider}
-        ListHeaderComponent={
-          classes.length > 0 ? (
-            <Text variant={typography.body} style={styles.intro}>
-              Tap a class to hand it to another teacher. Its students, homework and attendance stay with it. You can also delete a class there.
-            </Text>
-          ) : undefined
-        }
         renderItem={({ item }) => (
           <List.Item
             title={item.name}
@@ -67,7 +60,7 @@ export default function OrganizationClassesScreen() {
               `${item.studentCount} student${item.studentCount === 1 ? '' : 's'}`,
             ].join(' · ')}
             right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => router.push({ pathname: '/(teacher)/organization/hand-over', params: { classId: item.id } })}
+            onPress={() => router.push(`/(teacher)/organization/class/${item.id}`)}
           />
         )}
         ListEmptyComponent={

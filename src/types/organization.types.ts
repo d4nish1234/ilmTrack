@@ -2,7 +2,8 @@ import { Timestamp } from 'firebase/firestore';
 
 /**
  * A school or group that owns classes. Created and staffed from ilmtrack-admin
- * (Admin SDK) only — the app reads organizations, it never writes them.
+ * (Admin SDK); the app only reads them. One exception: closeTeacherAccount (a
+ * Cloud Function) takes a leaving admin off and puts the next one on.
  *
  * `members` are the people who *administer* the organization. Its teachers are
  * not listed here: a teacher belongs to an organization by teaching one of its

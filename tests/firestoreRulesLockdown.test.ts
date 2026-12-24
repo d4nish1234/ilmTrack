@@ -75,6 +75,14 @@ describe('classes', () => {
     expect(await size('head', 'orgId', '==', 'X')).toBe(1);
   });
 
+  it("get a new name from their school's admins, who can change nothing else", async () => {
+    await assertSucceeds(updateDoc(doc(as('head'), 'classes/school'), { name: 'New', description: 'D' }));
+    for (const change of [{ teacherId: 'head' }, { adminUserIds: ['head'] }, { orgId: 'Y' }, { studentCount: 9 }]) {
+      await assertFails(updateDoc(doc(as('head'), 'classes/school'), change));
+    }
+    await assertFails(updateDoc(doc(as('head'), 'classes/own'), { name: 'New' }));
+  });
+
   it('change name by their teachers, but owner and co-teachers only by a function', async () => {
     await assertSucceeds(updateDoc(doc(as('owner'), 'classes/own'), { name: 'New' }));
     await assertSucceeds(updateDoc(doc(as('co'), 'classes/own'), { studentCount: 2 }));

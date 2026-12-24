@@ -134,15 +134,12 @@ export async function removeAdmin(classId: string, email: string): Promise<void>
   await httpsCallable<{ classId: string; email: string }, { removed: boolean }>(functions, 'removeCoTeacher')({ classId, email });
 }
 
-/** Who a school's class goes to: someone at the school, or a new teacher by email. */
-export type NewOwner = { toUserId: string } | { toEmail: string };
-
-/** Hand a school's class to another teacher. Only the school's admins may. */
-export async function transferClass(classId: string, to: NewOwner, keepPrevious: boolean): Promise<void> {
-  await httpsCallable<{ classId: string; keepPrevious: boolean } & NewOwner, { status: 'transferred' }>(
-    functions,
-    'transferClass'
-  )({ classId, keepPrevious, ...to });
+/** Make someone else at the school the owner of its class. Only the school's admins may. */
+export async function transferClass(classId: string, toUserId: string): Promise<void> {
+  await httpsCallable<{ classId: string; toUserId: string }, { status: 'transferred' }>(functions, 'transferClass')({
+    classId,
+    toUserId,
+  });
 }
 
 /**
@@ -163,8 +160,13 @@ export function subscribeToCoTaughtClasses(
   );
 }
 
-/** Everything a closing teacher account leaves in the database; the sign-in itself is deleted by AuthContext. */
-export async function closeTeacherAccount(): Promise<void> {
+/**
+ * Everything a closing teacher account leaves in the database; the sign-in
+ * itself is deleted by AuthContext. A school's classes go to its admin.
+ * `nextAdmins` ({orgId: uid}) names the next admin of each school they are the
+ * only admin of.
+ */
+export async function closeTeacherAccount(nextAdmins: Record<string, string>): Promise<void> {
   // Large classes take a while; the default gives up after 70 seconds.
-  await httpsCallable(functions, 'closeTeacherAccount', { timeout: 300_000 })({});
+  await httpsCallable(functions, 'closeTeacherAccount', { timeout: 300_000 })({ nextAdmins });
 }

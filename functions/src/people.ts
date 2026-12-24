@@ -61,6 +61,36 @@ export const getOrgPeople = onCall({ region: REGION }, async (request): Promise<
   return { people: await profiles([...new Set(wanted)]) };
 });
 
+export interface RosterStudent {
+  id: string;
+  firstName: string;
+  lastName: string;
+  parentCount: number;
+}
+
+/** Who is in one of the school's classes, for its admins: names only, by last name. Not the students' records. */
+export const getClassRoster = onCall({ region: REGION }, async (request): Promise<{ students: RosterStudent[] }> => {
+  const uid = signedIn(request);
+  const classId = request.data?.classId;
+  const cls = typeof classId === 'string' && classId && !classId.includes('/')
+    ? (await db().collection('classes').doc(classId).get()).data()
+    : undefined;
+  if (!cls || !(await isOrgAdmin(uid, cls.orgId))) throw new HttpsError('permission-denied', "Only the school's admins can see this.");
+
+  const enrolled = await db().collection('enrollments').where('classId', '==', classId).where('active', '==', true).get();
+  const ids = [...new Set(enrolled.docs.map((d) => d.data().studentId as string))];
+  const docs = ids.length > 0 ? await db().getAll(...ids.map((id) => db().collection('students').doc(id))) : [];
+  const students = docs
+    .filter((d) => d.exists)
+    .map((d) => ({
+      id: d.id,
+      firstName: d.get('firstName') ?? '',
+      lastName: d.get('lastName') ?? '',
+      parentCount: ((d.get('parents') as unknown[] | undefined) ?? []).length,
+    }));
+  return { students: students.sort((a, b) => `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`)) };
+});
+
 /** The student and whether the caller teaches them. Missing and not-yours read the same. */
 async function taughtStudent(uid: string, studentId: unknown) {
   const snap =

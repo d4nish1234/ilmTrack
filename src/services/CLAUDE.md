@@ -9,8 +9,8 @@ Firestore CRUD operations. One file per collection. All list queries include `te
 - `updateClass(classId, data)` / `deleteClass(classId)` — delete also deletes the class's records and the students who aren't in another class
 - `decrementStudentCount(classId)` — after a removal; adding sets the count on the server
 - `addAdmin(classId, email)` / `removeAdmin(classId, email)` — the callables `addCoTeacher` and `removeCoTeacher`; adding returns `accepted` or `pending`
-- `transferClass(classId, {toUserId} | {toEmail}, keepPrevious)` — a school's admin hands its class to another teacher
-- `closeTeacherAccount()` — a teacher's classes, co-teaching and profile, before the sign-in is deleted; refused while they own a school's class
+- `transferClass(classId, toUserId)` — a school's admin makes another teacher the owner; the old one stays as a co-teacher
+- `closeTeacherAccount(nextAdmins)` — a teacher's classes, co-teaching and profile, before the sign-in is deleted; a school's classes go to its admin
 - `subscribeToCoTaughtClasses(uid, ...)` — `where('adminUserIds', 'array-contains', uid)`, never from `users.adminClassIds`
 
 Show a callable's refusal with `serverMessage(err, fallback)` (`utils/serverError.ts`): the functions word theirs to be shown.
@@ -49,6 +49,7 @@ Read-only; organizations are written by ilmtrack-admin.
 - `orgTeacherIds(classes)` — owners + co-teachers of the given classes (pure helper)
 - `subscribeToOrgClasses(orgId, ...)` — the school's classes, live, by name
 - `getOrgTeachers(orgId, alsoInclude)` — its classes, and those teachers' names from the `getOrgPeople` callable
+- `getClassRoster(classId)` — the names in one of the school's classes, for its admins
 - `getPeople(orgId, uids)` — just those people (no classes query), `classNames` empty; for adding people to a list already loaded with `getOrgTeachers` (the Timekeeping screen, when a week brings in someone new)
 
 ## timekeeping.service.ts

@@ -355,6 +355,11 @@ service cloud.firestore {
           request.resource.data.admins == resource.data.admins &&
           request.resource.data.adminUserIds == resource.data.adminUserIds
         )
+        // Its school's admins: the name and description.
+        || (
+          isOrgAdmin(resource.data.get('orgId', null)) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'updatedAt'])
+        )
       );
       // A school's class is deleted by its admins, through deleteClassData.
       allow delete: if isAuthenticated() &&

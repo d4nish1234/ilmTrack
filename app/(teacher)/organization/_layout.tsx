@@ -55,6 +55,24 @@ export default function OrganizationLayout() {
         }}
       />
       <Stack.Screen
+        name="class/[classId]/index"
+        options={{
+          title: 'Class',
+        }}
+      />
+      <Stack.Screen
+        name="class/[classId]/edit"
+        options={{
+          title: 'Edit Class',
+        }}
+      />
+      <Stack.Screen
+        name="class/[classId]/choose-owner"
+        options={{
+          title: 'Class Owner',
+        }}
+      />
+      <Stack.Screen
         name="choose-people"
         options={{
           title: 'Choose People',
@@ -72,14 +90,6 @@ export default function OrganizationLayout() {
         options={{
           title: 'Shift',
           // Dragged down to close; unsaved changes still ask (sheetOptions).
-          ...sheetOptions,
-          ...headerButtons({ right: () => <HeaderClose /> }),
-        }}
-      />
-      <Stack.Screen
-        name="hand-over"
-        options={{
-          title: 'Hand Over Class',
           ...sheetOptions,
           ...headerButtons({ right: () => <HeaderClose /> }),
         }}
