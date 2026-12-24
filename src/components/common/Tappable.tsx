@@ -20,7 +20,7 @@ export function Tappable({ style, disabled, accessibilityRole = 'button', ...pro
       {...props}
       disabled={disabled}
       accessibilityRole={accessibilityRole}
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, checked: props['aria-checked'] }}
       style={({ pressed }) => [style, pressed && { opacity: PRESSED_OPACITY }]}
     />
   );

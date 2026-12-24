@@ -27,7 +27,7 @@ import type {
   TimekeepingLocation,
 } from '../../../src/types';
 import { errorMessage, formatDuration, shiftMinutes, todayIn } from '../../../src/utils/timekeeping';
-import { peopleSummary } from '../../../src/utils/peoplePicker';
+import { peopleSummary, toPickable } from '../../../src/utils/peoplePicker';
 import {
   TEMPLATE_SLOTS_MAX,
   WEEKDAYS,
@@ -271,10 +271,7 @@ export default function ScheduleTemplateScreen() {
   // the organization, so they can be taken off it.
   const known = new Set(teachers.map((t) => t.uid));
   const people = [
-    ...teachers.map((t) => ({
-      uid: t.uid,
-      name: `${t.firstName} ${t.lastName}`,
-    })),
+    ...teachers.map(toPickable),
     ...draft.teacherIds.filter((uid) => !known.has(uid)).map((uid) => ({ uid, name: nameOf(uid) })),
   ];
   // The picker's answer arrives after this render, so it builds on whatever

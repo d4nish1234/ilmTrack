@@ -13,7 +13,7 @@ import { DateField } from '../../../src/components/timekeeping/DateField';
 import { openPeoplePicker } from '../../../src/components/timekeeping/peoplePicker';
 import type { OrgTeacher, Shift, TimeEntry, TimekeepingSettings } from '../../../src/types';
 import { endAfterStartMoves } from '../../../src/utils/scheduleTemplates';
-import { peopleSummary, type PickablePerson } from '../../../src/utils/peoplePicker';
+import { peopleSummary, toPickable, type PickablePerson } from '../../../src/utils/peoplePicker';
 import { todayIn } from '../../../src/utils/timekeeping';
 import { timesheetRows } from '../../../src/utils/timesheet';
 import {
@@ -98,7 +98,7 @@ export default function TimesheetExportScreen() {
         if (cancelled) return;
         const sorted = [...all].sort(byName);
         setTeachers(sorted);
-        const list = sorted.map((t) => ({ uid: t.uid, name: fullName(t) }));
+        const list = sorted.map(toPickable);
         // Opened from the week of someone no longer in a class: still choosable.
         if (teacherId && !list.some((p) => p.uid === teacherId)) {
           list.push({ uid: teacherId, name: name || 'Former member' });

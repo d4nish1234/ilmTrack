@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { RadioButton } from 'react-native-paper';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
 import { useClasses } from '../../../src/hooks/useClasses';
 import { getOrgTeachers } from '../../../src/services/organization.service';
+import { toPickable } from '../../../src/utils/peoplePicker';
+import { PersonRow } from '../../../src/components/common';
 import type { Class, OrgTeacher } from '../../../src/types';
 import { DeleteList, DeleteNote, SettingsScreen } from '../../../src/components/settings/SettingsScreen';
 
@@ -63,21 +63,16 @@ export default function TeacherSettingsScreen() {
           {onlyAdminOf.map((org) => (
             <React.Fragment key={org.id}>
               <DeleteNote>You are the only admin of {org.name}. Who should be its admin next?</DeleteNote>
-              <RadioButton.Group
-                value={nextAdmins[org.id] ?? ''}
-                onValueChange={(next) => setNextAdmins((all) => ({ ...all, [org.id]: next }))}
-              >
-                {others[org.id].map((p) => (
-                  <RadioButton.Item
-                    key={p.uid}
-                    mode="android"
-                    position="leading"
-                    label={`${p.firstName} ${p.lastName}`.trim()}
-                    labelStyle={styles.name}
-                    value={p.uid}
-                  />
-                ))}
-              </RadioButton.Group>
+              {others[org.id].map(toPickable).map((p) => (
+                <PersonRow
+                  key={p.uid}
+                  pick="one"
+                  name={p.name}
+                  email={p.email}
+                  selected={nextAdmins[org.id] === p.uid}
+                  onPress={() => setNextAdmins((all) => ({ ...all, [org.id]: p.uid }))}
+                />
+              ))}
             </React.Fragment>
           ))}
           <DeleteList
@@ -98,9 +93,3 @@ export default function TeacherSettingsScreen() {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  name: {
-    textAlign: 'left',
-  },
-});

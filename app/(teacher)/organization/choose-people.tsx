@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Checkbox, Divider, Text } from 'react-native-paper';
+import { Divider, Text } from 'react-native-paper';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, SearchField, SheetFooter } from '../../../src/components/common';
+import { Button, PersonRow, SearchField, SheetFooter } from '../../../src/components/common';
 import { peoplePickerRequest } from '../../../src/components/timekeeping/peoplePicker';
 import { filterPeople, pickResult } from '../../../src/utils/peoplePicker';
 import { colors, spacing, typography } from '../../../src/constants/theme';
@@ -67,7 +67,7 @@ export default function ChoosePeopleScreen() {
         </View>
         {people.length > 1 && (
           <SearchField
-            placeholder="Filter by name"
+            placeholder="Filter by name or email"
             value={search}
             onChangeText={setSearch}
             style={styles.search}
@@ -81,12 +81,12 @@ export default function ChoosePeopleScreen() {
           ItemSeparatorComponent={Divider}
           keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => (
-            <Checkbox.Item
-              label={item.name}
-              status={ticked.has(item.uid) ? 'checked' : 'unchecked'}
+            <PersonRow
+              pick="many"
+              name={item.name}
+              email={item.email}
+              selected={ticked.has(item.uid)}
               onPress={() => toggle(item.uid)}
-              position="leading"
-              labelStyle={styles.label}
             />
           )}
           ListEmptyComponent={
@@ -129,9 +129,6 @@ const styles = StyleSheet.create({
   },
   keyboard: {
     flex: 1,
-  },
-  label: {
-    textAlign: 'left',
   },
   empty: {
     color: colors.textSecondary,

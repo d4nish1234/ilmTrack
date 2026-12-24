@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { filterPeople, peopleSummary, pickResult } from '../src/utils/peoplePicker';
+import { filterPeople, peopleSummary, pickResult, toPickable } from '../src/utils/peoplePicker';
 
 const people = [
   { uid: 'a', name: 'Aisha Khan' },
@@ -42,5 +42,18 @@ describe('filterPeople', () => {
   it('matches any part of the name, ignoring case and spaces around', () => {
     expect(filterPeople(people, '  ali ').map((p) => p.uid)).toEqual(['b', 'c']);
     expect(filterPeople(people, '')).toBe(people);
+  });
+
+  it('matches the email too, for those who have one', () => {
+    const withEmail = [...people, { uid: 'd', name: 'Omar Ali', email: 'Omar.Second@example.com' }];
+    expect(filterPeople(withEmail, 'second@').map((p) => p.uid)).toEqual(['d']);
+  });
+});
+
+describe('toPickable', () => {
+  it('uses the name, or the email for someone without one', () => {
+    const sara = { uid: 'c', firstName: 'Sara', lastName: 'Malik', email: 'sara@example.com' };
+    expect(toPickable(sara)).toEqual({ uid: 'c', name: 'Sara Malik', email: 'sara@example.com' });
+    expect(toPickable({ ...sara, firstName: '', lastName: '' }).name).toBe('sara@example.com');
   });
 });

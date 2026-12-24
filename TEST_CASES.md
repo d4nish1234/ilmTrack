@@ -48,7 +48,7 @@
 ### 2.2 A School's Classes (school admin)
 - Organization > Classes lists every class at the school with its teacher; tapping one lists its students
 - ⋮ > Edit Class: rename it, add and remove a teacher
-- Class Owner: filter, tap a teacher, confirm — back on Edit Class with the new owner; the old one is under Teacher Access and still sees everything
+- Class Owner: each teacher shows their email under the name; filter by either, tap a teacher, confirm — back on Edit Class with the new owner; the old one is under Teacher Access and still sees everything
 - Remove the old owner under Teacher Access — they no longer see the class
 - Parents still see all their child's homework and attendance
 - Delete Class at the end — back on the class list, the class and its records gone

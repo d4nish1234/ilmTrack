@@ -7,6 +7,13 @@
 export interface PickablePerson {
   uid: string;
   name: string;
+  /** Missing for someone who has left. */
+  email?: string;
+}
+
+/** Someone as the lists show them; by their email when they have no name. */
+export function toPickable(p: { uid: string; firstName: string; lastName: string; email: string }): PickablePerson {
+  return { uid: p.uid, name: `${p.firstName} ${p.lastName}`.trim() || p.email, email: p.email };
 }
 
 /**
@@ -34,7 +41,8 @@ export function pickResult(people: PickablePerson[], ticked: Set<string>, everyo
   return everyoneOption && people.length > 0 && chosen.length === people.length ? null : chosen;
 }
 
+/** By any part of the name or the email. */
 export function filterPeople(people: PickablePerson[], search: string): PickablePerson[] {
   const query = search.trim().toLowerCase();
-  return query ? people.filter((p) => p.name.toLowerCase().includes(query)) : people;
+  return query ? people.filter((p) => `${p.name}\n${p.email ?? ''}`.toLowerCase().includes(query)) : people;
 }

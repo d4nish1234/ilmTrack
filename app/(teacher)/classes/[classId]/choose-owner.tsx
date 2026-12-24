@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, FlatList, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Divider, RadioButton, Text } from 'react-native-paper';
+import { Divider, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppSnackbar, LoadingSpinner, SearchField } from '../../../../src/components/common';
+import { AppSnackbar, LoadingSpinner, PersonRow, SearchField } from '../../../../src/components/common';
 import { getClass, transferClass } from '../../../../src/services/class.service';
 import { getOrgTeachers } from '../../../../src/services/organization.service';
 import { useOrganizations } from '../../../../src/contexts/OrganizationContext';
 import type { Class } from '../../../../src/types';
-import { filterPeople, type PickablePerson } from '../../../../src/utils/peoplePicker';
+import { filterPeople, toPickable, type PickablePerson } from '../../../../src/utils/peoplePicker';
 import { serverMessage } from '../../../../src/utils/serverError';
 import { colors, spacing, typography } from '../../../../src/constants/theme';
 
@@ -33,11 +33,7 @@ export default function ChooseOwnerScreen() {
       const admins = organizations.find((o) => o.id === found.orgId)?.memberUserIds ?? [];
       const all = await getOrgTeachers(found.orgId, admins);
       setCls(found);
-      setPeople(
-        all
-          .map((p) => ({ uid: p.uid, name: `${p.firstName} ${p.lastName}`.trim() || p.email }))
-          .sort((a, b) => a.name.localeCompare(b.name))
-      );
+      setPeople(all.map(toPickable).sort((a, b) => a.name.localeCompare(b.name)));
     };
     load().catch((err) => {
       console.error('Error loading teachers:', err);
@@ -76,7 +72,7 @@ export default function ChooseOwnerScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <SearchField
-        placeholder="Filter by name"
+        placeholder="Filter by name or email"
         value={search}
         onChangeText={setSearch}
         style={styles.search}
@@ -90,13 +86,11 @@ export default function ChooseOwnerScreen() {
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         renderItem={({ item }) => (
-          <RadioButton.Item
-            mode="android"
-            position="leading"
-            label={item.name}
-            labelStyle={styles.label}
-            value={item.uid}
-            status={item.uid === cls?.teacherId ? 'checked' : 'unchecked'}
+          <PersonRow
+            pick="one"
+            name={item.name}
+            email={item.email}
+            selected={item.uid === cls?.teacherId}
             onPress={() => choose(item)}
           />
         )}
@@ -124,9 +118,6 @@ const styles = StyleSheet.create({
   search: {
     margin: spacing.lg,
     marginBottom: spacing.sm,
-  },
-  label: {
-    textAlign: 'left',
   },
   note: {
     color: colors.textSecondary,
