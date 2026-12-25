@@ -255,14 +255,14 @@ firebase deploy --only functions
 You can run the app against local Firebase emulators, loaded with a made-up demo school, instead of production. Useful for testing, demos and screen recordings.
 
 ```bash
-npm run emulators     # Terminal 1: Auth, Firestore and Functions, on project demo-ilmtrack
-npm run seed          # Terminal 2: wipe local data and load the demo school
-npm run start         # the app, connected to the emulators
+npm run emulators        # Terminal 1: Auth, Firestore and Functions, on project demo-ilmtrack
+npm run emulators:seed   # Terminal 2: wipe local data and load the demo school
+npm run start:local      # the app, connected to the emulators
 ```
 
 Sign in as any demo account, for example `yusuf.rahman@example.com` (teacher) or `omar.ahmed@example.com` (parent). A second school has easy-to-remember logins: `orgadmin@example.com` (org admin), `teacher@example.com`, `teacher1@example.com` and `parent@example.com`. Every password is `demo1234`, and the seed prints the full list. The emulator UI (Firestore browser, Auth users, function logs) is at `http://127.0.0.1:4200`.
 
-**Your `.env` does not change.** `npm run start` sets `EXPO_PUBLIC_USE_EMULATOR` and the project id on the command line. Do not put `EXPO_PUBLIC_USE_EMULATOR=true` in `.env` or `eas.json`: a build that carries it would point every user at `127.0.0.1`.
+**Your `.env` does not change.** `npm run start:local` sets `EXPO_PUBLIC_USE_EMULATOR` and the project id on the command line. Do not put `EXPO_PUBLIC_USE_EMULATOR=true` in `.env` or `eas.json`: a build that carries it would point every user at `127.0.0.1`.
 
 **No real email.** `functions/.env.local` (gitignored, local only) blanks the Resend key for the emulator. `npm run emulators` refuses to start without it. If it is missing, create it with:
 
@@ -272,7 +272,7 @@ RESEND_FROM_EMAIL=
 ADMIN_EMAIL=
 ```
 
-> **Physical device:** find your machine's LAN IP with `ifconfig | grep "inet "` and run `EXPO_PUBLIC_EMULATOR_HOST=<that IP> npm run start`.
+> **Physical device:** find your machine's LAN IP with `ifconfig | grep "inet "` and run `EXPO_PUBLIC_EMULATOR_HOST=<that IP> npm run start:local`.
 
 > **Back to production:** stop Metro and run `npm run start:prod`. It clears Metro's cache, which drops the emulator settings. `npm run ios` and `npm run android` also use production when they start Metro themselves.
 
@@ -304,7 +304,7 @@ npx vitest run tests/reportUtils.test.ts tests/authErrors.test.ts tests/studentS
 
 ```bash
 # Start the app on local demo data (needs npm run emulators)
-npm run start
+npm run start:local
 
 # Start the app on production data
 npm run start:prod

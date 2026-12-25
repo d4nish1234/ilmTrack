@@ -483,10 +483,10 @@ a made-up demo school, for development, demos and screen recordings.
 ilmtrack-admin connects to the same emulators (`npm run dev:local` there).
 
 ```bash
-npm run emulators     # terminal 1. Emulator UI: http://127.0.0.1:4200
-npm run seed          # wipe the local data and load the demo school
-npm run start         # the app, connected to the emulators (Metro on 8082)
-npm run start:prod    # the app on production data (Metro on 8082)
+npm run emulators        # terminal 1. Emulator UI: http://127.0.0.1:4200
+npm run emulators:seed   # wipe the local data and load the demo school
+npm run start:local      # the app, connected to the emulators (Metro on 8082)
+npm run start:prod       # the app on production data (Metro on 8082)
 ```
 
 - **Own ports, so other projects' emulators can run alongside:** Auth 9299,
@@ -500,7 +500,7 @@ npm run start:prod    # the app on production data (Metro on 8082)
 - **A second set beside the usual one** (for UI testing while `npm run
   emulators` is in use): start it from a copy of `firebase.json` with other
   ports, and seed it with `SEED_FIRESTORE_PORT=8380 SEED_AUTH_PORT=9699 npm run
-  seed`. Don't copy the seed script.
+  emulators:seed`. Don't copy the seed script.
 - **Project `demo-ilmtrack`, never production.** `.firebaserc` defaults to
   production, so `scripts/emulators.sh` always passes `--project
   demo-ilmtrack`. A `demo-` project has no cloud side: anything not emulated
@@ -512,12 +512,12 @@ npm run start:prod    # the app on production data (Metro on 8082)
   returns early when the key is empty. `firebase deploy` never reads
   `.env.local`. `emulators.sh` refuses to start if the file is missing. Never
   create `functions/.secret.local` with a real key: the emulator would use it.
-- **`npm run start` sets the emulator flag and project id on the command line**,
+- **`npm run start:local` sets the emulator flag and project id on the command line**,
   not in `.env`. Expo never overrides a variable already set, and EAS builds
   take theirs from `eas.json`/EAS secrets (local `.env` is gitignored, so it is
   not uploaded either). Never put `EXPO_PUBLIC_USE_EMULATOR` in `.env` or
   `eas.json`: a build carrying it would point every user at `127.0.0.1`.
-  Metro caches inlined env values, so `npm run start` passes `--clear`, and so does
+  Metro caches inlined env values, so `npm run start:local` passes `--clear`, and so does
   `npm run start:prod`. `npm run ios`/`android` use production when they start
   Metro themselves.
 - **Demo accounts**, all password `demo1234`, all on `example.com`:
@@ -533,7 +533,7 @@ npm run start:prod    # the app on production data (Metro on 8082)
   location is the iOS Simulator's default (Features > Location > Apple), so
   Start shift passes the location check there.
 - **A physical phone** needs your Mac's LAN IP: run with
-  `EXPO_PUBLIC_EMULATOR_HOST=192.168.x.x npm run start`. `firebase.json`
+  `EXPO_PUBLIC_EMULATOR_HOST=192.168.x.x npm run start:local`. `firebase.json`
   already binds the emulators to `0.0.0.0`.
 - **The seed writes fixtures, not features.** It writes documents in the
   shapes the app and functions produce; everything you do afterwards runs

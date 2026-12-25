@@ -23,7 +23,7 @@ const auth = initializeAuth(app, {
 const firestore = getFirestore(app);
 const functions = getFunctions(app);
 
-// `npm run start` sets EXPO_PUBLIC_USE_EMULATOR=true to connect to the local
+// `npm run start:local` sets EXPO_PUBLIC_USE_EMULATOR=true to connect to the local
 // Firebase emulators (`npm run emulators`). Never set it in .env or eas.json.
 if (process.env.EXPO_PUBLIC_USE_EMULATOR === 'true') {
   // The Android emulator reaches the Mac as 10.0.2.2. A physical device needs

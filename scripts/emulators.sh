@@ -2,15 +2,15 @@
 # Local Firebase: Auth, Firestore and Cloud Functions, with this repo's rules.
 #
 #   npm run emulators       then, in another terminal:
-#   npm run seed            load the demo school
-#   npm run start           the app, connected to these emulators
+#   npm run emulators:seed  load the demo school
+#   npm run start:local     the app, connected to these emulators
 #
 # Always project "demo-ilmtrack", never the .firebaserc default (production).
 # A demo- project has no cloud side, so anything not emulated fails instead of
 # reaching prod. Email is blanked by functions/.env.local (see that file).
 #
 # Data is saved to .emulator-data/ when you stop with Ctrl+C, and loaded again
-# on the next start. `npm run seed` resets it.
+# on the next start. `npm run emulators:seed` resets it.
 set -e
 cd "$(dirname "$0")/.."
 
