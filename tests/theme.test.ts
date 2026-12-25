@@ -46,4 +46,9 @@ describe('the theme is the only place for the look', () => {
   it("uses the shared components: Tappable, not TouchableOpacity; the shared Button, not Paper's", () => {
     expect(offenders(/<TouchableOpacity|import \{[^}]*\bButton\b[^}]*\} from 'react-native-paper'/)).toEqual([]);
   });
+
+  it('shows a stored status only through StatusLabel or statusText', () => {
+    // Printed as stored, a parent is "accepted" and attendance is lower case.
+    expect(offenders(/^\s*\{[\w.?]*\.(status|inviteStatus)\}\s*$/)).toEqual([]);
+  });
 });

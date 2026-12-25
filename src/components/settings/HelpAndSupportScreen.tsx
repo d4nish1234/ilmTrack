@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, ScrollView, Linking, Alert } from 'react-native';
+import { StyleSheet, View, ScrollView, Linking, Alert, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { Text, List, Card, Divider } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,12 +29,14 @@ interface HelpAndSupportScreenProps {
 
 /**
  * Settings → Help & Support, shared by teachers and parents: a numbered
- * getting-started guide, FAQs, email support, and the app version. Each
- * role's route passes its own words.
+ * getting-started guide, FAQs, and email support. Each role's route passes
+ * its own words.
  */
 export function HelpAndSupportScreen({ guideTitle, steps, faqs, supportText }: HelpAndSupportScreenProps) {
   const handleEmailSupport = async () => {
-    const url = `mailto:${SUPPORT_EMAIL}?subject=ilmTrack%20Support%20Request`;
+    // The version goes along, so nobody has to ask which one they have.
+    const body = encodeURIComponent(`\n\n\nilmTrack v${Constants.expoConfig?.version ?? ''} (${Platform.OS} ${Platform.Version})`);
+    const url = `mailto:${SUPPORT_EMAIL}?subject=ilmTrack%20Support%20Request&body=${body}`;
     if (await Linking.canOpenURL(url)) {
       Linking.openURL(url);
     } else {
@@ -115,12 +117,6 @@ export function HelpAndSupportScreen({ guideTitle, steps, faqs, supportText }: H
               />
             </Card.Content>
           </Card>
-
-          <View style={styles.appInfo}>
-            <Text variant={typography.caption} style={styles.appVersion}>
-              ilmTrack v{Constants.expoConfig?.version ?? ''}
-            </Text>
-          </View>
         </ScrollView>
       </SafeAreaView>
     </>
@@ -201,13 +197,5 @@ const styles = StyleSheet.create({
   },
   contactItem: {
     paddingLeft: 0,
-  },
-  appInfo: {
-    alignItems: 'center',
-    marginTop: spacing.xl,
-    marginBottom: spacing.lg,
-  },
-  appVersion: {
-    color: colors.textDisabled,
   },
 });

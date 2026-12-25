@@ -181,10 +181,11 @@ export interface PaginatedResult<T> {
 
 // Teacher (owner or invited): query by invitedTeacherIds array-contains
 // This shows ALL the class's homework for a student regardless of which teacher created it
+// `teacherUid` null: an admin of the class's school, who may read it without teaching it.
 export function subscribeToHomeworkAsTeacher(
   studentId: string,
   classId: string,
-  teacherUid: string,
+  teacherUid: string | null,
   onUpdate: (homework: Homework[]) => void,
   onError: (error: Error) => void
 ): () => void {
@@ -192,7 +193,7 @@ export function subscribeToHomeworkAsTeacher(
     homeworkRef,
     where('studentId', '==', studentId),
     where('classId', '==', classId),
-    where('invitedTeacherIds', 'array-contains', teacherUid)
+    ...(teacherUid ? [where('invitedTeacherIds', 'array-contains', teacherUid)] : [])
   );
 
   return onSnapshot(
@@ -216,7 +217,7 @@ export function subscribeToHomeworkAsTeacher(
 export async function getHomeworkPaginatedAsTeacher(
   studentId: string,
   classId: string,
-  teacherUid: string,
+  teacherUid: string | null,
   pageSize: number = 10,
   lastDoc?: QueryDocumentSnapshot<DocumentData> | null
 ): Promise<PaginatedResult<Homework>> {
@@ -224,7 +225,7 @@ export async function getHomeworkPaginatedAsTeacher(
     homeworkRef,
     where('studentId', '==', studentId),
     where('classId', '==', classId),
-    where('invitedTeacherIds', 'array-contains', teacherUid)
+    ...(teacherUid ? [where('invitedTeacherIds', 'array-contains', teacherUid)] : [])
   );
   const snapshot = await getDocs(q);
 

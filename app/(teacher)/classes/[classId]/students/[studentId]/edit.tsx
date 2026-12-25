@@ -1,21 +1,41 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   StyleSheet,
   View,
   ScrollView,
   Alert,
 } from 'react-native';
-import { Text, Divider } from 'react-native-paper';
-import { router, useLocalSearchParams, Stack } from 'expo-router';
+import { Text } from 'react-native-paper';
+import { router, Stack, useFocusEffect, type Href } from 'expo-router';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getStudent, updateStudent, removeStudentFromClass } from '../../../../../../src/services/student.service';
-import { Button, Input, LoadingSpinner, AppSnackbar, SheetFooter, headerButtons, useFinish, useUnsavedChanges } from '../../../../../../src/components/common';
-import { Student } from '../../../../../../src/types';
-import { colors, fontWeight, radius, spacing, typography } from '../../../../../../src/constants/theme';
+import {
+  getStudentProfile,
+  removeStudentFromClass,
+  updateStudentName,
+  type StudentProfile,
+} from '../../../../../../src/services/student.service';
+import { serverMessage } from '../../../../../../src/utils/serverError';
+import { useStudentRoute } from '../../../../../../src/hooks/useStudentRoute';
+import {
+  AppSnackbar,
+  Button,
+  CardAddRow,
+  CardNote,
+  CardRow,
+  Input,
+  LoadingSpinner,
+  SectionCard,
+  SheetFooter,
+  StatusLabel,
+  headerButtons,
+  useFinish,
+  useUnsavedChanges,
+} from '../../../../../../src/components/common';
+import { colors, spacing } from '../../../../../../src/constants/theme';
 
 const schema = yup.object({
   firstName: yup.string().trim().required('First name is required'),
@@ -27,15 +47,14 @@ type FormData = yup.InferType<typeof schema>;
 /**
  * Edit Student, an edit screen (see "Edit screens" in app/(teacher)/CLAUDE.md):
  * no tab bar, Save pinned to the bottom and enabled once something changed, no
- * Cancel (back asks first), and back after a save. Remove from Class is at the
- * end of the form.
+ * Cancel (back asks first), and back after a save. Save is for the name;
+ * parents are added and changed one at a time in a sheet (parent.tsx), which
+ * saves by itself. Remove from Class is at the end. For the class's teachers
+ * and, from the Organization tab, the school's admins.
  */
 export default function EditStudentScreen() {
-  const { classId, studentId } = useLocalSearchParams<{
-    classId: string;
-    studentId: string;
-  }>();
-  const [student, setStudent] = useState<Student | null>(null);
+  const { classId, studentId, asOrgAdmin, classPath, studentPath } = useStudentRoute();
+  const [student, setStudent] = useState<StudentProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -46,8 +65,12 @@ export default function EditStudentScreen() {
   // After removing them, dismiss all stacked screens (student detail, etc.)
   // to avoid stale listeners on the student, then go to class detail.
   const { done: removed, finish: finishRemoval } = useFinish(() => {
+    if (asOrgAdmin) {
+      router.dismissTo(classPath);
+      return;
+    }
     router.dismissAll();
-    router.replace(`/(teacher)/classes/${classId}`);
+    router.replace(classPath);
   });
 
   const {
@@ -67,45 +90,46 @@ export default function EditStudentScreen() {
   const [firstName, lastName] = useWatch({ control, name: ['firstName', 'lastName'] });
   const ready = !!firstName?.trim() && !!lastName?.trim();
 
-  useEffect(() => {
-    if (!studentId) return;
-
-    const fetchStudent = async () => {
-      try {
-        const data = await getStudent(studentId);
-        setStudent(data);
-        if (data) {
-          reset({
-            firstName: data.firstName,
-            lastName: data.lastName,
-          });
-        }
-      } catch (err) {
-        console.error('Error fetching student:', err);
-        setError('Failed to load student data');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchStudent();
-  }, [studentId, reset]);
+  // On return from the parent sheet too. What was being typed stays; only the
+  // first load fills the form.
+  const filled = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      let current = true;
+      getStudentProfile(studentId, classId, asOrgAdmin)
+        .then((found) => {
+          if (!current) return;
+          setStudent(found);
+          if (!found || filled.current) return;
+          filled.current = true;
+          reset({ firstName: found.firstName, lastName: found.lastName });
+        })
+        .catch((err) => {
+          console.error('Error loading the student:', err);
+          if (current) setError("Couldn't load this student. Please try again.");
+        })
+        .finally(() => {
+          if (current) setLoading(false);
+        });
+      return () => {
+        current = false;
+      };
+    }, [studentId, classId, asOrgAdmin, reset])
+  );
 
   const onSubmit = async (data: FormData) => {
-    if (!studentId) return;
-
     setSaving(true);
     setError(null);
 
     try {
-      await updateStudent(studentId, {
+      await updateStudentName(studentId, classId, {
         firstName: data.firstName.trim(),
         lastName: data.lastName.trim(),
       });
       finish();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error updating student:', err);
-      setError('Failed to update student. Please try again.');
+      setError(serverMessage(err, 'Failed to update student. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -122,7 +146,6 @@ export default function EditStudentScreen() {
           text: 'Remove',
           style: 'destructive',
           onPress: async () => {
-            if (!studentId || !classId) return;
             setRemoving(true);
             try {
               await removeStudentFromClass(studentId, classId);
@@ -174,45 +197,41 @@ export default function EditStudentScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
           >
-            <View style={styles.section}>
-              <Text variant={typography.h4} style={styles.sectionTitle}>
-                Student Details
-              </Text>
+            <SectionCard title="Name">
+              <Input control={control} name="firstName" label="First Name *" autoCapitalize="words" />
+              <Input control={control} name="lastName" label="Last Name *" autoCapitalize="words" />
+            </SectionCard>
 
-              <Input
-                control={control}
-                name="firstName"
-                label="First Name *"
-                autoCapitalize="words"
-              />
+            <SectionCard title="Parents">
+              {student.parents.map((parent) => (
+                <CardRow
+                  key={parent.email}
+                  title={`${parent.firstName} ${parent.lastName}`}
+                  detail={parent.email}
+                  right={<StatusLabel status={parent.inviteStatus} />}
+                  onPress={() => router.push({ pathname: `${studentPath}/parent`, params: { email: parent.email } } as Href)}
+                />
+              ))}
+              {student.parents.length < 2 && (
+                <CardAddRow label="Add Parent" onPress={() => router.push(`${studentPath}/parent` as Href)} />
+              )}
+            </SectionCard>
 
-              <Input
-                control={control}
-                name="lastName"
-                label="Last Name *"
-                autoCapitalize="words"
-              />
-            </View>
-
-            <Divider style={styles.dangerDivider} />
-            <View style={styles.dangerZone}>
-              <Text variant={typography.h4} style={styles.dangerTitle}>
-                Danger Zone
-              </Text>
-              <Text variant={typography.caption} style={styles.dangerNote}>
-                Removing this student permanently deletes their homework and attendance in this class.
-              </Text>
+            <SectionCard title="Danger Zone" danger>
+              <CardNote>
+                Removing {student.firstName} permanently deletes their homework and attendance in this class.
+              </CardNote>
               <Button
                 mode="outlined"
                 onPress={handleRemove}
                 loading={removing}
                 disabled={removing || saving}
                 textColor={colors.danger}
-                style={styles.deleteButton}
+                style={styles.dangerButton}
               >
                 Remove from Class
               </Button>
-            </View>
+            </SectionCard>
           </ScrollView>
 
           {!done && !removed && (
@@ -237,48 +256,23 @@ export default function EditStudentScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
     padding: spacing.lg,
+    gap: spacing.md,
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  section: {
-    marginBottom: spacing.lg,
-  },
-  sectionTitle: {
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.md,
-  },
-  dangerDivider: {
-    marginTop: 32,
-    marginBottom: spacing.lg,
-  },
-  dangerZone: {
-    padding: spacing.lg,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    marginBottom: 32,
-  },
-  dangerTitle: {
-    fontWeight: fontWeight.semibold,
-    color: colors.danger,
-    marginBottom: spacing.sm,
-  },
-  dangerNote: {
-    color: colors.textSecondary,
-    marginBottom: spacing.lg,
-  },
-  deleteButton: {
+  dangerButton: {
     borderColor: colors.danger,
+    marginTop: 0,
+    marginBottom: spacing.md,
   },
 });

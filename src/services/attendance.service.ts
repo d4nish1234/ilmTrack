@@ -178,10 +178,11 @@ export async function clearAttendanceForDate(
 
 // Teacher (owner or invited): query by invitedTeacherIds array-contains
 // This shows ALL the class's attendance for a student regardless of which teacher created it
+// `teacherUid` null: an admin of the class's school, who may read it without teaching it.
 export function subscribeToAttendanceAsTeacher(
   studentId: string,
   classId: string,
-  teacherUid: string,
+  teacherUid: string | null,
   onUpdate: (attendance: Attendance[]) => void,
   onError: (error: Error) => void
 ): () => void {
@@ -189,7 +190,7 @@ export function subscribeToAttendanceAsTeacher(
     attendanceRef,
     where('studentId', '==', studentId),
     where('classId', '==', classId),
-    where('invitedTeacherIds', 'array-contains', teacherUid)
+    ...(teacherUid ? [where('invitedTeacherIds', 'array-contains', teacherUid)] : [])
   );
 
   return onSnapshot(
@@ -219,7 +220,7 @@ export interface PaginatedResult<T> {
 export async function getAttendancePaginatedAsTeacher(
   studentId: string,
   classId: string,
-  teacherUid: string,
+  teacherUid: string | null,
   pageSize: number = 10,
   lastDoc?: QueryDocumentSnapshot<DocumentData> | null
 ): Promise<PaginatedResult<Attendance>> {
@@ -227,7 +228,7 @@ export async function getAttendancePaginatedAsTeacher(
     attendanceRef,
     where('studentId', '==', studentId),
     where('classId', '==', classId),
-    where('invitedTeacherIds', 'array-contains', teacherUid)
+    ...(teacherUid ? [where('invitedTeacherIds', 'array-contains', teacherUid)] : [])
   );
   const snapshot = await getDocs(q);
 

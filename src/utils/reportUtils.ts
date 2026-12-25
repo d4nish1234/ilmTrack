@@ -1,5 +1,6 @@
 import { Student, Attendance, Homework, EVALUATION_LABELS, HomeworkEvaluation } from '../types';
 import { format } from 'date-fns';
+import { statusText } from './statusText';
 
 export interface StudentSummary {
   studentName: string;
@@ -224,7 +225,7 @@ export function generateAttendanceHtml(
     <tr>
       <td>${r.date}</td>
       <td>${r.student}</td>
-      <td>${r.status}</td>
+      <td>${statusText(r.status)}</td>
       <td>${r.notes}</td>
     </tr>`
     )
@@ -296,7 +297,7 @@ export function generateHomeworkHtml(
       <td>${r.date}</td>
       <td>${r.student}</td>
       <td>${r.title}</td>
-      <td>${r.status}</td>
+      <td>${statusText(r.status)}</td>
       <td>${r.evaluation}</td>
       <td>${r.description}</td>
       <td>${r.notes}</td>

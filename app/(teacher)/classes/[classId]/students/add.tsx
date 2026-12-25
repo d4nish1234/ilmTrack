@@ -6,11 +6,27 @@ import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { emailKey, emailMatches, INVALID_EMAIL } from '../../../../../src/utils/email';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { addStudent, enrollStudent, findChildren, newRequestId, type FoundChild, type SimilarChild } from '../../../../../src/services/student.service';
+import { addStudent, enrollStudent, newRequestId, type FoundChild, type SimilarChild } from '../../../../../src/services/student.service';
 import { getClass } from '../../../../../src/services/class.service';
-import { AppSnackbar, Button, HeaderBack, HelpLink, Input, Tappable, SheetFooter, headerButtons, useFinish, useUnsavedChanges } from '../../../../../src/components/common';
+import { ParentName } from '../../../../../src/components/classes/ParentName';
+import { useParentLookup } from '../../../../../src/hooks/useParentLookup';
+import {
+  AppSnackbar,
+  Button,
+  CardAddRow,
+  CardNote,
+  HeaderBack,
+  HelpLink,
+  Input,
+  SectionCard,
+  Tappable,
+  SheetFooter,
+  headerButtons,
+  useFinish,
+  useUnsavedChanges,
+} from '../../../../../src/components/common';
 import { colors, fontWeight, radius, spacing, typography } from '../../../../../src/constants/theme';
 import { logEvent } from '../../../../../src/services/event.service';
 
@@ -77,6 +93,7 @@ export default function AddStudentScreen() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [parentEmail, setParentEmail] = useState('');
+  const lookups = [useParentLookup(classId!), useParentLookup(classId!)];
   // This parent's children you could add to the class.
   const [children, setChildren] = useState<FoundChild[]>([]);
   // Children the new one might be (the same-child step), and the ones the
@@ -132,7 +149,13 @@ export default function AddStudentScreen() {
   const studentReady =
     !!studentFirst?.trim() &&
     !!studentLast?.trim() &&
-    (parentValues || []).every((p) => !!p?.firstName?.trim() && !!p?.lastName?.trim() && !!p?.email?.trim());
+    (parentValues || []).every(
+      (p, i) => !!p?.firstName?.trim() && !!p?.lastName?.trim() && !!lookups[i]?.isChecked(p?.email)
+    );
+
+  // Its email comes before its name, so the main button looks it up first.
+  const second = parentValues?.[1];
+  const secondToLookUp = second && !lookups[1].isChecked(second.email) ? second : null;
 
   const handleEmailLookup = async (data: EmailFormData) => {
     if (!classId) return;
@@ -141,15 +164,15 @@ export default function AddStudentScreen() {
 
     try {
       const email = data.email.toLowerCase().trim();
-      const found = await findChildren(classId, email);
+      const found = await lookups[0].lookUp(email);
       setParentEmail(email);
       setChildren(found.children);
       setSelectedStudentId(null);
       studentForm.setValue('parents.0.email', email);
-      // Their name as their other children's records have it.
-      if (found.parent) {
-        studentForm.setValue('parents.0.firstName', found.parent.firstName);
-        studentForm.setValue('parents.0.lastName', found.parent.lastName);
+      // A different email is a different person: don't keep the last one's name.
+      if (found.parent || email !== parentEmail) {
+        studentForm.setValue('parents.0.firstName', found.parent?.firstName ?? '');
+        studentForm.setValue('parents.0.lastName', found.parent?.lastName ?? '');
       }
       setStep(found.children.length > 0 ? 'select-or-add' : 'add-student');
     } catch (err) {
@@ -217,8 +240,27 @@ export default function AddStudentScreen() {
     studentForm.handleSubmit((data) => handleAddNewStudent(data, notThese))();
   };
 
+  // The second parent, looked up in their own card. Another child of theirs
+  // isn't offered: this form is already for a new one.
+  const lookUpSecondParent = async () => {
+    if (!(await studentForm.trigger('parents.1.email'))) return;
+    const email = studentForm.getValues('parents.1.email') ?? '';
+    setError(null);
+    try {
+      const { parent } = await lookups[1].lookUp(email);
+      // Removed while it was looking.
+      if (studentForm.getValues('parents.1.email') !== email) return;
+      studentForm.setValue('parents.1.firstName', parent?.firstName ?? '');
+      studentForm.setValue('parents.1.lastName', parent?.lastName ?? '');
+    } catch (err) {
+      console.error('Error looking up the second parent:', err);
+      setError('Failed to look up email. Please try again.');
+    }
+  };
+
   const addParent = () => {
     if (fields.length < 2) {
+      lookups[1].setChecked(null);
       append({ firstName: '', lastName: '', email: '' });
     }
   };
@@ -279,16 +321,18 @@ export default function AddStudentScreen() {
               Enter a parent&apos;s email to check if their child is already here.
             </Text>
 
-            <Input
-              control={emailForm.control}
-              name="email"
-              label="Parent Email *"
-              placeholder="parent@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              autoFocus
-            />
+            <SectionCard title="Parent">
+              <Input
+                control={emailForm.control}
+                name="email"
+                label="Email *"
+                placeholder="parent@example.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                autoFocus
+              />
+            </SectionCard>
 
             <HelpLink
               label="Adding many students at once?"
@@ -321,12 +365,23 @@ export default function AddStudentScreen() {
   }
 
   const childCards = (list: FoundChild[]) => (
-    <RadioButton.Group value={selectedStudentId || ''} onValueChange={setSelectedStudentId}>
+    <View accessibilityRole="radiogroup">
       {list.map((child) => (
-        <Tappable key={child.studentId} onPress={() => setSelectedStudentId(child.studentId)}>
+        <Tappable
+          key={child.studentId}
+          onPress={() => setSelectedStudentId(child.studentId)}
+          accessibilityRole="radio"
+          aria-checked={selectedStudentId === child.studentId}
+        >
           <Card style={[styles.studentCard, selectedStudentId === child.studentId && styles.studentCardSelected]}>
             <Card.Content style={styles.studentCardContent}>
-              <RadioButton value={child.studentId} />
+              {/* The Android look on both, as in PersonRow: the iOS one shows nothing until it's picked. */}
+              <View pointerEvents="none">
+                <RadioButton.Android
+                  value={child.studentId}
+                  status={selectedStudentId === child.studentId ? 'checked' : 'unchecked'}
+                />
+              </View>
               <View style={styles.studentInfo}>
                 <Text variant={typography.h4}>
                   {child.firstName} {child.lastName}
@@ -341,7 +396,7 @@ export default function AddStudentScreen() {
           </Card>
         </Tappable>
       ))}
-    </RadioButton.Group>
+    </View>
   );
 
   // Step 2: Select existing or add new
@@ -427,128 +482,88 @@ export default function AddStudentScreen() {
     );
   }
 
-  // Step 3: Add new student form
+  // Step 3: Add new student form, in the same cards as Edit Student
   return (
     <SafeAreaView style={styles.container} edges={[]}>
       {header}
-      <KeyboardAvoidingView
-        style={styles.keyboardView}
-        behavior="padding"
-        // Counts the header above it; without this the keyboard covers the button.
-        automaticOffset
+      <KeyboardAwareScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[styles.scrollContent, styles.cards]}
+        keyboardShouldPersistTaps="handled"
+        // Keeps the field being typed in above the pinned button.
+        bottomOffset={96}
       >
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-        >
-          <Text variant={typography.h4} style={styles.sectionTitle}>
-            Student Information
-          </Text>
+        <SectionCard title="Student">
+          <Input
+            control={studentForm.control}
+            name="firstName"
+            label="First Name *"
+            autoCapitalize="words"
+            autoFocus
+          />
+          <Input control={studentForm.control} name="lastName" label="Last Name *" autoCapitalize="words" />
+        </SectionCard>
 
-          <View style={styles.nameRow}>
-            <View style={styles.nameField}>
-              <Input
-                control={studentForm.control}
-                name="firstName"
-                label="First Name *"
-                autoCapitalize="words"
-                autoFocus
-              />
-            </View>
-            <View style={styles.nameField}>
-              <Input
-                control={studentForm.control}
-                name="lastName"
-                label="Last Name *"
-                autoCapitalize="words"
-              />
-            </View>
-          </View>
-
-          <Divider style={styles.divider} />
-
-          <View style={styles.parentHeader}>
-            <Text variant={typography.h4} style={styles.sectionTitle}>
-              Parent/Guardian Information
-            </Text>
-            {fields.length < 2 && (
-              <IconButton
-                icon="plus"
-                mode="contained"
-                size={20}
-                onPress={addParent}
-              />
-            )}
-          </View>
-
-          {fields.map((field, index) => {
-            return (
-              <View key={field.id} style={styles.parentSection}>
-                <View style={styles.parentTitleRow}>
-                  <Text variant={typography.h5} style={styles.parentTitle}>
-                    Parent {index + 1}
-                  </Text>
-                  {fields.length > 1 && (
-                    <IconButton
-                      icon="close"
-                      size={16}
-                      onPress={() => remove(index)}
-                    />
-                  )}
-                </View>
-
-                <View style={styles.nameRow}>
-                  <View style={styles.nameField}>
-                    <Input
-                      control={studentForm.control}
-                      name={`parents.${index}.firstName`}
-                      label="First Name *"
-                      autoCapitalize="words"
-                    />
-                  </View>
-                  <View style={styles.nameField}>
-                    <Input
-                      control={studentForm.control}
-                      name={`parents.${index}.lastName`}
-                      label="Last Name *"
-                      autoCapitalize="words"
-                    />
-                  </View>
-                </View>
-
-                {/* The first parent's email is the one looked up. */}
-                <Input
-                  control={studentForm.control}
-                  name={`parents.${index}.email`}
-                  label="Email *"
-                  placeholder="parent@example.com"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoComplete="email"
-                  disabled={index === 0}
-                />
-              </View>
-            );
-          })}
-
-          <Text variant={typography.caption} style={styles.inviteNote}>
-            An invitation email will be sent to each parent to create their
-            account and view their child&apos;s homework and attendance.
-          </Text>
-        </ScrollView>
-
-        <SheetFooter>
-          <Button
-            onPress={studentForm.handleSubmit((data) => handleAddNewStudent(data))}
-            loading={loading}
-            disabled={loading || !studentReady}
+        {fields.map((field, index) => (
+          <SectionCard
+            key={field.id}
+            title={fields.length > 1 ? `Parent ${index + 1}` : 'Parent'}
+            // The first parent is the one looked up.
+            action={index > 0 ? { label: 'Remove', onPress: () => remove(index) } : undefined}
           >
-            Add Student
-          </Button>
+            <Input
+              control={studentForm.control}
+              name={`parents.${index}.email`}
+              label="Email *"
+              placeholder="parent@example.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              // The first was looked up a step ago; the arrow goes back to it.
+              disabled={index === 0 || lookups[index].lookingUp}
+            />
+            {lookups[index].isChecked(parentValues?.[index]?.email) ? (
+              <>
+                <ParentName
+                  control={studentForm.control}
+                  firstName={`parents.${index}.firstName`}
+                  lastName={`parents.${index}.lastName`}
+                  signedUp={lookups[index].signedUp}
+                />
+                <CardNote>
+                  They&apos;ll get an email inviting them to see {studentFirst?.trim() || 'their child'}&apos;s homework
+                  and attendance.
+                </CardNote>
+              </>
+            ) : (
+              <CardNote>We&apos;ll check if they&apos;re already here.</CardNote>
+            )}
+            {fields.length < 2 && <CardAddRow label="Add Parent" onPress={addParent} />}
+          </SectionCard>
+        ))}
+      </KeyboardAwareScrollView>
+
+      <KeyboardStickyView>
+        <SheetFooter>
+          {secondToLookUp ? (
+            <Button
+              onPress={lookUpSecondParent}
+              loading={lookups[1].lookingUp}
+              disabled={lookups[1].lookingUp || !secondToLookUp.email?.trim()}
+            >
+              Continue
+            </Button>
+          ) : (
+            <Button
+              onPress={studentForm.handleSubmit((data) => handleAddNewStudent(data))}
+              loading={loading}
+              disabled={loading || !studentReady}
+            >
+              Add Student
+            </Button>
+          )}
         </SheetFooter>
-      </KeyboardAvoidingView>
+      </KeyboardStickyView>
 
       <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
       <AppSnackbar type="success" message={success} onDismiss={() => setSuccess(null)} wrapInPortal={false} />
@@ -559,13 +574,16 @@ export default function AddStudentScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
     padding: spacing.lg,
+  },
+  cards: {
+    gap: spacing.md,
   },
   stepTitle: {
     fontWeight: fontWeight.semibold,
@@ -580,46 +598,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
     lineHeight: 22,
   },
-  sectionTitle: {
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.md,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  nameField: {
-    flex: 1,
-  },
   divider: {
     marginVertical: 20,
-  },
-  parentHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  parentSection: {
-    marginBottom: spacing.lg,
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-  },
-  parentTitleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  parentTitle: {
-    color: colors.textSecondary,
-  },
-  inviteNote: {
-    color: colors.textSecondary,
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
-    fontStyle: 'italic',
   },
   studentCard: {
     marginBottom: spacing.md,

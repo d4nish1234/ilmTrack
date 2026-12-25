@@ -1,16 +1,16 @@
 import React, { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Card, IconButton, Menu, Text } from 'react-native-paper';
-import { AppSnackbar, LoadingSpinner, headerButtons } from '../../../../../src/components/common';
+import { IconButton, Menu, Text } from 'react-native-paper';
+import { AppSnackbar, CardRow, LoadingSpinner, SectionCard, headerButtons } from '../../../../../src/components/common';
 import { getClass } from '../../../../../src/services/class.service';
 import { getClassRoster, type RosterStudent } from '../../../../../src/services/organization.service';
 import type { Class } from '../../../../../src/types';
 import { colors, fontWeight, headerButtonColor, spacing, typography } from '../../../../../src/constants/theme';
 
 /**
- * One of the school's classes, for its admins: who is in it, and Edit Class in
- * the ⋮ menu. Names only: homework and attendance are for the class's teachers.
+ * One of the school's classes, for its admins: who is in it (tap someone for
+ * their page), and Edit Class in the ⋮ menu.
  */
 export default function OrganizationClassScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
@@ -95,16 +95,18 @@ export default function OrganizationClassScreen() {
             </Text>
           }
           renderItem={({ item }) => (
-            <Card style={styles.card}>
-              <Card.Content style={styles.row}>
-                <Text variant={typography.h4} style={styles.name}>
-                  {item.lastName}, {item.firstName}
-                </Text>
-                <Text variant={typography.caption} style={styles.muted}>
-                  {item.parentCount} parent{item.parentCount === 1 ? '' : 's'}
-                </Text>
-              </Card.Content>
-            </Card>
+            <SectionCard>
+              <CardRow
+                alone
+                title={`${item.lastName}, ${item.firstName}`}
+                right={
+                  <Text variant={typography.caption} style={styles.muted}>
+                    {item.parentCount} parent{item.parentCount === 1 ? '' : 's'}
+                  </Text>
+                }
+                onPress={() => router.push(`/(teacher)/organization/class/${classId}/students/${item.id}`)}
+              />
+            </SectionCard>
           )}
           ListEmptyComponent={
             <View style={styles.empty}>
@@ -127,26 +129,12 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
+    gap: spacing.md,
   },
   menuButton: {
     margin: 0,
   },
   heading: {
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.md,
-  },
-  card: {
-    marginBottom: spacing.md,
-    backgroundColor: colors.card,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  name: {
-    flexShrink: 1,
     fontWeight: fontWeight.semibold,
   },
   muted: {

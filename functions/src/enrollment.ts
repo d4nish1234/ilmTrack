@@ -35,6 +35,7 @@ interface ParentEntry {
   lastName?: string;
   email?: string;
   userId?: string;
+  inviteStatus?: string;
 }
 
 interface StudentDoc {
@@ -150,20 +151,31 @@ const shown = (c: { id: string; data: StudentDoc; inClass: boolean }): FoundChil
   inClass: c.inClass,
 });
 
+export interface FoundParent {
+  firstName: string;
+  lastName: string;
+  /** The name is the one on their own account, so theirs to change. */
+  signedUp: boolean;
+}
+
 export const findChildren = onCall(
   { region: REGION },
-  async (request): Promise<{ children: FoundChild[]; parent: { firstName: string; lastName: string } | null }> => {
+  async (request): Promise<{ children: FoundChild[]; parent: FoundParent | null }> => {
     const { uid, data, classId, cls } = await callerAndClass(request);
     const email = emailOf(data.email);
     if (!email) throw new HttpsError('invalid-argument', 'Missing email.');
 
     const found = await childrenOf(email, uid, classId, cls);
-    // The parent's name as those children's records have it: never looked up
-    // from their account, or any email could be turned into a name.
-    const entry = found.flatMap((c) => c.data.parents ?? []).find((p) => emailOf(p.email) === email);
+    // Only from those children's records, and the account linked to them: never
+    // by looking the email up, or any email could be turned into a name.
+    const entries = found.flatMap((c) => c.data.parents ?? []).filter((p) => emailOf(p.email) === email);
+    const linked = entries.find((p) => p.userId && p.inviteStatus === 'accepted')?.userId;
+    const account = linked ? (await db().collection('users').doc(linked).get()).data() : undefined;
+    const signedUp = !!account?.firstName && !!account.lastName;
+    const name = signedUp ? account : entries.find((p) => p.firstName && p.lastName);
     return {
       children: found.map(shown).sort((a, b) => a.firstName.localeCompare(b.firstName)),
-      parent: entry?.firstName && entry.lastName ? { firstName: entry.firstName, lastName: entry.lastName } : null,
+      parent: name ? { firstName: name.firstName as string, lastName: name.lastName as string, signedUp } : null,
     };
   }
 );

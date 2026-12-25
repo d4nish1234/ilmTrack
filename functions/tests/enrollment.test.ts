@@ -77,7 +77,7 @@ describe('findChildren', () => {
     const r = await call('findChildren', 'bilal', { classId: 'x2', email: ' Mum@X.co ' });
     expect(r).toEqual({
       children: [{ studentId: 'inX', firstName: 'Ahmed', lastName: 'Khan', inClass: false }],
-      parent: { firstName: 'Mariam', lastName: 'Khan' },
+      parent: { firstName: 'Mariam', lastName: 'Khan', signedUp: false },
     });
   });
 
@@ -105,6 +105,19 @@ describe('findChildren', () => {
     await db.doc('users/dad').set({ email: 'dad@x.co' });
     await student('dads', 'Hana', ['x1'], [{ ...mum, email: 'Dad@x.co', userId: 'dad' }], { parentUserIds: ['dad'] });
     expect(names(await call('findChildren', 'bilal', { classId: 'x2', email: 'dad@x.co' }))).toEqual(['Hana']);
+  });
+
+  it('gives a parent who has signed up the name on their own account', async () => {
+    const link = (status: string) => db.doc('students/inX').update({ parents: [{ ...mum, userId: 'mum', inviteStatus: status }] });
+    const parent = async () => (await call('findChildren', 'bilal', { classId: 'x2', email: MUM })).parent;
+    const typed = { firstName: 'Mariam', lastName: 'Khan', signedUp: false };
+    await db.doc('users/mum').set({ email: MUM, firstName: 'Maryam', lastName: 'Ali', pushToken: 'secret' });
+    await link('pending');
+    expect(await parent()).toEqual(typed);
+    await link('accepted');
+    expect(await parent()).toEqual({ firstName: 'Maryam', lastName: 'Ali', signedUp: true });
+    await db.doc('users/mum').delete();
+    expect(await parent()).toEqual(typed);
   });
 
   it('is not fooled by a user document claiming someone else\'s email', async () => {

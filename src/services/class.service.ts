@@ -12,7 +12,6 @@ import {
   onSnapshot,
   serverTimestamp,
   arrayUnion,
-  increment,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 
@@ -113,13 +112,6 @@ export async function deleteClass(
   await deleteClassData({ classId });
 }
 
-export async function decrementStudentCount(classId: string): Promise<void> {
-  const docRef = doc(firestore, 'classes', classId);
-  await updateDoc(docRef, {
-    studentCount: increment(-1),
-  });
-}
-
 /**
  * Give another teacher access. Their account is found by the function (no
  * client can look people up by email): 'accepted' if they have one, or
@@ -132,6 +124,18 @@ export async function addAdmin(classId: string, email: string): Promise<'accepte
 
 export async function removeAdmin(classId: string, email: string): Promise<void> {
   await httpsCallable<{ classId: string; email: string }, { removed: boolean }>(functions, 'removeCoTeacher')({ classId, email });
+}
+
+export interface ClassTeacher {
+  uid: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
+/** The class's owner and signed-up co-teachers, by name. For its teachers and its school's admins. */
+export async function getClassTeachers(classId: string): Promise<ClassTeacher[]> {
+  return (await httpsCallable<{ classId: string }, { teachers: ClassTeacher[] }>(functions, 'getClassTeachers')({ classId })).data.teachers;
 }
 
 /** Make someone else at the school the owner of its class. Only the school's admins may. */

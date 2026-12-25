@@ -6,6 +6,7 @@ import { Expo, ExpoPushMessage } from 'expo-server-sdk';
 import { parentInviteEmail, resendApiKey, sendEmail } from './email';
 import { recordPushResult } from './systemStatus';
 import { deleteClassAndRecords, isOrgAdmin } from './classTeachers';
+import { setStudentCount } from './enrollment';
 import {
   deleteInChunks,
   otherClassesOf,
@@ -689,7 +690,10 @@ export const backfillParentUserIdsOnStudent = onCall(async (request) => {
  * parents' links are deleted too. (Named for what it did when a student could
  * only be in one class; installed builds call it by this name.)
  * Uses Admin SDK so security rules are bypassed — the caller just needs to be
- * the class owner or an invited teacher.
+ * the class owner, an invited teacher or an admin of the class's school.
+ *
+ * `recount` also sets the class's studentCount. Apps before 1.19 don't send it:
+ * they take one off themselves afterwards, which would count twice.
  */
 export const deleteStudentData = onCall(async (request) => {
   if (!request.auth) {
@@ -704,7 +708,7 @@ export const deleteStudentData = onCall(async (request) => {
     throw new HttpsError('invalid-argument', 'studentId and classId are required');
   }
 
-  // Verify the caller is the class owner or an accepted admin
+  // The class's owner, an accepted co-teacher, or an admin of its school.
   const classDoc = await db.collection('classes').doc(classId).get();
   if (!classDoc.exists) {
     throw new HttpsError('not-found', 'Class not found');
@@ -717,7 +721,7 @@ export const deleteStudentData = onCall(async (request) => {
       a.userId === callerUid && a.inviteStatus === 'accepted'
   );
 
-  if (!isOwner && !isAdmin) {
+  if (!isOwner && !isAdmin && !(await isOrgAdmin(callerUid, classData.orgId))) {
     throw new HttpsError('permission-denied', 'Not authorized to delete this student');
   }
 
@@ -759,6 +763,8 @@ export const deleteStudentData = onCall(async (request) => {
     // Enrolments too, or a deleted student would stay on the roster.
     await deleteInChunks([...enrollmentSnapshot.docs.map((d) => d.ref), studentRef]);
   }
+
+  if (request.data?.recount === true) await setStudentCount(classId);
 
   return {
     deletedHomework: homeworkSnapshot.size,
@@ -913,5 +919,6 @@ export * from './health';
 export * from './events';
 export { syncStudentClassesOnEnrollment } from './studentClasses';
 export { addStudent, enrollStudent, findChildren } from './enrollment';
+export { getSchoolStudent, removeParent, saveParent, updateStudentName } from './students';
 export { addCoTeacher, closeTeacherAccount, removeCoTeacher, transferClass } from './classTeachers';
-export { getClassRoster, getOrgPeople, getParentNames, unlinkStudentParents } from './people';
+export { getClassRoster, getClassTeachers, getOrgPeople, getParentNames, unlinkStudentParents } from './people';

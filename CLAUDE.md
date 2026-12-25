@@ -211,6 +211,59 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
 - The PDF builders (`utils/reportUtils.ts`, `utils/timesheetExport.ts`) have
   their own CSS and are exempt.
 
+## Status words
+Since 1.19. One set of words on every screen, in the app and the console.
+**Only the words shown change; never the stored values**, which older apps,
+the rules and the Cloud Functions read.
+
+| Stored | Shown | Colour |
+|---|---|---|
+| parent or co-teacher `inviteStatus: 'accepted'` | **Signed up** | success |
+| `inviteStatus: 'pending'` (or `'sent'`) | **Invited** | warning |
+| attendance `present` / `absent` / `late` / `excused` | **Present / Absent / Late / Excused** | `statusColor` |
+| homework `assigned` / `completed` / `incomplete` / `late` | **Assigned / Completed / Incomplete / Late** | `statusColor` |
+
+- Never print a stored status on a screen, and never write "Accepted",
+  "Pending" or "Joined" for a person.
+- The label is `StatusLabel` (`components/common`), its words come from
+  `utils/statusText.ts` and its colours from `statusSoftColor` and
+  `statusTextColor`, so a new status is added in one place.
+- **A person's row** is the name with the email under it, then the label. Show
+  the name from their own account once they've signed up. A co-teacher who
+  hasn't has no name yet: show the email alone.
+- **A row gets a > only if tapping it opens something.** Parents and
+  co-teachers both do: tapping one opens a sheet, and so does Add Parent or Add
+  Teacher. Never a ✕ or swipe to remove on the row itself.
+- **The sheet saves by itself** and closes; Save on the screen under it covers
+  only that screen's own fields. Remove is inside the sheet, says what the
+  person loses, and asks first. Full height where there are several fields
+  (parent, `sheetOptions`), half height where there aren't (teacher,
+  `shortSheetOptions`).
+
+## Parents' names
+Since 1.19. The same rule wherever a parent is **added or shown**, in the app
+and the console. There are two names: the one a teacher typed (on the
+student's `parents` entry) and the one on the parent's own account (`users`).
+
+| The parent | Name shown | When adding them |
+|---|---|---|
+| **Signed up** | the one on their account | shown, not editable: it's theirs to change, in Settings |
+| **Invited, not signed up yet** | the one a teacher typed | filled in, editable |
+| **No child here this teacher can see** (even if they have an account) | n/a | empty, for the teacher to type; their own name shows once they accept |
+
+- **Adding: email first, then the name.** `useParentLookup` (`src/hooks`) looks
+  the email up with `findChildren`, and `ParentName` (`components/classes`)
+  shows the name or the fields. A changed email is a different person, so it
+  is looked up again. Used by both parents in Add Student and by the Add/Edit
+  Parent sheet; a new place to add a parent uses them too.
+- **Showing:** `getStudentProfile` (app), `getSchoolStudent` (org admins) and
+  the console's `getClassStudents` swap in the account's name. Never print
+  `parents[].firstName` straight from a student for someone with a `userId`.
+- **Never tell a teacher that an email has an account** when it has no child
+  they can see, nor whose it is: anyone could turn emails into names.
+- The typed name stays stored as it was. It is the fallback if the account is
+  deleted.
+
 ## The keyboard never covers a button
 On every screen, sheet and pop-up with something to type in, the main button
 stays in view above the keyboard, and so does the field being typed in.
@@ -330,7 +383,7 @@ src/
   services/       # Firestore CRUD operations (one per collection)
   contexts/       # React contexts (Auth, ChildFilter, SelectedClass)
   types/          # TypeScript interfaces
-  utils/          # Helpers (parentLinkCleanup, serverError, storage, authErrors)
+  utils/          # Helpers (statusText, serverError, storage, authErrors)
   components/     # Shared UI components
   config/         # Firebase config
 functions/        # Firebase Cloud Functions (notifications, invite processing)
@@ -389,8 +442,16 @@ never from the caller's own user profile. `users/{uid}.adminClassIds` and
 - **No client reads another person's `users` document, an invite, or a class
   that isn't theirs**, and none looks anyone up by email. A screen that needs
   a name calls a function that checks why the caller may see it and returns
-  only what is shown: `getOrgPeople` and `getParentNames`
-  (`functions/src/people.ts`), `findChildren` (`functions/src/enrollment.ts`).
+  only what is shown: `getOrgPeople`, `getParentNames` and `getClassTeachers`
+  (`functions/src/people.ts`), `findChildren` (`functions/src/enrollment.ts`),
+  `getSchoolStudent` (`functions/src/students.ts`).
+- **Org admins see every student at their school** (since 1.19): details,
+  homework and attendance, read only. They can change a name or a parent and
+  remove a student from a class, but never write homework or attendance.
+- **A student's name and parents change only in `functions/src/students.ts`**
+  (`updateStudentName`, `saveParent`, `removeParent`), for the class's teachers
+  and the school's org admins. The rules still let a teacher's older app write
+  them directly.
 - **Who teaches a class changes only in `functions/src/classTeachers.ts`**:
   `addCoTeacher`, `removeCoTeacher`, `transferClass`. An email counts as a
   teacher's account only once it is verified; until then the invite is pending.

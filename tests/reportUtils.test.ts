@@ -238,7 +238,7 @@ describe('HTML generators', () => {
     );
     const html = generateHomeworkHtml(rows, 'C', new Date(2026, 0, 1), new Date(2026, 0, 31));
     expect(html).toContain('Read surah');
-    expect(html).toContain('completed');
+    expect(html).toContain('Completed');
     expect(html).toContain('Alice');
   });
 });

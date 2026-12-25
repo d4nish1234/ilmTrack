@@ -39,7 +39,7 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 - `deleteClassData`: a school's class only by the school's admins, any other by its owner
 - A student in another class that still exists only leaves this one: this class's homework, attendance and enrolment go, the rest stays. Otherwise the student, all their records, parent links and invites go
 - `restoreParents` puts back what app builds up to 1.16 unlink before calling `deleteStudentData`; delete it once the minimum version is above 1.16
-- `studentCount` is still decremented by the app after `deleteStudentData`, because installed builds do it too
+- `deleteStudentData` is for the class's teachers and the school's org admins. With `recount: true` (app 1.19 on) it sets `studentCount` itself; older builds don't send it and decrement the count themselves. Always recount once the minimum version is 1.19
 - Tests: `tests/studentClasses.test.ts`
 
 ### onTeacherRemoved
@@ -63,11 +63,20 @@ Clients can't read another person's `users` document, so these return names afte
 - `getOrgPeople({orgId, uids, teachers?})` — the school's admins; people who teach, administer or have hours there
 - `getClassRoster({classId})` — the school's admins; the names in one of its classes, no records
 - `getParentNames({studentId})` — the student's teachers
-- `unlinkStudentParents({studentId, emails})` — the student's teachers, before a parent is removed: takes the student off the parent's account and withdraws the invites
+- `getClassTeachers({classId})` — the class's teachers and the school's org admins; the co-teachers' names
+- `unlinkStudentParents({studentId, emails})` — only builds before 1.19 call it, before removing a parent; `removeParent` does it now
+
+## Changing a student (functions/src/students.ts)
+For the class's teachers and the school's org admins, unless it says otherwise.
+- `getSchoolStudent({classId, studentId})` — org admins only: the student, their parents, and their classes at that school (never one elsewhere)
+- `updateStudentName` — the name only
+- `saveParent({..., replaces?})` — adds a parent, or changes the one whose email is `replaces`. Two at most. A new email takes the student off the old account and sends a new invite; a signed-up parent's name isn't changed
+- `removeParent` — never the only parent; safe to repeat
+- Tests: `tests/students.test.ts`
 
 ## Adding students (functions/src/enrollment.ts)
 Pure rules (`mayOffer`: whose children may be shown; `looksLikeSameChild`) are in `enrollmentCore.ts`, tested without the emulator.
-- `findChildren({classId, email})` — that parent's children in a class the caller teaches or in the same school; names only
+- `findChildren({classId, email})` — that parent's children in a class the caller teaches or in the same school; names only. The parent's name comes back too: their account's once they've signed up (`signedUp`), else as a teacher typed it
 - `enrollStudent({classId, studentId, email})` — the same record in one more class (`enrollInClass`); re-checks what `findChildren` would show, so an id can't be guessed. Repeatable
 - `addStudent({classId, requestId, student, differentFrom})` — a new child; `similar` and nothing written if the name is close to one of the parent's. `requestId` becomes the student's id, so a retry adds one child
 - Allowed for the class owner, accepted co-teachers and the school's admins (`mayAddTo`, shared with the import)

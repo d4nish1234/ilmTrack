@@ -18,6 +18,7 @@ import { useDatePicker } from '../timekeeping/DateField';
 import { AttendanceStatus, Student } from '../../types';
 import { format, addDays, isSameDay, parseISO } from 'date-fns';
 import { colors, spacing, typography } from '../../constants/theme';
+import { statusText } from '../../utils/statusText';
 import { logEvent } from '../../services/event.service';
 
 const schema = yup.object({
@@ -78,7 +79,7 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
         // Update existing attendance
         Alert.alert(
           'Attendance Already Exists',
-          `Attendance for ${format(date, 'MMMM d, yyyy')} already exists as "${existing.status}". Do you want to update it?`,
+          `Attendance for ${format(date, 'MMMM d, yyyy')} already exists as "${statusText(existing.status)}". Do you want to update it?`,
           [
             {
               text: 'Cancel',

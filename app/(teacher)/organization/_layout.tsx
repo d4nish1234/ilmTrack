@@ -1,6 +1,6 @@
 import React from 'react';
 import { Stack } from 'expo-router';
-import { HeaderClose, headerOptions, sheetOptions, headerButtons } from '../../../src/components/common';
+import { HeaderClose, headerOptions, sheetOptions, shortSheetOptions, headerButtons } from '../../../src/components/common';
 
 
 export default function OrganizationLayout() {
@@ -70,6 +70,46 @@ export default function OrganizationLayout() {
         name="class/[classId]/choose-owner"
         options={{
           title: 'Class Owner',
+        }}
+      />
+      <Stack.Screen
+        name="class/[classId]/teacher"
+        options={{
+          title: 'Teacher',
+          ...shortSheetOptions,
+          ...headerButtons({ right: () => <HeaderClose /> }),
+        }}
+      />
+      <Stack.Screen
+        name="class/[classId]/students/[studentId]/index"
+        options={{
+          title: 'Student',
+        }}
+      />
+      <Stack.Screen
+        name="class/[classId]/students/[studentId]/edit"
+        options={{
+          title: 'Edit Student',
+        }}
+      />
+      <Stack.Screen
+        name="class/[classId]/students/[studentId]/parent"
+        options={{
+          title: 'Parent',
+          ...sheetOptions,
+          ...headerButtons({ right: () => <HeaderClose /> }),
+        }}
+      />
+      <Stack.Screen
+        name="class/[classId]/students/[studentId]/homework"
+        options={{
+          title: 'Homework History',
+        }}
+      />
+      <Stack.Screen
+        name="class/[classId]/students/[studentId]/attendance"
+        options={{
+          title: 'Attendance History',
         }}
       />
       <Stack.Screen

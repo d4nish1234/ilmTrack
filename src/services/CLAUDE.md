@@ -7,7 +7,7 @@ Firestore CRUD operations. One file per collection. All list queries include `te
 - `getClasses(teacherId)` / `subscribeToClasses(teacherId, ...)` — list queries with `where('teacherId', '==', teacherId)`
 - `getClass(classId)` — single doc read
 - `updateClass(classId, data)` / `deleteClass(classId)` — delete also deletes the class's records and the students who aren't in another class
-- `decrementStudentCount(classId)` — after a removal; adding sets the count on the server
+- `getClassTeachers(classId)` — co-teachers' names from their accounts, for the class's teachers and the school's org admins
 - `addAdmin(classId, email)` / `removeAdmin(classId, email)` — the callables `addCoTeacher` and `removeCoTeacher`; adding returns `accepted` or `pending`
 - `transferClass(classId, toUserId)` — a school's admin makes another teacher the owner; the old one stays as a co-teacher
 - `closeTeacherAccount(nextAdmins)` — a teacher's classes, co-teaching and profile, before the sign-in is deleted; a school's classes go to its admin
@@ -19,8 +19,8 @@ Show a callable's refusal with `serverMessage(err, fallback)` (`utils/serverErro
 - `findChildren(classId, email)`, `enrollStudent(classId, studentId, email)`, `addStudent(classId, requestId, data, differentFrom)` — the callables in `functions/src/enrollment.ts`. `addStudent` returns `similar` (nothing saved) when it may be a child already here
 - `getQuranMode(studentId, classId, student)` / `setQuranMode(studentId, classId, on)` — per student *and* class, on the enrolment; falls back to what older builds saved on the student
 - `getStudents(classId)` / `subscribeToStudents(classId, ...)` — the class's enrolments (`enrollment.service.ts`), live per student
-- `getStudent(studentId)` / `subscribeToStudent(studentId, ...)` — single doc reads
-- `updateStudent(studentId, data)` — recalculates `parentUserIds` when parents change
+- `getStudent(studentId)` — single doc read; `getStudentProfile(...)` — what the student screens show, through `getSchoolStudent` for an org admin
+- `updateStudentName`, `saveParent`, `removeParent` — the callables in `functions/src/students.ts`; the only way the app changes a name or a parent
 - `removeStudentFromClass(studentId, classId)` — calls `deleteStudentData`: deletes their homework + attendance in this class, and the student and parent links too when it's their only class
 - `getParentNames(studentId)` — the names parents signed up with, from a callable
 - `getParentUserIds(parents)` — helper: extracts accepted parent userIds

@@ -80,6 +80,12 @@ export const colors = {
   dangerSoft: '#ffebee',
   dangerBorder: '#ffcdd2',
 
+  /** Small text on the matching soft fill (StatusLabel): each at least 4.5:1. */
+  onSuccessSoft: '#256b29',
+  onWarningSoft: '#b23c00',
+  onDangerSoft: '#b71c1c',
+  onInfoSoft: '#00695c',
+
   /** Filled homework stars. */
   star: '#ffc107',
   shadow: '#000000',
@@ -89,22 +95,30 @@ export const colors = {
   video: '#000000',
 } as const;
 
-type Status = 'present' | 'absent' | 'late' | 'excused' | 'assigned' | 'completed' | 'incomplete';
+type Status =
+  | 'present' | 'absent' | 'late' | 'excused'
+  | 'assigned' | 'completed' | 'incomplete'
+  | 'accepted' | 'pending' | 'sent';
 
 /**
  * Attendance and homework status, the same colour everywhere: present and
  * completed are success, absent and incomplete danger, late warning, excused
- * and assigned primary. `statusSoftColor` is the matching light fill.
+ * and assigned info. Someone who has signed up is success, someone invited
+ * warning. `statusSoftColor` is the matching light fill, and
+ * `statusTextColor` the text on it. The words are in utils/statusText.ts.
  */
 export function statusColor(status: Status | string | null | undefined): string {
   switch (status) {
     case 'present':
     case 'completed':
+    case 'accepted':
       return colors.success;
     case 'absent':
     case 'incomplete':
       return colors.danger;
     case 'late':
+    case 'pending':
+    case 'sent':
       return colors.warning;
     case 'excused':
     case 'assigned':
@@ -118,17 +132,35 @@ export function statusSoftColor(status: Status | string | null | undefined): str
   switch (status) {
     case 'present':
     case 'completed':
+    case 'accepted':
       return colors.successSoft;
     case 'absent':
     case 'incomplete':
       return colors.dangerSoft;
     case 'late':
+    case 'pending':
+    case 'sent':
       return colors.warningSoft;
     case 'excused':
     case 'assigned':
       return colors.infoSoft;
     default:
       return colors.surface;
+  }
+}
+
+export function statusTextColor(status: Status | string | null | undefined): string {
+  switch (statusColor(status)) {
+    case colors.success:
+      return colors.onSuccessSoft;
+    case colors.danger:
+      return colors.onDangerSoft;
+    case colors.warning:
+      return colors.onWarningSoft;
+    case colors.info:
+      return colors.onInfoSoft;
+    default:
+      return colors.textSecondary;
   }
 }
 

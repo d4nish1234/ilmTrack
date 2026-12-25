@@ -16,10 +16,18 @@ const NO_TAB_BAR = new Set([
   'organization/timesheet-export',
   'organization/choose-people',
   'organization/location',
+  // Each edit screen with the sheet over it, or the tabs come back under the sheet.
   'organization/class/[classId]/edit',
+  'organization/class/[classId]/teacher',
+  'organization/class/[classId]/students/[studentId]/edit',
+  'organization/class/[classId]/students/[studentId]/parent',
+  // A sheet, but the first screen of its own stack, which iOS shows full screen, tabs and all.
+  'classes/[classId]/students/add',
+  'classes/[classId]/students/add-many',
   'classes/[classId]/edit',
-  'classes/[classId]/students/[studentId]/parents',
+  'classes/[classId]/teacher',
   'classes/[classId]/students/[studentId]/edit',
+  'classes/[classId]/students/[studentId]/parent',
 ]);
 
 

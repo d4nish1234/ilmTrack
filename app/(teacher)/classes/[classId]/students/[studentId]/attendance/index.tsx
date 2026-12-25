@@ -1,20 +1,19 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { StyleSheet, View, FlatList } from 'react-native';
-import { Text, Card, Chip, Menu, IconButton, Divider } from 'react-native-paper';
-import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { Text, Card, Menu, IconButton, Divider } from 'react-native-paper';
+import { router, useFocusEffect } from 'expo-router';
+import { useStudentRoute } from '../../../../../../../src/hooks/useStudentRoute';
 import { getAttendancePaginatedAsTeacher, updateAttendance, deleteAttendance } from '../../../../../../../src/services/attendance.service';
 import { useAuth } from '../../../../../../../src/contexts/AuthContext';
-import { AddButton, Button, LoadingSpinner } from '../../../../../../../src/components/common';
+import { AddButton, Button, LoadingSpinner, StatusLabel } from '../../../../../../../src/components/common';
 import { Attendance, AttendanceStatus } from '../../../../../../../src/types';
 import { format } from 'date-fns';
 import { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
-import { colors, spacing, statusColor, typography } from '../../../../../../../src/constants/theme';
+import { colors, spacing, typography } from '../../../../../../../src/constants/theme';
 
 export default function AttendanceListScreen() {
-  const { classId, studentId } = useLocalSearchParams<{
-    classId: string;
-    studentId: string;
-  }>();
+  // The school's admins look, and change nothing.
+  const { classId, studentId, asOrgAdmin: readOnly } = useStudentRoute();
   const { user } = useAuth();
   const [attendance, setAttendance] = useState<Attendance[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,7 +57,7 @@ export default function AttendanceListScreen() {
       const result = await getAttendancePaginatedAsTeacher(
         studentId,
         classId,
-        user!.uid,
+        readOnly ? null : user!.uid,
         PAGE_SIZE,
         isLoadMore ? lastDoc : null
       );
@@ -133,15 +132,9 @@ export default function AttendanceListScreen() {
           </View>
 
           <View style={styles.actions}>
-            <Chip
-              compact
-              style={{ backgroundColor: statusColor(item.status) }}
-              textStyle={{ color: colors.onPrimary }}
-            >
-              {item.status}
-            </Chip>
+            <StatusLabel status={item.status} />
 
-            <Menu
+            {!readOnly && <Menu
               key={menuId === item.id ? menuKey : undefined}
               visible={menuId === item.id}
               onDismiss={closeMenu}
@@ -180,7 +173,7 @@ export default function AttendanceListScreen() {
                 leadingIcon="delete"
                 titleStyle={{ color: colors.danger }}
               />
-            </Menu>
+            </Menu>}
           </View>
         </View>
       </Card.Content>
@@ -221,15 +214,17 @@ export default function AttendanceListScreen() {
         </View>
       )}
 
-      <AddButton
-        accessibilityLabel="Add attendance"
-        onPress={() =>
-          router.push({
-            pathname: '/(teacher)/classes/add-attendance',
-            params: { classId, studentId },
-          })
-        }
-      />
+      {!readOnly && (
+        <AddButton
+          accessibilityLabel="Add attendance"
+          onPress={() =>
+            router.push({
+              pathname: '/(teacher)/classes/add-attendance',
+              params: { classId, studentId },
+            })
+          }
+        />
+      )}
     </View>
   );
 }

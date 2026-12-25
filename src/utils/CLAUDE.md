@@ -1,7 +1,7 @@
 # src/utils/
 
-## parentLinkCleanup.ts
-- `unlinkParentsFromStudent(studentId, parents)` — For each parent: removes `studentId` from their user doc's `studentIds`, deletes matching invite docs. Used when removing a parent from a student. (Deleting a student does this on the server.)
+## statusText.ts
+- The words shown for a stored status ("Status words" in the root CLAUDE.md).
 
 ## storage.ts
 - AsyncStorage helpers for persisting selected class ID across app restarts.

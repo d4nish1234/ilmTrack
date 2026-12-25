@@ -1,6 +1,6 @@
 import React from 'react';
 import { Stack } from 'expo-router';
-import { HeaderBack, HeaderClose, headerOptions, sheetOptions, headerButtons } from '../../../../src/components/common';
+import { HeaderBack, HeaderClose, headerOptions, sheetOptions, shortSheetOptions, headerButtons } from '../../../../src/components/common';
 
 
 export default function ClassDetailLayout() {
@@ -39,6 +39,14 @@ export default function ClassDetailLayout() {
         options={{
           title: 'Class Owner',
           ...headerButtons({ left: () => <HeaderBack /> }),
+        }}
+      />
+      <Stack.Screen
+        name="teacher"
+        options={{
+          title: 'Teacher',
+          ...shortSheetOptions,
+          ...headerButtons({ right: () => <HeaderClose /> }),
         }}
       />
       <Stack.Screen

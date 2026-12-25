@@ -161,6 +161,15 @@ service cloud.firestore {
            get(/databases/$(database)/documents/organizations/$(orgId)).data.memberUserIds;
     }
 
+    // Does the caller administer the school this class belongs to? They may
+    // read its homework and attendance, never write them. Like
+    // isClassMemberOf, cheap only for class-scoped queries: two cached reads.
+    function isSchoolAdminOf(classId) {
+      return classId is string
+        && exists(/databases/$(database)/documents/classes/$(classId))
+        && isOrgAdmin(get(/databases/$(database)/documents/classes/$(classId)).data.get('orgId', null));
+    }
+
     // Timekeeping settings: timekeeping/{orgId}. Locations and the on/off
     // switch, managed by the organization's admins.
     match /timekeeping/{orgId} {
@@ -408,6 +417,7 @@ service cloud.firestore {
         isInParentUserIds(resource.data) ||
         isInInvitedTeacherIds(resource.data)
         || isClassMemberOf(resource.data.classId)
+        || isSchoolAdminOf(resource.data.classId)
       );
       // Only for a student of a class you teach.
       allow create: if isAuthenticated()
@@ -437,6 +447,7 @@ service cloud.firestore {
         isInParentUserIds(resource.data) ||
         isInInvitedTeacherIds(resource.data)
         || isClassMemberOf(resource.data.classId)
+        || isSchoolAdminOf(resource.data.classId)
       );
       // Only for a student of a class you teach.
       allow create: if isAuthenticated()

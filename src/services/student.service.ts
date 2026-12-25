@@ -4,12 +4,10 @@ import {
   doc,
   getDoc,
   updateDoc,
-  onSnapshot,
-  serverTimestamp,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { Student, CreateStudentData, UpdateStudentData, Parent } from '../types';
-import { decrementStudentCount, getClass } from './class.service';
+import { Student, CreateStudentData, InviteStatus, Parent } from '../types';
+import { getClass } from './class.service';
 import { getStudentsInClass, subscribeToEnrolledStudents } from './enrollment.service';
 
 const studentsRef = collection(firestore, 'students');
@@ -58,13 +56,13 @@ export type SimilarChild = FoundChild & { email: string };
 
 /**
  * This parent's children that may be added to the class: those in a class you
- * teach, or in one of the same school. `parent` is their name as those
- * records have it, null when no child was found.
+ * teach, or in one of the same school. `parent` is null when no child was
+ * found. With `signedUp` the name is their account's, and theirs to change.
  */
 export async function findChildren(
   classId: string,
   email: string
-): Promise<{ children: FoundChild[]; parent: { firstName: string; lastName: string } | null }> {
+): Promise<{ children: FoundChild[]; parent: { firstName: string; lastName: string; signedUp: boolean } | null }> {
   return (await httpsCallable<object, Awaited<ReturnType<typeof findChildren>>>(functions, 'findChildren')({ classId, email })).data;
 }
 
@@ -142,50 +140,6 @@ export async function getStudent(studentId: string): Promise<Student | null> {
   return { id: docSnap.id, ...docSnap.data() } as Student;
 }
 
-export function subscribeToStudent(
-  studentId: string,
-  onUpdate: (student: Student | null) => void,
-  onError: (error: Error) => void
-): () => void {
-  const docRef = doc(firestore, 'students', studentId);
-
-  return onSnapshot(
-    docRef,
-    (docSnap) => {
-      if (docSnap.exists()) {
-        onUpdate({ id: docSnap.id, ...docSnap.data() } as Student);
-      } else {
-        onUpdate(null);
-      }
-    },
-    (error) => {
-      onError(error);
-    }
-  );
-}
-
-/**
- * After parents change on a student, backfill parentUserIds onto all existing
- * homework and attendance docs so removed parents lose access and newly-added
- * parents gain access to historical records.
- */
-export async function backfillParentUserIds(
-  studentId: string,
-  addedParentUserIds: string[],
-  removedParentUserIds: string[]
-): Promise<void> {
-  if (addedParentUserIds.length === 0 && removedParentUserIds.length === 0) return;
-
-  // Cloud Function handles the backfill using Admin SDK
-  // (no teacherId filter — catches records from all teachers)
-  const backfill = httpsCallable<
-    { studentId: string; addedParentUserIds: string[]; removedParentUserIds: string[] },
-    { updated: number }
-  >(functions, 'backfillParentUserIdsOnStudent');
-
-  await backfill({ studentId, addedParentUserIds, removedParentUserIds });
-}
-
 /**
  * Whether this class uses Quran Mode for this student. Each class keeps its
  * own, on the enrolment; until a class has set one, what older builds saved
@@ -202,23 +156,72 @@ export async function setQuranMode(studentId: string, classId: string, enabled: 
   await updateDoc(doc(firestore, 'enrollments', `${studentId}_${classId}`), { surahAyahMode: enabled });
 }
 
-export async function updateStudent(
-  studentId: string,
-  data: UpdateStudentData
-): Promise<void> {
-  const docRef = doc(firestore, 'students', studentId);
+/** A student as their page, Edit Student and the parent sheet show them. */
+export interface StudentProfile {
+  firstName: string;
+  lastName: string;
+  parents: { firstName: string; lastName: string; email: string; inviteStatus: InviteStatus }[];
+  /** Their classes at the school. Only for its admins. */
+  classes?: { id: string; name: string; teacherName: string }[];
+}
 
-  const updateData: Record<string, unknown> = {
-    ...data,
-    updatedAt: serverTimestamp(),
-  };
-
-  // If parents are being updated, recalculate parentUserIds
-  if (data.parents) {
-    updateData.parentUserIds = getParentUserIds(data.parents);
+/**
+ * A student in one of your classes, or with `asOrgAdmin` in one of your
+ * school's. A parent who has signed up is under the name they gave, not the
+ * one the teacher typed. Null when there is no such student (any more).
+ */
+export async function getStudentProfile(studentId: string, classId: string, asOrgAdmin: boolean): Promise<StudentProfile | null> {
+  try {
+    if (asOrgAdmin) {
+      return (await httpsCallable<object, StudentProfile>(functions, 'getSchoolStudent')({ studentId, classId })).data;
+    }
+    const student = await getStudent(studentId);
+    if (!student) return null;
+    const names = student.parents.some((p) => p.userId)
+      ? await getParentNames(studentId).catch((err) => {
+          console.error('Error loading parent names:', err);
+          return {} as Awaited<ReturnType<typeof getParentNames>>;
+        })
+      : {};
+    return {
+      firstName: student.firstName,
+      lastName: student.lastName,
+      parents: student.parents.map((p) => ({
+        ...((p.userId && names[p.userId]) || { firstName: p.firstName, lastName: p.lastName }),
+        email: p.email,
+        inviteStatus: p.inviteStatus,
+      })),
+    };
+  } catch (err) {
+    // A student who was deleted reads as refused.
+    if ((err as { code?: string }).code?.endsWith('permission-denied')) return null;
+    throw err;
   }
+}
 
-  await updateDoc(docRef, updateData);
+// Editing a student: for the teachers of a class they're in and the admins of
+// its school. The functions check, and do the whole change or none of it
+// (functions/src/students.ts); their refusals are written to be shown.
+
+export async function updateStudentName(studentId: string, classId: string, name: { firstName: string; lastName: string }): Promise<void> {
+  await httpsCallable(functions, 'updateStudentName')({ studentId, classId, ...name });
+}
+
+/**
+ * Add a parent, or change the one listed under the email `replaces`. A new
+ * email takes that parent's access away and invites the new address:
+ * 'invited' means an invitation was emailed.
+ */
+export async function saveParent(
+  studentId: string,
+  classId: string,
+  parent: { firstName: string; lastName: string; email: string; replaces?: string }
+): Promise<'saved' | 'invited'> {
+  return (await httpsCallable<object, { status: 'saved' | 'invited' }>(functions, 'saveParent')({ studentId, classId, ...parent })).data.status;
+}
+
+export async function removeParent(studentId: string, classId: string, email: string): Promise<void> {
+  await httpsCallable(functions, 'removeParent')({ studentId, classId, email });
 }
 
 /**
@@ -233,14 +236,11 @@ export async function removeStudentFromClass(
 ): Promise<void> {
   // The function keeps this name: builds up to 1.16 call it.
   const deleteStudentData = httpsCallable<
-    { studentId: string; classId: string },
+    { studentId: string; classId: string; recount: true },
     { deletedHomework: number; deletedAttendance: number; studentDeleted: boolean }
   >(functions, 'deleteStudentData');
 
-  await deleteStudentData({ studentId, classId });
-
-  // Decrement student count
-  await decrementStudentCount(classId);
+  await deleteStudentData({ studentId, classId, recount: true });
 }
 
 export async function searchStudents(

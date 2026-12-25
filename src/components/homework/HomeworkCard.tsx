@@ -1,13 +1,14 @@
 import React, { ReactNode } from 'react';
 import { Linking, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { Card, Chip, IconButton, Text } from 'react-native-paper';
+import { Card, IconButton, Text } from 'react-native-paper';
 import * as WebBrowser from 'expo-web-browser';
 import { format } from 'date-fns';
 import type { Homework, HomeworkEvaluation } from '../../types';
 import { EVALUATION_LABELS } from '../../types';
 import { quranLinkForTitle } from '../../utils/quranLink';
 import { logEvent } from '../../services/event.service';
-import { colors, fontWeight, spacing, statusColor, typography } from '../../constants/theme';
+import { StatusLabel } from '../common';
+import { colors, fontWeight, spacing, typography } from '../../constants/theme';
 
 interface HomeworkCardProps {
   homework: Homework;
@@ -66,15 +67,7 @@ export function HomeworkCard({
 
       {showStatus || (showDetails && homework.dueDate) ? (
         <View style={styles.statusRow}>
-          {showStatus && (
-            <Chip
-              compact
-              style={{ backgroundColor: statusColor(homework.status) }}
-              textStyle={styles.chipText}
-            >
-              {homework.status}
-            </Chip>
-          )}
+          {showStatus && <StatusLabel status={homework.status} />}
           {showDetails && homework.dueDate && (
             <Text variant={typography.caption} style={styles.meta}>
               Due: {format(homework.dueDate.toDate(), 'MMM d, yyyy')}
@@ -226,9 +219,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-  },
-  chipText: {
-    color: colors.onPrimary,
   },
   italic: {
     color: colors.textSecondary,

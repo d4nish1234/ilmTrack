@@ -1,11 +1,11 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Chip, IconButton, Text } from 'react-native-paper';
+import { Badge, IconButton, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Tappable } from '../common';
+import { StatusLabel, Tappable } from '../common';
 import { Student, AttendanceStatus } from '../../types';
-import { colors, fontSize, fontWeight, radius, spacing, statusColor, typography } from '../../constants/theme';
+import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../constants/theme';
 
 /** Width of the Clear / Absent / Present panel the card slides over to show. */
 const PANEL_WIDTH = 216;
@@ -139,13 +139,7 @@ export function StudentRow({
             </Text>
             <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textSecondary} />
           </View>
-          <Chip
-            compact
-            style={[styles.chip, { backgroundColor: statusColor(status) }]}
-            textStyle={styles.chipText}
-          >
-            {label}
-          </Chip>
+          <StatusLabel status={status ?? ''}>{label}</StatusLabel>
         </Tappable>
 
         <View style={styles.actions}>
@@ -255,13 +249,6 @@ const styles = StyleSheet.create({
   name: {
     flexShrink: 1,
     fontWeight: fontWeight.semibold,
-  },
-  chip: {
-    borderRadius: radius.sm,
-  },
-  chipText: {
-    color: colors.onPrimary,
-    fontSize: fontSize.sm,
   },
   actions: {
     flexDirection: 'row',

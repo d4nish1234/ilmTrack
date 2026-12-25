@@ -1,55 +1,46 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   StyleSheet,
   View,
   ScrollView,
-  Alert,
 } from 'react-native';
-import { Text, IconButton, Chip, Divider, List } from 'react-native-paper';
-import { router, useFocusEffect, useLocalSearchParams, useSegments, Stack } from 'expo-router';
+import { Text } from 'react-native-paper';
+import { router, useFocusEffect, useLocalSearchParams, useSegments, Stack, type Href } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
-import { serverMessage } from '../../../../src/utils/serverError';
-import { emailMatches, INVALID_EMAIL } from '../../../../src/utils/email';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../src/contexts/AuthContext';
-import { getPeople } from '../../../../src/services/organization.service';
 import { useOrganizations } from '../../../../src/contexts/OrganizationContext';
 import { DeleteClassSection } from '../../../../src/components/classes/DeleteClassSection';
 import {
   getClass,
+  getClassTeachers,
   updateClass,
-  addAdmin,
-  removeAdmin,
+  type ClassTeacher,
 } from '../../../../src/services/class.service';
 import {
   Button,
+  CardAddRow,
+  CardNote,
+  CardRow,
   Input,
   LoadingSpinner,
   AppSnackbar,
+  SectionCard,
   SheetFooter,
+  StatusLabel,
   headerButtons,
   useFinish,
   useUnsavedChanges,
 } from '../../../../src/components/common';
-import { Class, Admin } from '../../../../src/types';
-import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../../../src/constants/theme';
-
-const adminSchema = yup.object({
-  email: yup
-    .string()
-    .email(INVALID_EMAIL)
-    .matches(...emailMatches)
-    .required('Email is required'),
-});
+import { Class } from '../../../../src/types';
+import { colors, spacing } from '../../../../src/constants/theme';
 
 const schema = yup.object({
   name: yup.string().trim().required('Class name is required'),
   description: yup.string(),
-  newAdminEmail: yup.string().email(INVALID_EMAIL)
-    .matches(...emailMatches),
 });
 
 type FormData = yup.InferType<typeof schema>;
@@ -57,42 +48,37 @@ type FormData = yup.InferType<typeof schema>;
 /**
  * Edit Class, an edit screen (see "Edit screens" in app/(teacher)/CLAUDE.md):
  * the class's name and description save with the pinned Save, enabled once
- * they've changed, and then it goes back. Teacher access changes as soon as
- * a teacher is added or removed. Delete is at the end.
+ * they've changed, and then it goes back. Teachers are added and removed in a
+ * sheet (teacher.tsx), which saves by itself. Delete is at the end.
  */
 export default function EditClassScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
   const { user } = useAuth();
   const { organizations } = useOrganizations();
   const [classData, setClassData] = useState<Class | null>(null);
-  const [admins, setAdmins] = useState<Admin[]>([]);
-  const [ownerName, setOwnerName] = useState<string | null>(null);
+  // Names of the owner and co-teachers who have signed up; null until loaded.
+  const [teachers, setTeachers] = useState<ClassTeacher[] | null>(null);
   // Also opened from the Organization tab (organization/class/[classId]/edit).
   const inOrganization = (useSegments() as string[]).includes('organization');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [addingAdmin, setAddingAdmin] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [showAddAdmin, setShowAddAdmin] = useState(false);
   // After a save, go back (see useFinish).
   const { done, finish } = useFinish(() => router.back());
 
-  const { control, handleSubmit, reset, watch, setValue } = useForm<FormData>({
+  const { control, handleSubmit, reset, watch } = useForm<FormData>({
     resolver: yupResolver(schema),
     // Check a field when the person leaves it, then as they fix it.
     mode: 'onTouched',
     defaultValues: {
       name: '',
       description: '',
-      newAdminEmail: '',
     },
   });
 
   const watchedName = watch('name');
   const watchedDescription = watch('description');
-  const newAdminEmail = watch('newAdminEmail');
 
   const hasClassChanges =
     classData != null &&
@@ -101,8 +87,8 @@ export default function EditClassScreen() {
   // Save stays disabled while the name is empty.
   const ready = !!watchedName?.trim();
 
-  // On return from Class Owner too: its teachers have changed. What was being
-  // typed stays; only the first load fills the form.
+  // On return from Class Owner and the teacher sheet too: its teachers have
+  // changed. What was being typed stays; only the first load fills the form.
   const filled = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -112,13 +98,16 @@ export default function EditClassScreen() {
           const data = await getClass(classId);
           setClassData(data);
           if (!data) return;
-          setAdmins(data.admins || []);
+          // Without names the rows show emails, so this isn't worth an error.
+          getClassTeachers(classId).then(setTeachers).catch((err) => {
+            console.error("Error loading the teachers' names:", err);
+            setTeachers((shown) => shown ?? []);
+          });
           if (filled.current) return;
           filled.current = true;
           reset({
             name: data.name,
             description: data.description || '',
-            newAdminEmail: '',
           });
         } catch (err) {
           console.error('Error fetching class:', err);
@@ -138,23 +127,9 @@ export default function EditClassScreen() {
   const canManageTeachers = isOwner || isSchoolAdmin;
   const canDelete = classData?.orgId ? isSchoolAdmin : isOwner;
 
-  const ownerId = classData?.teacherId;
-  const orgId = classData?.orgId;
-  useEffect(() => {
-    if (!isSchoolAdmin || !orgId || !ownerId) return;
-    let current = true;
-    getPeople(orgId, [ownerId])
-      .then(([owner]) => {
-        if (current) setOwnerName(owner ? `${owner.firstName} ${owner.lastName}`.trim() || owner.email : 'No one');
-      })
-      .catch((err) => {
-        console.error("Error loading the owner's name:", err);
-        if (current) setOwnerName("Couldn't load the name");
-      });
-    return () => {
-      current = false;
-    };
-  }, [isSchoolAdmin, orgId, ownerId]);
+  const nameOf = (person?: ClassTeacher) => (person ? `${person.firstName} ${person.lastName}`.trim() : '');
+  const owner = teachers?.find((t) => t.uid === classData?.teacherId);
+  const classPath = `/(teacher)/${inOrganization ? 'organization/class' : 'classes'}/${classId}`;
 
   const onSubmit = async (data: FormData) => {
     if (!classId || !user || !classData) return;
@@ -174,79 +149,6 @@ export default function EditClassScreen() {
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleAddAdmin = async () => {
-    if (!newAdminEmail || !classId) return;
-
-    // Validate email
-    try {
-      await adminSchema.validate({ email: newAdminEmail });
-    } catch (err: any) {
-      setError(err.message);
-      return;
-    }
-
-    // Check if it's the owner's email
-    if (isOwner && newAdminEmail.toLowerCase() === user?.email?.toLowerCase()) {
-      setError('You cannot add yourself as a teacher');
-      return;
-    }
-
-    // Check if admin already exists
-    if (admins.some((a) => a.email.toLowerCase() === newAdminEmail.toLowerCase())) {
-      setError('This teacher already has access');
-      return;
-    }
-
-    setAddingAdmin(true);
-    setError(null);
-
-    try {
-      const status = await addAdmin(classId, newAdminEmail);
-      // Refresh class data
-      const updatedClass = await getClass(classId);
-      if (updatedClass) {
-        setAdmins(updatedClass.admins || []);
-      }
-      setValue('newAdminEmail', '');
-      setShowAddAdmin(false);
-      setSuccess(status === 'accepted' ? 'Teacher added' : 'Teacher invite sent');
-    } catch (err: any) {
-      console.error('Error adding admin:', err);
-      setError(serverMessage(err, 'Failed to add the teacher. Please try again.'));
-    } finally {
-      setAddingAdmin(false);
-    }
-  };
-
-  const handleRemoveAdmin = (email: string) => {
-    Alert.alert(
-      'Remove Teacher',
-      `Are you sure you want to remove ${email}'s access?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            if (!classId) return;
-            try {
-              await removeAdmin(classId, email);
-              // Refresh class data
-              const updatedClass = await getClass(classId);
-              if (updatedClass) {
-                setAdmins(updatedClass.admins || []);
-              }
-              setSuccess('Teacher access removed');
-            } catch (err: any) {
-              console.error('Error removing admin:', err);
-              setError(serverMessage(err, 'Failed to remove the teacher. Please try again.'));
-            }
-          },
-        },
-      ]
-    );
   };
 
   // Leaving with unsaved class details asks first: Keep editing, Discard, or Save.
@@ -288,11 +190,7 @@ export default function EditClassScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
           >
-            <View style={styles.section}>
-              <Text variant={typography.h4} style={styles.sectionTitle}>
-                Class Details
-              </Text>
-
+            <SectionCard title="Class Details">
               <Input
                 control={control}
                 name="name"
@@ -300,125 +198,47 @@ export default function EditClassScreen() {
                 placeholder="e.g., Math 101, Grade 5"
                 autoCapitalize="words"
               />
-
-              <Input
-                control={control}
-                name="description"
-                label="Description (Optional)"
-                multiline
-                numberOfLines={3}
-              />
-            </View>
-
-            <Divider style={styles.divider} />
+              <Input control={control} name="description" label="Description (Optional)" multiline numberOfLines={3} />
+            </SectionCard>
 
             {isSchoolAdmin && (
-              <>
-                <View style={styles.section}>
-                  <Text variant={typography.h4} style={styles.sectionTitle}>
-                    Class Owner
-                  </Text>
-                  <List.Item
-                    title={ownerName ?? ' '}
-                    left={(props) => <List.Icon {...props} icon="account-outline" />}
-                    right={(props) => <List.Icon {...props} icon="chevron-right" />}
-                    onPress={() =>
-                      router.push(`/(teacher)/${inOrganization ? 'organization/class' : 'classes'}/${classId}/choose-owner`)
-                    }
-                    style={styles.owner}
-                  />
-                </View>
-                <Divider style={styles.divider} />
-              </>
+              <SectionCard title="Class Owner">
+                <CardRow
+                  title={teachers ? nameOf(owner) || owner?.email || 'No one' : ' '}
+                  detail={nameOf(owner) ? owner?.email : undefined}
+                  onPress={() => router.push(`${classPath}/choose-owner` as Href)}
+                />
+              </SectionCard>
             )}
 
-            <View style={styles.section}>
-              <View style={styles.adminHeader}>
-                <Text variant={typography.h4} style={styles.sectionTitle}>
-                  Teacher Access
-                </Text>
-                {canManageTeachers && !showAddAdmin && (
-                  <IconButton
-                    icon="plus"
-                    mode="contained"
-                    size={20}
-                    onPress={() => setShowAddAdmin(true)}
+            <SectionCard title="Teacher Access">
+              <CardNote>These teachers can manage students, homework and attendance in this class.</CardNote>
+              {(classData.admins ?? []).map((admin) => {
+                const name = nameOf(teachers?.find((t) => t.uid === admin.userId));
+                return (
+                  <CardRow
+                    key={admin.email}
+                    title={name || admin.email}
+                    detail={name ? admin.email : undefined}
+                    right={<StatusLabel status={admin.inviteStatus} />}
+                    onPress={
+                      canManageTeachers
+                        ? () =>
+                            router.push({
+                              pathname: `${classPath}/teacher`,
+                              params: { email: admin.email, name, status: admin.inviteStatus },
+                            } as Href)
+                        : undefined
+                    }
                   />
-                )}
-              </View>
-
-              <Text variant={typography.caption} style={styles.adminNote}>
-                Invited teachers can view and manage students, homework, and attendance for this class.
-              </Text>
-
-              {showAddAdmin && (
-                <View style={styles.addAdminSection}>
-                  <Input
-                    control={control}
-                    name="newAdminEmail"
-                    label="Teacher Email"
-                    placeholder="teacher@example.com"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoComplete="email"
-                  />
-                  <View style={styles.addAdminActions}>
-                    <Button
-                      mode="contained"
-                      onPress={handleAddAdmin}
-                      loading={addingAdmin}
-                      disabled={!newAdminEmail}
-                      style={styles.addButton}
-                    >
-                      Add Teacher
-                    </Button>
-                    <Button
-                      mode="text"
-                      onPress={() => {
-                        setShowAddAdmin(false);
-                        setValue('newAdminEmail', '');
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </View>
-                </View>
-              )}
-
-              {admins.length === 0 ? (
-                <Text variant={typography.body} style={styles.noAdmins}>
-                  No other teachers added yet
-                </Text>
+                );
+              })}
+              {canManageTeachers ? (
+                <CardAddRow label="Add Teacher" onPress={() => router.push(`${classPath}/teacher` as Href)} />
               ) : (
-                admins.map((admin, index) => (
-                  <View key={admin.email} style={styles.adminItem}>
-                    <View style={styles.adminInfo}>
-                      <Text variant={typography.body} style={styles.adminEmail}>
-                        {admin.email}
-                      </Text>
-                      <Chip
-                        compact
-                        mode="outlined"
-                        textStyle={styles.statusText}
-                        style={[
-                          styles.statusChip,
-                          admin.inviteStatus === 'accepted' && styles.acceptedChip,
-                        ]}
-                      >
-                        {admin.inviteStatus}
-                      </Chip>
-                    </View>
-                    {canManageTeachers && (
-                      <IconButton
-                        icon="close"
-                        size={16}
-                        onPress={() => handleRemoveAdmin(admin.email)}
-                      />
-                    )}
-                  </View>
-                ))
+                !classData.admins?.length && <CardNote>No other teachers added yet</CardNote>
               )}
-            </View>
+            </SectionCard>
 
             {canDelete && classId && (
               <DeleteClassSection
@@ -432,9 +252,7 @@ export default function EditClassScreen() {
               />
             )}
             {isOwner && !canDelete && (
-              <Text variant={typography.caption} style={styles.schoolNote}>
-                This class belongs to your school. Only your school&apos;s admin can delete it.
-              </Text>
+              <CardNote>This class belongs to your school. Only your school&apos;s admin can delete it.</CardNote>
             )}
           </ScrollView>
 
@@ -448,7 +266,6 @@ export default function EditClassScreen() {
         </KeyboardAvoidingView>
 
         <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
-        <AppSnackbar type="success" message={success} onDismiss={() => setSuccess(null)} wrapInPortal={false} />
       </SafeAreaView>
     </>
   );
@@ -457,92 +274,18 @@ export default function EditClassScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
     padding: spacing.lg,
+    gap: spacing.md,
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  section: {
-    marginBottom: spacing.lg,
-  },
-  sectionTitle: {
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.md,
-  },
-  divider: {
-    marginVertical: spacing.lg,
-  },
-  adminHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.xs,
-  },
-  adminNote: {
-    color: colors.textSecondary,
-    marginBottom: spacing.lg,
-  },
-  addAdminSection: {
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    marginBottom: spacing.lg,
-  },
-  addAdminActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  addButton: {
-    flex: 1,
-  },
-  noAdmins: {
-    color: colors.textSecondary,
-    fontStyle: 'italic',
-  },
-  adminItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    marginBottom: spacing.sm,
-  },
-  adminInfo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  adminEmail: {
-    flex: 1,
-  },
-  statusChip: {
-    marginLeft: spacing.xs,
-  },
-  acceptedChip: {
-    backgroundColor: colors.successSoft,
-  },
-  statusText: {
-    fontSize: fontSize.xs,
-    textTransform: 'capitalize',
-  },
-  owner: {
-    paddingLeft: 0,
-    marginLeft: -8,
-  },
-  schoolNote: {
-    color: colors.textSecondary,
-    marginTop: spacing.lg,
-    marginBottom: 32,
   },
 });

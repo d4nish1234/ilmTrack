@@ -71,3 +71,12 @@ export const sheetOptions = (
       }
     : { presentation: 'modal' }
 ) satisfies NativeStackNavigationOptions;
+
+/**
+ * A sheet with little in it (a co-teacher): half the screen, so what it was
+ * opened from stays in view. Otherwise the same as sheetOptions.
+ */
+export const shortSheetOptions = {
+  ...sheetOptions,
+  ...(Platform.OS === 'ios' ? { sheetAllowedDetents: [0.5] } : {}),
+} satisfies NativeStackNavigationOptions;

@@ -41,12 +41,14 @@
 - Add another teacher's email to the class admin list
 - That teacher receives an invite email
 - Teacher accepts the invite and can see the class and its students
-- An email that already has a verified teacher account: "Teacher added", shown as Accepted at once
-- An email with no account: "Teacher invite sent", Pending until they sign up and verify
-- Remove that teacher from class — they lose access to the class data
+- An email that already has a verified teacher account: "Teacher added", their row shows their name and Signed up at once
+- An email with no account: their row shows the email and Invited until they sign up and verify
+- Tap that teacher, Remove from Class — they lose access to the class data
 
-### 2.2 A School's Classes (school admin)
+### 2.2 A School's Classes (org admin)
 - Organization > Classes lists every class at the school with its teacher; tapping one lists its students
+- Tap a student — details, homework and attendance show, with nothing to add, evaluate or edit; a student in two of the school's classes switches between them under Classes
+- ⋮ > Edit Student: change the name, add, change and remove a parent, remove them from the class
 - ⋮ > Edit Class: rename it, add and remove a teacher
 - Class Owner: each teacher shows their email under the name; filter by either, tap a teacher, confirm — back on Edit Class with the new owner; the old one is under Teacher Access and still sees everything
 - Remove the old owner under Teacher Access — they no longer see the class
@@ -65,11 +67,16 @@
 - Another teacher at the same school enters that parent's email — the child is offered; adding them puts the same child in both classes, and the parent still sees one
 - The same, but choose "Add a new child" and misspell the name — asked "Is this the same child?"; Yes enrols, No adds a second child
 - A teacher outside the school enters that parent's email — nothing is found
+- Look up a parent who signed up and changed their name in Settings, then "Add a new child" — their new name shows and can't be typed over; go back and enter another email — the name is empty
 - Turn Quran Mode on for that student in one class — the other class's stays as it was
 
 ### 3.2 Edit Student
 - Edit a student's name — change reflected in list and detail view
-- Add a second parent — invite sent to new parent
+- Add a second parent — invite sent to new parent, their row shows Invited; Add Parent is gone
+- Tap a parent who signed up — the name can't be changed; a new email asks first
+- Add Parent (here, and the second parent in Add Student) — asks for the email, then Continue: signed up here shows their own name, locked; invited here fills in the typed name, editable; anyone else gives empty name fields
+- Change the email after that — the name goes away until Continue is pressed again
+- Remove a parent — asks first; the only parent can't be removed
 
 ### 3.3 Remove Student from Class
 - Edit Student → Remove from Class — removed from class list
@@ -148,7 +155,7 @@
 
 ### 6.1 Invite Parent
 - Add parent email to a student — invite email sent
-- Parent's invite status shows "pending" until they sign in
+- The parent shows Invited until they sign up, then Signed up
 
 ### 6.2 Update Parent Email
 - re-link one parent to another and existing homework and attendance visible to new parent. Parent should sees all historical records after being linked.
@@ -248,6 +255,7 @@
 
 ### 12.3 Account Info
 - Name and email displayed correctly in settings
+- App version at the very bottom of Settings (teacher and parent), not on Help & Support; Email Support starts a message with the version and phone type in it
 
 ### 12.4 Delete Account — Parent
 - Open Help & Support from parent settings — Danger Zone section visible at the bottom with red title and bordered container

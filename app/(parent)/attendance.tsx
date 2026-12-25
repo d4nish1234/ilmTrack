@@ -4,13 +4,13 @@ import { Text, Card, Chip, IconButton } from 'react-native-paper';
 import { useNavigation } from 'expo-router';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useChildFilter } from '../../src/contexts/ChildFilterContext';
-import { Button, LoadingSpinner, headerButtons } from '../../src/components/common';
+import { Button, LoadingSpinner, StatusLabel, headerButtons } from '../../src/components/common';
 import { Student, Attendance } from '../../src/types';
 import { firestore } from '../../src/config/firebase';
 import { doc, getDoc, QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { getAttendancePaginatedForParent } from '../../src/services/attendance.service';
 import { format } from 'date-fns';
-import { colors, spacing, statusColor, typography, headerButtonColor } from '../../src/constants/theme';
+import { colors, spacing, typography, headerButtonColor } from '../../src/constants/theme';
 
 // Deduplicate students by name (same child in multiple classes)
 function deduplicateStudentsByName(students: Student[]): Student[] {
@@ -207,13 +207,7 @@ export default function ParentAttendanceScreen() {
               </Text>
             )}
           </View>
-          <Chip
-            compact
-            style={{ backgroundColor: statusColor(item.status) }}
-            textStyle={{ color: colors.onPrimary }}
-          >
-            {item.status}
-          </Chip>
+          <StatusLabel status={item.status} />
         </View>
       </Card.Content>
     </Card>

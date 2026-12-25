@@ -61,10 +61,10 @@ describe('sheets', () => {
   const layouts = files.filter((f) => f.path.endsWith('_layout.tsx'));
 
   it('gives every sheet route the X', () => {
-    // Each `...sheetOptions` in a layout's route options needs a HeaderClose
+    // Each `...sheetOptions` or `...shortSheetOptions` in a layout's route options needs a HeaderClose
     // beside it, or the sheet has no way to close but a drag (none on Android).
     const missing = layouts.flatMap(({ path, text }) =>
-      [...text.matchAll(/\.\.\.sheetOptions,/g)].flatMap((m) => {
+      [...text.matchAll(/\.\.\.(?:sheet|shortSheet)Options,/g)].flatMap((m) => {
         const options = text.slice(m.index, text.indexOf('}}', m.index));
         return /<HeaderClose \/>/.test(options) ? [] : [`${path}:${text.slice(0, m.index).split('\n').length}`];
       })

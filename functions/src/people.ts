@@ -6,7 +6,8 @@
  */
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { emailOf, isOrgAdmin, orgTeacherIds, signedIn } from './classTeachers';
+import { emailOf, isOrgAdmin, orgTeacherIds, signedIn, teacherIdsOf } from './classTeachers';
+import { mayAddTo } from './enrollment';
 import { deleteInChunks } from './studentClasses';
 
 const REGION = 'us-central1';
@@ -26,7 +27,7 @@ export interface Person {
   email: string;
 }
 
-async function profiles(uids: string[]): Promise<Person[]> {
+export async function profiles(uids: string[]): Promise<Person[]> {
   if (uids.length === 0) return [];
   const docs = await db().getAll(...uids.map((id) => db().collection('users').doc(id)));
   return docs
@@ -89,6 +90,19 @@ export const getClassRoster = onCall({ region: REGION }, async (request): Promis
       parentCount: ((d.get('parents') as unknown[] | undefined) ?? []).length,
     }));
   return { students: students.sort((a, b) => `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`)) };
+});
+
+/** The owner and signed-up co-teachers of a class, for its teachers and its school's admins. */
+export const getClassTeachers = onCall({ region: REGION }, async (request): Promise<{ teachers: Person[] }> => {
+  const uid = signedIn(request);
+  const classId = request.data?.classId;
+  const cls = typeof classId === 'string' && classId && !classId.includes('/')
+    ? (await db().collection('classes').doc(classId).get()).data()
+    : undefined;
+  if (!cls || !(await mayAddTo(uid, cls as Parameters<typeof mayAddTo>[1]))) {
+    throw new HttpsError('permission-denied', 'Not authorized for this class.');
+  }
+  return { teachers: await profiles(teacherIdsOf(cls as Parameters<typeof teacherIdsOf>[0])) };
 });
 
 /** The student and whether the caller teaches them. Missing and not-yours read the same. */

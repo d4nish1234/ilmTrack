@@ -30,7 +30,7 @@ const today = new Date();
 beforeAll(async () => {
   testEnv = await initializeTestEnvironment({
     projectId: 'ilmtrack-class-scope-test',
-    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8280 },
+    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: Number(process.env.FIRESTORE_TEST_PORT ?? 8280) },
   });
   holder.firestore = testEnv.authenticatedContext(TEACHER).firestore();
   homework = await import('../src/services/homework.service');

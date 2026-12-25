@@ -1,7 +1,8 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { StyleSheet, View, FlatList, Keyboard } from 'react-native';
 import { Text, Menu, IconButton, Divider, TextInput } from 'react-native-paper';
-import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useStudentRoute } from '../../../../../../../src/hooks/useStudentRoute';
 import { getHomeworkPaginatedAsTeacher, updateHomework, deleteHomework } from '../../../../../../../src/services/homework.service';
 import { useAuth } from '../../../../../../../src/contexts/AuthContext';
 import { AddButton, Button, FormPopup, LoadingSpinner, Tappable } from '../../../../../../../src/components/common';
@@ -67,10 +68,8 @@ const starStyles = StyleSheet.create({
 });
 
 export default function HomeworkListScreen() {
-  const { classId, studentId } = useLocalSearchParams<{
-    classId: string;
-    studentId: string;
-  }>();
+  // The school's admins look, and change nothing.
+  const { classId, studentId, asOrgAdmin: readOnly } = useStudentRoute();
   const { user } = useAuth();
   const [homework, setHomework] = useState<Homework[]>([]);
   const [loading, setLoading] = useState(true);
@@ -117,7 +116,7 @@ export default function HomeworkListScreen() {
       const result = await getHomeworkPaginatedAsTeacher(
         studentId,
         classId,
-        user!.uid,
+        readOnly ? null : user!.uid,
         PAGE_SIZE,
         isLoadMore ? lastDoc : null
       );
@@ -218,7 +217,7 @@ export default function HomeworkListScreen() {
     <HomeworkCard
       homework={item}
       style={styles.card}
-      menu={
+      menu={readOnly ? undefined : (
         <Menu
           key={menuId === item.id ? menuKey : undefined}
           visible={menuId === item.id}
@@ -266,7 +265,7 @@ export default function HomeworkListScreen() {
             titleStyle={{ color: colors.danger }}
           />
         </Menu>
-      }
+      )}
     />
   );
 
@@ -304,15 +303,17 @@ export default function HomeworkListScreen() {
         </View>
       )}
 
-      <AddButton
-        accessibilityLabel="Add homework"
-        onPress={() =>
-          router.push({
-            pathname: '/(teacher)/classes/add-homework',
-            params: { classId, studentId },
-          })
-        }
-      />
+      {!readOnly && (
+        <AddButton
+          accessibilityLabel="Add homework"
+          onPress={() =>
+            router.push({
+              pathname: '/(teacher)/classes/add-homework',
+              params: { classId, studentId },
+            })
+          }
+        />
+      )}
 
       {/* Evaluation Modal */}
       <FormPopup

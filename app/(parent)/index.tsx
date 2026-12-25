@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, View, ScrollView, RefreshControl, Linking, Platform, AppState } from 'react-native';
-import { Text, Card, Chip, IconButton } from 'react-native-paper';
+import { Text, Card, IconButton } from 'react-native-paper';
 import { router, useNavigation } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { LoadingSpinner, headerButtons } from '../../src/components/common';
+import { LoadingSpinner, StatusLabel, headerButtons } from '../../src/components/common';
 import { HomeworkCard } from '../../src/components/homework/HomeworkCard';
 import { Student, Homework, Attendance } from '../../src/types';
 import { firestore } from '../../src/config/firebase';
 import { collection, doc, getDoc, getDocs, query, where, limit } from 'firebase/firestore';
 import { format } from 'date-fns';
-import { colors, fontSize, fontWeight, radius, spacing, statusColor, typography, headerButtonColor } from '../../src/constants/theme';
+import { colors, fontSize, fontWeight, radius, spacing, typography, headerButtonColor } from '../../src/constants/theme';
 
 // Deduplicate students by name (same child in multiple classes)
 function deduplicateStudentsByName(students: Student[]): Student[] {
@@ -318,13 +318,7 @@ export default function ParentHomeScreen() {
                     {getStudentName(att.studentId)}
                   </Text>
                 </View>
-                <Chip
-                  compact
-                  style={{ backgroundColor: statusColor(att.status) }}
-                  textStyle={{ color: colors.onPrimary, fontSize: fontSize.xs }}
-                >
-                  {att.status}
-                </Chip>
+                <StatusLabel status={att.status} />
               </View>
             ))
           ) : (

@@ -3,6 +3,7 @@ import { StyleSheet, View, ScrollView, Alert } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { List, Divider, Text, Avatar, TextInput, HelperText, IconButton, Switch } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useAuth } from '../../contexts/AuthContext';
 import { AppSnackbar, Button, FormPopup } from '../common';
@@ -27,9 +28,9 @@ interface SettingsScreenProps {
 
 /**
  * The Settings tab, shared by teachers and parents: profile (edit name),
- * change password, notifications, help, sign out, and delete account. Each
- * role's route passes only what differs: its label, help page, and what
- * deleting the account takes with it.
+ * change password, notifications, help, sign out, delete account, and the app
+ * version. Each role's route passes only what differs: its label, help page,
+ * and what deleting the account takes with it.
  */
 export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccount, deleteReady = true, deleteDetails }: SettingsScreenProps) {
   const { user, signOut, refreshUser, resetPassword, registerPushNotifications } = useAuth();
@@ -254,6 +255,10 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
             Delete Account
           </Button>
         </View>
+
+        <Text variant={typography.caption} style={styles.appVersion}>
+          ilmTrack v{Constants.expoConfig?.version ?? ''}
+        </Text>
       </ScrollView>
 
       <FormPopup
@@ -411,12 +416,16 @@ const styles = StyleSheet.create({
   },
   dangerZone: {
     margin: spacing.lg,
-    marginBottom: 32,
     padding: spacing.lg,
     backgroundColor: colors.dangerSoft,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.dangerBorder,
+  },
+  appVersion: {
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: spacing.xl,
   },
   dangerTitle: {
     fontWeight: fontWeight.semibold,

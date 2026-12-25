@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { Divider, Text } from 'react-native-paper';
-import { Button } from '../common';
+import { Alert, StyleSheet } from 'react-native';
+import { Button, CardNote, SectionCard } from '../common';
 import { deleteClass } from '../../services/class.service';
 import { serverMessage } from '../../utils/serverError';
-import { colors, fontWeight, radius, spacing, typography } from '../../constants/theme';
+import { colors, spacing } from '../../constants/theme';
 
 interface DeleteClassSectionProps {
   classId: string;
@@ -50,46 +49,21 @@ export function DeleteClassSection({ classId, className, onDeleted, onClose, onE
     );
 
   return (
-    <>
-      <Divider style={styles.divider} />
-      <View style={styles.zone}>
-        <Text variant={typography.h4} style={styles.title}>
-          Danger Zone
-        </Text>
-        <Text variant={typography.caption} style={styles.note}>
-          Deleting this class permanently deletes its homework and attendance, and every student who isn&apos;t in another class.
-        </Text>
-        <Button mode="outlined" onPress={confirm} loading={deleting} disabled={deleting} textColor={colors.danger} style={styles.button}>
-          Delete Class
-        </Button>
-      </View>
-    </>
+    <SectionCard title="Danger Zone" danger>
+      <CardNote>
+        Deleting this class permanently deletes its homework and attendance, and every student who isn&apos;t in another class.
+      </CardNote>
+      <Button mode="outlined" onPress={confirm} loading={deleting} disabled={deleting} textColor={colors.danger} style={styles.button}>
+        Delete Class
+      </Button>
+    </SectionCard>
   );
 }
 
 const styles = StyleSheet.create({
-  divider: {
-    marginTop: 32,
-    marginBottom: spacing.lg,
-  },
-  zone: {
-    padding: spacing.lg,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    marginBottom: 32,
-  },
-  title: {
-    fontWeight: fontWeight.semibold,
-    color: colors.danger,
-    marginBottom: spacing.sm,
-  },
-  note: {
-    color: colors.textSecondary,
-    marginBottom: spacing.lg,
-  },
   button: {
     borderColor: colors.danger,
+    marginTop: 0,
+    marginBottom: spacing.md,
   },
 });

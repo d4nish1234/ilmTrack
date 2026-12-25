@@ -24,7 +24,7 @@ beforeAll(async () => {
     firestore: {
       rules: readFileSync('firestore.rules', 'utf8'),
       host: '127.0.0.1',
-      port: 8280,
+      port: Number(process.env.FIRESTORE_TEST_PORT ?? 8280),
     },
   });
 });
@@ -1863,13 +1863,12 @@ describe('Known rules trade-offs', () => {
   it('an update to a user doc that does not exist fails as not-found, not denied', async () => {
     // The rule dereferences resource.data, which cannot be done when the
     // document is absent. Without the `resource == null` arm this comes back
-    // as permission-denied, and parentLinkCleanup — which treats that as fatal
-    // since #2 — would abort cleanup for a parent whose account was deleted.
+    // as permission-denied, and the parent cleanup in apps before 1.19, which
+    // treats that as fatal, would abort cleanup for a parent whose account was deleted.
     const db = testEnv.authenticatedContext(PARENT_UID).firestore();
     await assertFails(updateDoc(doc(db, 'users', 'no-such-user'), { firstName: 'X' }))
       .catch(() => {});
-    // assertFails passes for any rejection; the distinction that matters is
-    // exercised end to end in tests/parentLinkCleanup.test.ts.
+    // assertFails passes for any rejection, so this doesn't tell the two apart.
   });
 
   it('a write that leaves role untouched still passes', async () => {

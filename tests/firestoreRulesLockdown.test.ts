@@ -16,7 +16,7 @@ beforeAll(async () => {
   const rules = readFileSync('firestore.rules', 'utf8');
   const strict = rules.replace(/(function appsBefore118\(\) \{\s*return )(true|false);/, '$1false;');
   expect(strict).toMatch(/function appsBefore118\(\) \{\s*return false;/);
-  env = await initializeTestEnvironment({ projectId: 'ilmtrack-lockdown-test', firestore: { rules: strict, host: '127.0.0.1', port: 8280 } });
+  env = await initializeTestEnvironment({ projectId: 'ilmtrack-lockdown-test', firestore: { rules: strict, host: '127.0.0.1', port: Number(process.env.FIRESTORE_TEST_PORT ?? 8280) } });
 });
 afterAll(() => env.cleanup());
 
@@ -117,5 +117,40 @@ describe('students', () => {
   it('are added only by a function', async () => {
     await assertFails(setDoc(doc(as('owner'), 'students/s2'), { classId: 'own', teacherId: 'owner', parents: [], invitedTeacherIds: ['owner'] }));
     await assertSucceeds(getDoc(doc(as('mum'), 'students/s1')));
+  });
+});
+
+describe("a school's admin and its students' records", () => {
+  const records = (uid: string, name: string, classId: string) =>
+    getDocs(query(collection(as(uid), name), where('studentId', '==', 's1'), where('classId', '==', classId)));
+
+  beforeEach(() =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore() as unknown as Firestore;
+      for (const name of ['homework', 'attendance']) {
+        for (const classId of ['school', 'own']) {
+          await setDoc(doc(db, name, classId), { studentId: 's1', classId, teacherId: 'owner', invitedTeacherIds: ['owner', 'co'], parentUserIds: ['mum'] });
+        }
+      }
+      await setDoc(doc(db, 'organizations/Y'), { memberUserIds: ['stranger'] });
+    })
+  );
+
+  it("reads homework and attendance in the school's classes, and no others", async () => {
+    for (const name of ['homework', 'attendance']) {
+      expect((await assertSucceeds(records('head', name, 'school'))).size).toBe(1);
+      await assertFails(records('head', name, 'own'));
+      await assertFails(records('stranger', name, 'school'));
+      await assertFails(getDocs(query(collection(as('head'), name), where('studentId', '==', 's1'))));
+    }
+  });
+
+  it('writes none of it', async () => {
+    for (const name of ['homework', 'attendance']) {
+      await assertFails(updateDoc(doc(as('head'), name, 'school'), { status: 'late' }));
+      await assertFails(deleteDoc(doc(as('head'), name, 'school')));
+      await assertFails(addDoc(collection(as('head'), name), { studentId: 's1', classId: 'school', teacherId: 'head', invitedTeacherIds: ['head'] }));
+    }
+    await assertFails(updateDoc(doc(as('head'), 'students/s1'), { firstName: 'X' }));
   });
 });

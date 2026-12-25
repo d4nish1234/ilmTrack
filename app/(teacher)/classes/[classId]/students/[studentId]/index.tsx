@@ -1,137 +1,121 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, View, ScrollView } from 'react-native';
-import { Text, Card, Chip, IconButton, Menu } from 'react-native-paper';
-import { router, useLocalSearchParams, Stack } from 'expo-router';
-import { subscribeToStudent, getParentNames } from '../../../../../../src/services/student.service';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { IconButton, Menu, Text } from 'react-native-paper';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { format } from 'date-fns';
+import { getStudentProfile, type StudentProfile } from '../../../../../../src/services/student.service';
 import { subscribeToHomeworkAsTeacher } from '../../../../../../src/services/homework.service';
 import { subscribeToAttendanceAsTeacher } from '../../../../../../src/services/attendance.service';
 import { useAuth } from '../../../../../../src/contexts/AuthContext';
-import { LoadingSpinner, Button, headerButtons } from '../../../../../../src/components/common';
-import { HomeworkCard } from '../../../../../../src/components/homework/HomeworkCard';
-import { Student, Homework, Attendance, Parent } from '../../../../../../src/types';
-import { format } from 'date-fns';
-import { colors, fontSize, spacing, statusColor, typography, headerButtonColor } from '../../../../../../src/constants/theme';
+import { useStudentRoute } from '../../../../../../src/hooks/useStudentRoute';
+import {
+  Button,
+  CardNote,
+  CardRow,
+  LoadingSpinner,
+  PlainLabel,
+  SectionCard,
+  StatusLabel,
+  headerButtons,
+} from '../../../../../../src/components/common';
+import { QuranLinkButton } from '../../../../../../src/components/homework/HomeworkCard';
+import { EVALUATION_LABELS, type Attendance, type Homework } from '../../../../../../src/types';
+import { statusText } from '../../../../../../src/utils/statusText';
+import {
+  colors,
+  fontWeight,
+  headerButtonColor,
+  radius,
+  spacing,
+  statusSoftColor,
+  statusTextColor,
+  typography,
+} from '../../../../../../src/constants/theme';
 
-interface ParentDisplayInfo {
-  firstName: string;
-  lastName: string;
-  email: string;
-  inviteStatus: string;
+/**
+ * A student's page, for the class's teachers, and from the Organization tab
+ * for the school's admins: they see the student's classes at the school and
+ * can edit the student, but homework and attendance are read-only for them.
+ */
+export default function StudentDetailScreen() {
+  const { classId, studentId } = useStudentRoute();
+  // Afresh for another class: nothing of the last one's records stays on screen.
+  return <StudentDetails key={`${classId}/${studentId}`} />;
 }
 
-export default function StudentDetailScreen() {
-  const { classId, studentId } = useLocalSearchParams<{
-    classId: string;
-    studentId: string;
-  }>();
-  const { user } = useAuth();
-  const [student, setStudent] = useState<Student | null>(null);
-  const [parentDisplayInfo, setParentDisplayInfo] = useState<ParentDisplayInfo[]>([]);
-  const [recentHomework, setRecentHomework] = useState<Homework[]>([]);
-  const [recentAttendance, setRecentAttendance] = useState<Attendance[]>([]);
+function StudentDetails() {
+  const { classId, studentId, asOrgAdmin, studentPath } = useStudentRoute();
+  const uid = useAuth().user?.uid;
+  const [student, setStudent] = useState<StudentProfile | null>(null);
+  const [homework, setHomework] = useState<Homework[]>([]);
+  const [attendance, setAttendance] = useState<Attendance[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
+  // A fresh Menu each time it opens.
   const [menuKey, setMenuKey] = useState(0);
-  const lastMenuActionRef = useRef(0);
+  const lastMenuAction = useRef(0);
 
-  // The name a parent signed up with, or the one the teacher typed until they have.
-  const fetchParentDisplayInfo = async (parents: Parent[]) => {
-    const names =
-      studentId && parents.some((p) => p.userId)
-        ? await getParentNames(studentId).catch((err) => {
-            console.error('Error loading parent names:', err);
-            return {} as Awaited<ReturnType<typeof getParentNames>>;
-          })
-        : {};
-    const displayInfo: ParentDisplayInfo[] = parents.map((parent) => ({
-      ...((parent.userId && names[parent.userId]) || { firstName: parent.firstName, lastName: parent.lastName }),
-      email: parent.email,
-      inviteStatus: parent.inviteStatus,
-    }));
-    setParentDisplayInfo(displayInfo);
-  };
+  // Again on return: Edit Student may have changed them.
+  useFocusEffect(
+    useCallback(() => {
+      let current = true;
+      getStudentProfile(studentId, classId, asOrgAdmin)
+        .then((found) => {
+          if (!current) return;
+          setStudent(found);
+          setFailed(false);
+        })
+        .catch((err) => {
+          console.error('Error loading the student:', err);
+          if (current) setFailed(true);
+        })
+        .finally(() => {
+          if (current) setLoading(false);
+        });
+      return () => {
+        current = false;
+      };
+    }, [studentId, classId, asOrgAdmin])
+  );
 
   useEffect(() => {
-    if (!studentId || !classId) return;
-
-    const unsubStudent = subscribeToStudent(
-      studentId,
-      (data) => {
-        setStudent(data);
-        if (data?.parents) {
-          fetchParentDisplayInfo(data.parents);
-        }
-        setLoading(false);
-      },
-      (error) => {
-        // Permission error after student deletion — the doc no longer exists
-        // so security rules fail. Treat as "student not found".
-        if (error.message?.includes('permissions')) {
-          setStudent(null);
-        } else {
-          console.error('Error fetching student:', error);
-        }
-        setLoading(false);
-      }
-    );
-
-    // Always use AsTeacher variants — invitedTeacherIds includes the class owner,
-    // so these work for both owners and co-teachers and show ALL records.
-    const unsubHomework = subscribeToHomeworkAsTeacher(
-      studentId,
-      classId,
-      user!.uid,
-      (data: Homework[]) => setRecentHomework(data.slice(0, 3)),
-      (err: Error) => { if (!err.message?.includes('permissions')) console.error(err); }
-    );
-
-    const unsubAttendance = subscribeToAttendanceAsTeacher(
-      studentId,
-      classId,
-      user!.uid,
-      (data: Attendance[]) => setRecentAttendance(data.slice(0, 5)),
-      (err: Error) => { if (!err.message?.includes('permissions')) console.error(err); }
-    );
-
-    return () => {
-      unsubStudent();
-      unsubHomework();
-      unsubAttendance();
+    if (!uid) return;
+    const quiet = (err: Error) => {
+      // Refused once the student is removed, while this page is closing.
+      if (!err.message?.includes('permissions')) console.error(err);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studentId, classId]);
+    const reader = asOrgAdmin ? null : uid;
+    const stopHomework = subscribeToHomeworkAsTeacher(studentId, classId, reader, setHomework, quiet);
+    const stopAttendance = subscribeToAttendanceAsTeacher(studentId, classId, reader, setAttendance, quiet);
+    return () => {
+      stopHomework();
+      stopAttendance();
+    };
+  }, [studentId, classId, asOrgAdmin, uid]);
 
-  // Menu handlers - increment key on open to force fresh Menu state
-  const MENU_DEBOUNCE_MS = 300;
-
-  const openMenu = useCallback(() => {
-    const now = Date.now();
-    if (now - lastMenuActionRef.current < MENU_DEBOUNCE_MS) {
-      return; // Ignore rapid open attempts
-    }
-    lastMenuActionRef.current = now;
-    setMenuKey((k) => k + 1); // Force Menu remount for fresh state
-    setMenuVisible(true);
-  }, []);
-
-  const closeMenu = useCallback(() => {
-    // Always allow close, but record the time to prevent immediate reopen
-    lastMenuActionRef.current = Date.now();
-    setMenuVisible(false);
-  }, []);
-
-
-  if (loading) {
-    return <LoadingSpinner message="Loading student..." />;
-  }
-
+  if (loading) return <LoadingSpinner message="Loading student..." />;
   if (!student) {
     return (
-      <View style={styles.errorContainer}>
-        <Text>Student not found</Text>
+      <View style={styles.center}>
+        <Text>{failed ? "Couldn't load this student. Please go back and try again." : 'Student not found'}</Text>
       </View>
     );
   }
+
+  const MENU_DEBOUNCE_MS = 300;
+  const openMenu = () => {
+    // A tap that closed the menu also lands on its button.
+    if (Date.now() - lastMenuAction.current < MENU_DEBOUNCE_MS) return;
+    setMenuKey((k) => k + 1);
+    setMenuVisible(true);
+  };
+  const closeMenu = () => {
+    lastMenuAction.current = Date.now();
+    setMenuVisible(false);
+  };
+
+  const recentDays = attendance.slice(0, 5).reverse();
 
   return (
     <>
@@ -147,21 +131,21 @@ export default function StudentDetailScreen() {
                 anchor={
                   <IconButton
                     icon="dots-vertical"
+                    accessibilityLabel="Student options"
                     iconColor={headerButtonColor}
                     size={24}
                     onPress={openMenu}
-                    style={styles.headerButton}
+                    style={styles.menuButton}
                   />
                 }
-                contentStyle={styles.menuContent}
               >
                 <Menu.Item
-                  onPress={() => {
-                    closeMenu();
-                    router.push(`/(teacher)/classes/${classId}/students/${studentId}/edit`);
-                  }}
                   title="Edit Student"
                   leadingIcon="pencil"
+                  onPress={() => {
+                    closeMenu();
+                    router.push(`${studentPath}/edit`);
+                  }}
                 />
               </Menu>
             ),
@@ -169,147 +153,110 @@ export default function StudentDetailScreen() {
         }}
       />
 
-      <ScrollView style={styles.container}>
-        {/* Quick Actions */}
-        <View style={styles.quickActions}>
-          <Button
-            mode="contained"
-            icon="clipboard-check"
-            onPress={() =>
-              router.push({
-                pathname: '/(teacher)/classes/add-attendance',
-                params: { classId, studentId },
-              })
-            }
-            style={styles.actionButton}
-          >
-            Add Attendance
-          </Button>
-          <Button
-            mode="contained"
-            icon="book"
-            onPress={() =>
-              router.push({
-                pathname: '/(teacher)/classes/add-homework',
-                params: { classId, studentId },
-              })
-            }
-            style={styles.actionButton}
-          >
-            Add Homework
-          </Button>
-        </View>
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        {!asOrgAdmin && (
+          <View style={styles.actions}>
+            <Button
+              icon="clipboard-check"
+              style={styles.action}
+              onPress={() => router.push({ pathname: '/(teacher)/classes/add-attendance', params: { classId, studentId } })}
+            >
+              Add Attendance
+            </Button>
+            <Button
+              icon="book"
+              style={styles.action}
+              onPress={() => router.push({ pathname: '/(teacher)/classes/add-homework', params: { classId, studentId } })}
+            >
+              Add Homework
+            </Button>
+          </View>
+        )}
 
-        {/* Parents Section */}
-        <Card style={styles.card}>
-          <Card.Title
-            title="Parents/Guardians"
-            right={() => (
-              <Button
-                mode="text"
-                onPress={() =>
-                  router.push(
-                    `/(teacher)/classes/${classId}/students/${studentId}/parents`
-                  )
-                }
-              >
-                Edit
-              </Button>
-            )}
-          />
-          <Card.Content>
-            {parentDisplayInfo.map((parent, index) => (
-              <View key={index} style={styles.parentItem}>
-                <View style={styles.parentInfo}>
-                  <Text variant={typography.h5}>
-                    {parent.firstName} {parent.lastName}
-                  </Text>
-                  <Text variant={typography.caption} style={styles.email}>
-                    {parent.email}
-                  </Text>
-                </View>
-                <Chip
-                  compact
-                  mode="outlined"
-                  textStyle={styles.inviteStatus}
-                  style={[
-                    styles.statusChip,
-                    parent.inviteStatus === 'accepted' && styles.acceptedChip,
-                  ]}
-                >
-                  {parent.inviteStatus}
-                </Chip>
-              </View>
+        {student.classes && (
+          <SectionCard title="Classes">
+            {student.classes.map((cls) => (
+              <CardRow
+                key={cls.id}
+                title={cls.name}
+                detail={cls.teacherName}
+                right={cls.id === classId ? <PlainLabel>Viewing</PlainLabel> : undefined}
+                onPress={cls.id === classId ? undefined : () => router.setParams({ classId: cls.id })}
+              />
             ))}
-          </Card.Content>
-        </Card>
+          </SectionCard>
+        )}
 
-        {/* Recent Attendance */}
-        <Card style={styles.card}>
-          <Card.Title
-            title="Recent Attendance"
-            right={() => (
-              <Button
-                mode="text"
-                onPress={() =>
-                  router.push(
-                    `/(teacher)/classes/${classId}/students/${studentId}/attendance`
-                  )
-                }
-              >
-                View All
-              </Button>
-            )}
-          />
-          <Card.Content>
-            {recentAttendance.length > 0 ? (
-              recentAttendance.map((record) => (
-                <View key={record.id} style={styles.recordItem}>
-                  <Text variant={typography.body}>
-                    {record.date ? format(record.date.toDate(), 'MMM d, yyyy') : 'Today'}
+        <SectionCard title="Homework" action={{ label: 'View All', onPress: () => router.push(`${studentPath}/homework`) }}>
+          {homework.length === 0 && <CardNote>No homework assigned yet</CardNote>}
+          {homework.slice(0, 3).map((hw) => (
+            <CardRow
+              key={hw.id}
+              title={hw.title}
+              detail={hw.createdAt ? format(hw.createdAt.toDate(), 'MMM d') : 'Just now'}
+              right={
+                <>
+                  <QuranLinkButton title={hw.title} />
+                  {hw.status === 'assigned' && !asOrgAdmin ? (
+                    <Button
+                      mode="outlined"
+                      onPress={() =>
+                        router.push({ pathname: '/(teacher)/classes/evaluate-homework', params: { classId, studentId } })
+                      }
+                    >
+                      Evaluate
+                    </Button>
+                  ) : (
+                    <StatusLabel status={hw.status}>
+                      {hw.status === 'completed' && hw.evaluation
+                        ? `${EVALUATION_LABELS[hw.evaluation]}, ${hw.evaluation} of 5`
+                        : undefined}
+                    </StatusLabel>
+                  )}
+                </>
+              }
+            />
+          ))}
+        </SectionCard>
+
+        <SectionCard title="Attendance" action={{ label: 'View All', onPress: () => router.push(`${studentPath}/attendance`) }}>
+          {recentDays.length === 0 ? (
+            <CardNote>No attendance records yet</CardNote>
+          ) : (
+            <View style={styles.days}>
+              {recentDays.map((record) => (
+                <View
+                  key={record.id}
+                  accessible
+                  style={[styles.day, { backgroundColor: statusSoftColor(record.status) }]}
+                >
+                  <Text variant={typography.caption} numberOfLines={1}>
+                    {record.date ? format(record.date.toDate(), 'MMM d') : 'Today'}
                   </Text>
-                  <Chip
-                    compact
-                    style={{ backgroundColor: statusColor(record.status) }}
-                    textStyle={{ color: colors.onPrimary }}
+                  <Text
+                    variant={typography.caption}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={[styles.dayStatus, { color: statusTextColor(record.status) }]}
                   >
-                    {record.status}
-                  </Chip>
+                    {statusText(record.status)}
+                  </Text>
                 </View>
-              ))
-            ) : (
-              <Text style={styles.emptyText}>No attendance records yet</Text>
-            )}
-          </Card.Content>
-        </Card>
+              ))}
+            </View>
+          )}
+        </SectionCard>
 
-        {/* Recent Homework */}
-        <Card style={styles.card}>
-          <Card.Title
-            title="Recent Homework"
-            right={() => (
-              <Button
-                mode="text"
-                onPress={() =>
-                  router.push(
-                    `/(teacher)/classes/${classId}/students/${studentId}/homework`
-                  )
-                }
-              >
-                View All
-              </Button>
-            )}
-          />
-          <Card.Content>
-            {recentHomework.length > 0 ? (
-              recentHomework.map((hw) => (
-                <HomeworkCard key={hw.id} homework={hw} variant="row" showDetails={false} />
-              ))
-            ) : (
-              <Text style={styles.emptyText}>No homework assigned yet</Text>
-            )}
-          </Card.Content>
-        </Card>
+        <SectionCard title="Parents">
+          {student.parents.map((parent) => (
+            <CardRow
+              key={parent.email}
+              title={`${parent.firstName} ${parent.lastName}`}
+              detail={parent.email}
+              right={<StatusLabel status={parent.inviteStatus} />}
+            />
+          ))}
+        </SectionCard>
       </ScrollView>
     </>
   );
@@ -320,65 +267,44 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.surface,
   },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  quickActions: {
-    flexDirection: 'row',
+  content: {
     padding: spacing.lg,
     gap: spacing.md,
   },
-  actionButton: {
+  center: {
     flex: 1,
-  },
-  card: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-    backgroundColor: colors.card,
-  },
-  parentItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
+    padding: spacing.xl,
   },
-  parentInfo: {
-    flex: 1,
-  },
-  email: {
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  statusChip: {
-    marginLeft: spacing.sm,
-  },
-  acceptedChip: {
-    backgroundColor: colors.successSoft,
-  },
-  inviteStatus: {
-    fontSize: fontSize.xs,
-    textTransform: 'capitalize',
-  },
-  recordItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-  },
-  emptyText: {
-    color: colors.textSecondary,
-    fontStyle: 'italic',
-  },
-  menuContent: {
-    backgroundColor: colors.card,
-  },
-  headerButton: {
+  menuButton: {
     margin: 0,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  action: {
+    flex: 1,
+    marginVertical: 0,
+  },
+  days: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingBottom: spacing.md,
+  },
+  // A fifth each, however many there are.
+  day: {
+    flexBasis: 0,
+    flexGrow: 1,
+    maxWidth: '20%',
+    alignItems: 'center',
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 2,
+  },
+  dayStatus: {
+    fontWeight: fontWeight.semibold,
+    marginTop: 2,
   },
 });
