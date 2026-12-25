@@ -211,6 +211,13 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
 - The PDF builders (`utils/reportUtils.ts`, `utils/timesheetExport.ts`) have
   their own CSS and are exempt.
 
+## Skeletons
+Rows whose data comes from a Cloud Function can wait a second or more, so hold
+their place with grey bars rather than a blank or a spinner: `CardRow` with a
+null `title` (and `detail`), `PersonRowSkeleton`, or `Skeleton` for anything
+else. Keep "not loaded" (null) apart from "none" (an empty list), so a screen
+never says "No homework yet" while it's still loading.
+
 ## Status words
 Since 1.19. One set of words on every screen, in the app and the console.
 **Only the words shown change; never the stored values**, which older apps,

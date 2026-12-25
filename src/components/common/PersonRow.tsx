@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Checkbox, RadioButton, Text } from 'react-native-paper';
 import { colors, spacing, typography } from '../../constants/theme';
+import { Skeleton } from './Skeleton';
 import { Tappable } from './Tappable';
 
 interface PersonRowProps {
@@ -50,6 +51,21 @@ export function PersonRow({ name, email, selected, pick, onPress }: PersonRowPro
   );
 }
 
+/** Holds a PersonRow's place while the list loads. */
+export function PersonRowSkeleton() {
+  return (
+    <View style={styles.row}>
+      <View style={styles.circle}>
+        <Skeleton width={20} height={20} />
+      </View>
+      <View style={[styles.text, styles.bars]}>
+        <Skeleton width="45%" />
+        <Skeleton width="65%" height={10} />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -61,6 +77,14 @@ const styles = StyleSheet.create({
   text: {
     flex: 1,
     marginLeft: spacing.sm,
+  },
+  // As wide as the circle or tick box.
+  circle: {
+    width: 36,
+    alignItems: 'center',
+  },
+  bars: {
+    gap: spacing.sm,
   },
   email: {
     color: colors.textSecondary,

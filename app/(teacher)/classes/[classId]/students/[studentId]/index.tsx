@@ -12,9 +12,9 @@ import {
   Button,
   CardNote,
   CardRow,
-  LoadingSpinner,
   PlainLabel,
   SectionCard,
+  Skeleton,
   StatusLabel,
   headerButtons,
 } from '../../../../../../src/components/common';
@@ -47,8 +47,10 @@ function StudentDetails() {
   const { classId, studentId, asOrgAdmin, studentPath } = useStudentRoute();
   const uid = useAuth().user?.uid;
   const [student, setStudent] = useState<StudentProfile | null>(null);
-  const [homework, setHomework] = useState<Homework[]>([]);
-  const [attendance, setAttendance] = useState<Attendance[]>([]);
+  // Null until loaded, so nothing says "none yet" too early.
+  const [homework, setHomework] = useState<Homework[] | null>(null);
+  const [attendance, setAttendance] = useState<Attendance[] | null>(null);
+  const [recordsFailed, setRecordsFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
@@ -82,6 +84,7 @@ function StudentDetails() {
   useEffect(() => {
     if (!uid) return;
     const quiet = (err: Error) => {
+      setRecordsFailed(true);
       // Refused once the student is removed, while this page is closing.
       if (!err.message?.includes('permissions')) console.error(err);
     };
@@ -94,8 +97,7 @@ function StudentDetails() {
     };
   }, [studentId, classId, asOrgAdmin, uid]);
 
-  if (loading) return <LoadingSpinner message="Loading student..." />;
-  if (!student) {
+  if (!student && !loading) {
     return (
       <View style={styles.center}>
         <Text>{failed ? "Couldn't load this student. Please go back and try again." : 'Student not found'}</Text>
@@ -115,15 +117,15 @@ function StudentDetails() {
     setMenuVisible(false);
   };
 
-  const recentDays = attendance.slice(0, 5).reverse();
+  const recentDays = attendance?.slice(0, 5).reverse();
 
   return (
     <>
       <Stack.Screen
         options={{
-          title: `${student.firstName} ${student.lastName}`,
+          title: student ? `${student.firstName} ${student.lastName}` : '',
           ...headerButtons({
-            right: () => (
+            right: () => student && (
               <Menu
                 key={menuKey}
                 visible={menuVisible}
@@ -173,9 +175,10 @@ function StudentDetails() {
           </View>
         )}
 
-        {student.classes && (
+        {(student ? student.classes : asOrgAdmin) && (
           <SectionCard title="Classes">
-            {student.classes.map((cls) => (
+            {!student && <CardRow title={null} detail={null} />}
+            {student?.classes?.map((cls) => (
               <CardRow
                 key={cls.id}
                 title={cls.name}
@@ -187,9 +190,18 @@ function StudentDetails() {
           </SectionCard>
         )}
 
-        <SectionCard title="Homework" action={{ label: 'View All', onPress: () => router.push(`${studentPath}/homework`) }}>
-          {homework.length === 0 && <CardNote>No homework assigned yet</CardNote>}
-          {homework.slice(0, 3).map((hw) => (
+        <SectionCard
+          title="Homework"
+          action={homework?.length ? { label: 'View All', onPress: () => router.push(`${studentPath}/homework`) } : undefined}
+        >
+          {!homework &&
+            (recordsFailed ? (
+              <CardNote>{"Couldn't load homework"}</CardNote>
+            ) : (
+              [0, 1].map((i) => <CardRow key={i} title={null} detail={null} />)
+            ))}
+          {homework?.length === 0 && <CardNote>No homework assigned yet</CardNote>}
+          {homework?.slice(0, 3).map((hw) => (
             <CardRow
               key={hw.id}
               title={hw.title}
@@ -219,8 +231,19 @@ function StudentDetails() {
           ))}
         </SectionCard>
 
-        <SectionCard title="Attendance" action={{ label: 'View All', onPress: () => router.push(`${studentPath}/attendance`) }}>
-          {recentDays.length === 0 ? (
+        <SectionCard
+          title="Attendance"
+          action={attendance?.length ? { label: 'View All', onPress: () => router.push(`${studentPath}/attendance`) } : undefined}
+        >
+          {!recentDays ? (
+            recordsFailed ? (
+              <CardNote>{"Couldn't load attendance"}</CardNote>
+            ) : (
+              <View style={styles.daysLoading}>
+                <Skeleton width="100%" height={52} />
+              </View>
+            )
+          ) : recentDays.length === 0 ? (
             <CardNote>No attendance records yet</CardNote>
           ) : (
             <View style={styles.days}>
@@ -248,7 +271,8 @@ function StudentDetails() {
         </SectionCard>
 
         <SectionCard title="Parents">
-          {student.parents.map((parent) => (
+          {!student && <CardRow title={null} detail={null} />}
+          {student?.parents.map((parent) => (
             <CardRow
               key={parent.email}
               title={`${parent.firstName} ${parent.lastName}`}
@@ -291,6 +315,9 @@ const styles = StyleSheet.create({
   days: {
     flexDirection: 'row',
     gap: 6,
+    paddingBottom: spacing.md,
+  },
+  daysLoading: {
     paddingBottom: spacing.md,
   },
   // A fifth each, however many there are.

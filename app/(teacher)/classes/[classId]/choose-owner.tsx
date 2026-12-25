@@ -3,7 +3,7 @@ import { Alert, FlatList, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Divider, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppSnackbar, LoadingSpinner, PersonRow, SearchField } from '../../../../src/components/common';
+import { AppSnackbar, LoadingSpinner, PersonRow, PersonRowSkeleton, SearchField } from '../../../../src/components/common';
 import { getClass, transferClass } from '../../../../src/services/class.service';
 import { getOrgTeachers } from '../../../../src/services/organization.service';
 import { useOrganizations } from '../../../../src/contexts/OrganizationContext';
@@ -42,7 +42,7 @@ export default function ChooseOwnerScreen() {
     });
   }, [classId, organizations]);
 
-  if (!people || saving) return <LoadingSpinner message={saving ? 'Changing the owner...' : undefined} />;
+  if (saving) return <LoadingSpinner message="Changing the owner..." />;
 
   const makeOwner = async (person: PickablePerson) => {
     setSaving(true);
@@ -58,7 +58,7 @@ export default function ChooseOwnerScreen() {
 
   const choose = (person: PickablePerson) => {
     if (!cls || person.uid === cls.teacherId) return;
-    const previous = people.find((p) => p.uid === cls.teacherId)?.name ?? 'The current owner';
+    const previous = people?.find((p) => p.uid === cls.teacherId)?.name ?? 'The current owner';
     Alert.alert(
       `Make ${person.name} the owner?`,
       `${person.name} will own ${cls.name}, with its students, homework and attendance. ${previous} stays as a co-teacher. If they are leaving, remove them under Teacher Access.`,
@@ -80,7 +80,7 @@ export default function ChooseOwnerScreen() {
         autoCapitalize="none"
       />
       <FlatList
-        data={filterPeople(people, search)}
+        data={filterPeople(people ?? [], search)}
         keyExtractor={(p) => p.uid}
         ItemSeparatorComponent={Divider}
         keyboardShouldPersistTaps="handled"
@@ -95,14 +95,24 @@ export default function ChooseOwnerScreen() {
           />
         )}
         ListEmptyComponent={
-          <Text variant={typography.body} style={styles.note}>
-            No one matches.
-          </Text>
+          people ? (
+            <Text variant={typography.body} style={styles.note}>
+              No one matches.
+            </Text>
+          ) : (
+            <>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <PersonRowSkeleton key={i} />
+              ))}
+            </>
+          )
         }
         ListFooterComponent={
-          <Text variant={typography.caption} style={styles.note}>
-            Someone missing? Add them under Teacher Access first. They need a teacher account in ilmTrack.
-          </Text>
+          people ? (
+            <Text variant={typography.caption} style={styles.note}>
+              Someone missing? Add them under Teacher Access first. They need a teacher account in ilmTrack.
+            </Text>
+          ) : undefined
         }
       />
       <AppSnackbar message={error} onDismiss={() => setError(null)} />

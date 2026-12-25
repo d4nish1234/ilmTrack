@@ -56,8 +56,9 @@ export default function EditClassScreen() {
   const { user } = useAuth();
   const { organizations } = useOrganizations();
   const [classData, setClassData] = useState<Class | null>(null);
-  // Names of the owner and co-teachers who have signed up; null until loaded.
-  const [teachers, setTeachers] = useState<ClassTeacher[] | null>(null);
+  // Names of the owner and co-teachers who have signed up.
+  const [teachers, setTeachers] = useState<ClassTeacher[]>([]);
+  const [names, setNames] = useState<'loading' | 'loaded' | 'failed'>('loading');
   // Also opened from the Organization tab (organization/class/[classId]/edit).
   const inOrganization = (useSegments() as string[]).includes('organization');
   const [loading, setLoading] = useState(true);
@@ -99,10 +100,16 @@ export default function EditClassScreen() {
           setClassData(data);
           if (!data) return;
           // Without names the rows show emails, so this isn't worth an error.
-          getClassTeachers(classId).then(setTeachers).catch((err) => {
-            console.error("Error loading the teachers' names:", err);
-            setTeachers((shown) => shown ?? []);
-          });
+          setNames('loading');
+          getClassTeachers(classId)
+            .then((found) => {
+              setTeachers(found);
+              setNames('loaded');
+            })
+            .catch((err) => {
+              console.error("Error loading the teachers' names:", err);
+              setNames('failed');
+            });
           if (filled.current) return;
           filled.current = true;
           reset({
@@ -128,7 +135,9 @@ export default function EditClassScreen() {
   const canDelete = classData?.orgId ? isSchoolAdmin : isOwner;
 
   const nameOf = (person?: ClassTeacher) => (person ? `${person.firstName} ${person.lastName}`.trim() : '');
-  const owner = teachers?.find((t) => t.uid === classData?.teacherId);
+  const owner = teachers.find((t) => t.uid === classData?.teacherId);
+  // Only for someone new to the list: the rest keep their names on a reload.
+  const ownerLoading = !owner && names === 'loading';
   const classPath = `/(teacher)/${inOrganization ? 'organization/class' : 'classes'}/${classId}`;
 
   const onSubmit = async (data: FormData) => {
@@ -204,8 +213,12 @@ export default function EditClassScreen() {
             {isSchoolAdmin && (
               <SectionCard title="Class Owner">
                 <CardRow
-                  title={teachers ? nameOf(owner) || owner?.email || 'No one' : ' '}
-                  detail={nameOf(owner) ? owner?.email : undefined}
+                  title={
+                    ownerLoading
+                      ? null
+                      : nameOf(owner) || owner?.email || (names === 'failed' ? "Couldn't load the owner" : 'No one')
+                  }
+                  detail={ownerLoading ? null : nameOf(owner) ? owner?.email : undefined}
                   onPress={() => router.push(`${classPath}/choose-owner` as Href)}
                 />
               </SectionCard>
@@ -214,12 +227,15 @@ export default function EditClassScreen() {
             <SectionCard title="Teacher Access">
               <CardNote>These teachers can manage students, homework and attendance in this class.</CardNote>
               {(classData.admins ?? []).map((admin) => {
-                const name = nameOf(teachers?.find((t) => t.uid === admin.userId));
+                const person = teachers.find((t) => t.uid === admin.userId);
+                const name = nameOf(person);
+                // Someone invited has no name to wait for.
+                const nameLoading = !person && names === 'loading' && admin.inviteStatus === 'accepted';
                 return (
                   <CardRow
                     key={admin.email}
-                    title={name || admin.email}
-                    detail={name ? admin.email : undefined}
+                    title={nameLoading ? null : name || admin.email}
+                    detail={name || nameLoading ? admin.email : undefined}
                     right={<StatusLabel status={admin.inviteStatus} />}
                     onPress={
                       canManageTeachers

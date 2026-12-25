@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { IconButton, Menu, Text } from 'react-native-paper';
-import { AppSnackbar, CardRow, LoadingSpinner, SectionCard, headerButtons } from '../../../../../src/components/common';
+import { AppSnackbar, CardRow, SectionCard, headerButtons } from '../../../../../src/components/common';
 import { getClass } from '../../../../../src/services/class.service';
 import { getClassRoster, type RosterStudent } from '../../../../../src/services/organization.service';
 import type { Class } from '../../../../../src/types';
@@ -82,7 +82,16 @@ export default function OrganizationClassScreen() {
         }}
       />
       {!students ? (
-        <LoadingSpinner message="Loading class..." />
+        <View style={[styles.container, styles.content]}>
+          <Text variant={typography.h4} style={styles.heading}>
+            Students
+          </Text>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <SectionCard key={i}>
+              <CardRow alone title={null} />
+            </SectionCard>
+          ))}
+        </View>
       ) : (
         <FlatList
           style={styles.container}

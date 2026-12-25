@@ -2,6 +2,7 @@ import React, { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Icon, Text } from 'react-native-paper';
 import { colors, fontWeight, radius, spacing, typography } from '../../constants/theme';
+import { Skeleton } from './Skeleton';
 import { Tappable } from './Tappable';
 
 interface SectionCardProps {
@@ -40,9 +41,10 @@ export function SectionCard({ title, action, danger, children }: SectionCardProp
 }
 
 interface CardRowProps {
-  title: string;
-  /** Under the title, smaller: an email, a date. */
-  detail?: string;
+  /** Null while it loads: a grey bar holds its place. */
+  title: string | null;
+  /** Under the title, smaller: an email, a date. Null while it loads. */
+  detail?: string | null;
   /** At the right: a StatusLabel, a button. */
   right?: ReactNode;
   /** Opens something, and so shows a ">". Leave out when it opens nothing. */
@@ -56,7 +58,12 @@ export function CardRow({ title, detail, right, onPress, alone }: CardRowProps) 
   const body = (
     <>
       <View style={styles.text}>
-        <Text variant={typography.bodyLarge}>{title}</Text>
+        {title === null ? <Skeleton width="55%" /> : <Text variant={typography.bodyLarge}>{title}</Text>}
+        {detail === null && (
+          <View style={styles.detailLoading}>
+            <Skeleton width="75%" height={10} />
+          </View>
+        )}
         {!!detail && (
           <Text variant={typography.caption} style={styles.detail} numberOfLines={1} ellipsizeMode="middle">
             {detail}
@@ -164,6 +171,9 @@ const styles = StyleSheet.create({
   detail: {
     color: colors.textSecondary,
     marginTop: 2,
+  },
+  detailLoading: {
+    marginTop: spacing.sm,
   },
   names: {
     flexDirection: 'row',
