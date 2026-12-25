@@ -104,7 +104,7 @@ firebase deploy --only firestore:rules
 
 ```bash
 # Start the development server
-npm run start
+npm run start:prod
 
 # Scan the QR code with Expo Go app on your phone
 ```
@@ -256,13 +256,13 @@ You can run the app against local Firebase emulators, loaded with a made-up demo
 
 ```bash
 npm run emulators     # Terminal 1: Auth, Firestore and Functions, on project demo-ilmtrack
-npm run seed:demo     # Terminal 2: wipe local data and load the demo school
-npm run start:local   # the app, connected to the emulators
+npm run seed          # Terminal 2: wipe local data and load the demo school
+npm run start         # the app, connected to the emulators
 ```
 
 Sign in as any demo account, for example `yusuf.rahman@example.com` (teacher) or `omar.ahmed@example.com` (parent). A second school has easy-to-remember logins: `orgadmin@example.com` (org admin), `teacher@example.com`, `teacher1@example.com` and `parent@example.com`. Every password is `demo1234`, and the seed prints the full list. The emulator UI (Firestore browser, Auth users, function logs) is at `http://127.0.0.1:4200`.
 
-**Your `.env` does not change.** `start:local` sets `EXPO_PUBLIC_USE_EMULATOR` and the project id on the command line. Do not put `EXPO_PUBLIC_USE_EMULATOR=true` in `.env` or `eas.json`: a build that carries it would point every user at `127.0.0.1`.
+**Your `.env` does not change.** `npm run start` sets `EXPO_PUBLIC_USE_EMULATOR` and the project id on the command line. Do not put `EXPO_PUBLIC_USE_EMULATOR=true` in `.env` or `eas.json`: a build that carries it would point every user at `127.0.0.1`.
 
 **No real email.** `functions/.env.local` (gitignored, local only) blanks the Resend key for the emulator. `npm run emulators` refuses to start without it. If it is missing, create it with:
 
@@ -272,9 +272,9 @@ RESEND_FROM_EMAIL=
 ADMIN_EMAIL=
 ```
 
-> **Physical device:** find your machine's LAN IP with `ifconfig | grep "inet "` and run `EXPO_PUBLIC_EMULATOR_HOST=<that IP> npm run start:local`.
+> **Physical device:** find your machine's LAN IP with `ifconfig | grep "inet "` and run `EXPO_PUBLIC_EMULATOR_HOST=<that IP> npm run start`.
 
-> **Back to production:** stop Metro and run `npx expo start --clear`. The `--clear` drops the cached emulator settings.
+> **Back to production:** stop Metro and run `npm run start:prod`. It clears Metro's cache, which drops the emulator settings. `npm run ios` and `npm run android` also use production when they start Metro themselves.
 
 More detail, including what the seed contains and why it is safe, is in "Running locally" in `CLAUDE.md`.
 
@@ -303,11 +303,11 @@ npx vitest run tests/reportUtils.test.ts tests/authErrors.test.ts tests/studentS
 ## Available Scripts
 
 ```bash
-# Start development server
+# Start the app on local demo data (needs npm run emulators)
 npm run start
 
-# Start with cache cleared
-npm run start -- --clear
+# Start the app on production data
+npm run start:prod
 
 # Run on iOS simulator
 npm run ios
@@ -452,7 +452,7 @@ During your first build, EAS may ask:
 ### "Firebase: Error (auth/api-key-not-valid)"
 Make sure your `.env` file has the correct Firebase config values. After updating `.env`, restart Metro with cache cleared:
 ```bash
-npm run start -- --clear
+npm run start:prod
 ```
 
 ### "Missing Firestore index"

@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import { initializeAuth, getReactNativePersistence, connectAuthEmulator } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const firebaseConfig = {
@@ -22,12 +23,13 @@ const auth = initializeAuth(app, {
 const firestore = getFirestore(app);
 const functions = getFunctions(app);
 
-// Set EXPO_PUBLIC_USE_EMULATOR=true in .env to connect to local Firebase emulators.
-// Run: firebase emulators:start --only auth,firestore,functions
+// `npm run start` sets EXPO_PUBLIC_USE_EMULATOR=true to connect to the local
+// Firebase emulators (`npm run emulators`). Never set it in .env or eas.json.
 if (process.env.EXPO_PUBLIC_USE_EMULATOR === 'true') {
-  // Use 10.0.2.2 on Android emulator (maps to host machine localhost),
-  // or your machine's LAN IP when testing on a physical device.
-  const host = process.env.EXPO_PUBLIC_EMULATOR_HOST || '127.0.0.1';
+  // The Android emulator reaches the Mac as 10.0.2.2. A physical device needs
+  // EXPO_PUBLIC_EMULATOR_HOST set to the Mac's LAN IP.
+  const host =
+    process.env.EXPO_PUBLIC_EMULATOR_HOST || (Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1');
   connectAuthEmulator(auth, `http://${host}:9299`, { disableWarnings: true });
   connectFirestoreEmulator(firestore, host, 8280);
   connectFunctionsEmulator(functions, host, 5201);

@@ -3,8 +3,8 @@
  * screen recordings. Serves both the app and ilmtrack-admin.
  *
  *   npm run emulators      # terminal 1
- *   npm run seed:demo      # terminal 2: wipes the demo project and re-seeds
- *   npm run start:local    # the app, connected to the emulators
+ *   npm run seed           # terminal 2: wipes the demo project and re-seeds
+ *   npm run start          # the app, connected to the emulators
  *
  * **Emulator only, by construction.** The project id must start with `demo-`,
  * which the Firebase CLI and SDKs treat as a project with no cloud resources.

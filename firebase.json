@@ -19,11 +19,18 @@
     },
     "firestore": {
       "port": 8280,
+      "websocketPort": 9150,
       "host": "0.0.0.0"
     },
     "functions": {
       "port": 5201,
       "host": "0.0.0.0"
+    },
+    "eventarc": {
+      "port": 9300
+    },
+    "tasks": {
+      "port": 9499
     },
     "ui": {
       "port": 4200
