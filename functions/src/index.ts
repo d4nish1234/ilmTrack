@@ -10,7 +10,6 @@ import { setStudentCount } from './enrollment';
 import {
   deleteInChunks,
   otherClassesOf,
-  restoreParents,
   syncStudentClasses,
   syncStudentsInClass,
   unlinkParents,
@@ -757,7 +756,6 @@ export const deleteStudentData = onCall(async (request) => {
   if (staysElsewhere) {
     await deleteInChunks(inThisClass.map((d) => d.ref));
     await syncStudentClasses(studentId);
-    await restoreParents(studentId);
   } else {
     await unlinkParents(studentDoc);
     // Enrolments too, or a deleted student would stay on the roster.

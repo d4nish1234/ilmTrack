@@ -173,39 +173,3 @@ export async function unlinkParents(student: FirebaseFirestore.DocumentSnapshot)
   const invites = await db().collection('invites').where('studentId', '==', student.id).get();
   await deleteInChunks(invites.docs.map((d) => d.ref));
 }
-
-/**
- * Put back parent links for a student who stays in another class.
- *
- * Builds up to 1.16 unlink every parent *before* calling deleteStudentData,
- * which is right when the student is being deleted and wrong when they are
- * only leaving one of their classes. Does nothing when the links are intact.
- * Delete once the minimum app version is above 1.16.
- */
-export async function restoreParents(studentId: string): Promise<void> {
-  const student = await db().collection('students').doc(studentId).get();
-  if (!student.exists) return;
-  const parents = (student.data()!.parents ?? []) as ParentEntry[];
-  const invites = await db().collection('invites').where('studentId', '==', studentId).get();
-  const invited = new Set(invites.docs.map((d) => (d.data().email as string).toLowerCase()));
-
-  for (const parent of parents) {
-    if (parent.userId && parent.inviteStatus === 'accepted') {
-      try {
-        await db().collection('users').doc(parent.userId).update({ studentIds: FieldValue.arrayUnion(studentId) });
-      } catch (err) {
-        console.warn(`Could not relink parent ${parent.userId} to student ${studentId}:`, err);
-      }
-    } else if (parent.email && !invited.has(parent.email.toLowerCase())) {
-      await db().collection('invites').doc().set({
-        email: parent.email.toLowerCase(),
-        studentId,
-        teacherId: student.data()!.teacherId,
-        status: 'pending',
-        // They have had this email already: sendParentInviteEmail skips it.
-        emailBatched: true,
-        createdAt: FieldValue.serverTimestamp(),
-      });
-    }
-  }
-}

@@ -8,16 +8,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Apps before 1.18 look people up by email, add co-teachers and unlink
-    // parents by reading and writing other people's documents themselves.
-    // Everything allowed only for them is marked with this. Once 1.18.0 is the
-    // minimum version (npm run min-version in ilmtrack-admin), return false
-    // and deploy; not before, or those apps break. tests/firestoreRules.test.ts
-    // checks both.
-    function appsBefore118() {
-      return true;
-    }
-
     // Helper function to check if user owns the document
     function isOwner(userId) {
       return request.auth.uid == userId;
@@ -63,15 +53,6 @@ service cloud.firestore {
         && (
           get(/databases/$(database)/documents/students/$(studentId)).data.teacherId == request.auth.uid
           || request.auth.uid in get(/databases/$(database)/documents/students/$(studentId)).data.invitedTeacherIds
-        );
-    }
-
-    // May the caller add a co-teacher to this class? Owner or existing member.
-    function canManageClass(classId) {
-      return exists(/databases/$(database)/documents/classes/$(classId))
-        && (
-          get(/databases/$(database)/documents/classes/$(classId)).data.teacherId == request.auth.uid
-          || isClassMember(get(/databases/$(database)/documents/classes/$(classId)).data)
         );
     }
 
@@ -286,20 +267,18 @@ service cloud.firestore {
     match /users/{userId} {
       // Your own only: it holds an email and a push token. Names of others come
       // from functions/src/people.ts.
-      allow read: if isAuthenticated() && (isOwner(userId) || appsBefore118());
+      allow read: if isAuthenticated() && isOwner(userId);
       // Under your own address only; see `email` below.
       allow create: if isAuthenticated() && isOwner(userId)
         && request.resource.data.email == request.auth.token.email.lower();
 
-      // Your own only. Apps before 1.18 also write *other people's*:
-      // adminClassIds on a co-teacher and studentIds on a parent. Those arrays
-      // grant nothing (no rule reads them), so until then that is harmless.
+      // Your own only.
       //
-      // `email` is frozen too: inviting a co-teacher finds their account by it
-      // (class.service.ts), so whoever could write it could be added to a class
+      // `email` is frozen: inviting a co-teacher finds their account by it
+      // (addCoTeacher), so whoever could write it could be added to a class
       // in someone else's place. The app sets it once, at signup.
       //
-      // `role` is the other exception and is frozen. ilmtrack-admin's resolveRole()
+      // `role` is frozen too. ilmtrack-admin's resolveRole()
       // trusts users/{uid}.role == 'teacher' to grant console access, so a
       // writable role is the same self-attesting pattern that the removed
       // isAdminOfClass()/isLinkedParent() helpers were. Nothing legitimate
@@ -309,14 +288,9 @@ service cloud.firestore {
       // Tested via affectedKeys() rather than comparing values, so adding or
       // removing the field is caught too, not just changing it.
       //
-      // The `resource == null` arm matters: for a document that does not exist
-      // `resource.data` cannot be dereferenced, so without it an update to a
-      // deleted user's doc fails as permission-denied instead of not-found.
-      // parentLinkCleanup hits exactly that when a parent's account has been
-      // deleted, and since #2 now treats permission-denied as fatal it would
-      // abort the whole cleanup. Allowing the rule through here changes
-      // nothing: Firestore still rejects the write as not-found.
-      allow update: if isAuthenticated() && (isOwner(userId) || appsBefore118()) && (
+      // `resource == null`: an update to a missing document then fails as
+      // not-found rather than permission-denied.
+      allow update: if isAuthenticated() && isOwner(userId) && (
         resource == null
         || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'email'])
       );
@@ -342,7 +316,6 @@ service cloud.firestore {
         || resource.data.teacherId == request.auth.uid
         || isClassMember(resource.data)
         || isOrgAdmin(resource.data.get('orgId', null))
-        || appsBefore118()
       );
       allow create: if isAuthenticated() &&
         request.resource.data.teacherId == request.auth.uid &&
@@ -355,10 +328,10 @@ service cloud.firestore {
       // and removed by functions too.
       allow update: if isAuthenticated() && orgIdUnchanged()
         && request.resource.data.teacherId == resource.data.teacherId && (
-        (resource.data.teacherId == request.auth.uid && (
-          appsBefore118()
-          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins', 'adminUserIds'])
-        )) ||
+        (
+          resource.data.teacherId == request.auth.uid &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins', 'adminUserIds'])
+        ) ||
         (
           isClassMember(resource.data) &&
           request.resource.data.admins == resource.data.admins &&
@@ -385,17 +358,8 @@ service cloud.firestore {
         || isClassMemberOf(resource.data.classId)
         || teachesStudent(resource.data)
       );
-      // Only into a class you teach. Creating a student also enrols them
-      // (backfillEnrollmentOnStudentCreate), so without the class check anyone
-      // signed in could put a student on any class's roster.
-      // The app adds students through addStudent since 1.17.
-      allow create: if isAuthenticated() && appsBefore118()
-        && isClassMemberOf(request.resource.data.classId)
-        && !request.resource.data.keys().hasAny(['classIds'])
-        && (
-          request.resource.data.teacherId == request.auth.uid ||
-          isInInvitedTeacherIds(request.resource.data)
-        );
+      // Added only by functions (addStudent, importStudents).
+      allow create: if false;
       // Which classes a student is in comes from enrollments, which no client
       // writes. Editing it here would be a way around that.
       allow update: if isAuthenticated()
@@ -501,8 +465,9 @@ service cloud.firestore {
     // named by an invite carrying their verified email, so whoever can write
     // these documents decides who sees which child.
     match /invites/{inviteId} {
-      // Read only by functions: an invite says which child has which parent.
-      allow read: if isAuthenticated() && appsBefore118();
+      // Read and withdrawn only by functions: an invite says which child has
+      // which parent.
+      allow read, delete: if false;
 
       // Create only for a student you already teach. Without this, forging an
       // invite with your own address and someone else's studentId is enough
@@ -521,9 +486,6 @@ service cloud.firestore {
       // onInviteAccepted trigger has no request.auth and so cannot check a
       // caller itself — flipping status to 'accepted' was the whole exploit.
       allow update: if false;
-
-      // Withdrawn by unlinkStudentParents.
-      allow delete: if isAuthenticated() && appsBefore118();
     }
 
     // Teacher invites collection - for shared class access tracking
@@ -532,13 +494,11 @@ service cloud.firestore {
     // caller to verify. The gate has to be here.
     match /adminInvites/{inviteId} {
       // Your own, to accept them at sign-in.
-      allow read: if isAuthenticated() && (
-        (verifiedEmail() != '' && resource.data.email == verifiedEmail()) || appsBefore118()
-      );
+      allow read: if isAuthenticated()
+        && verifiedEmail() != '' && resource.data.email == verifiedEmail();
 
-      // Only someone already on the class may invite to it (addCoTeacher now).
-      allow create: if isAuthenticated() && appsBefore118()
-        && canManageClass(request.resource.data.classId);
+      // Sent and withdrawn by addCoTeacher and removeCoTeacher.
+      allow create, delete: if false;
 
       // Accepting your own invite, and only your own. Both halves matter:
       // the email check stops you accepting an invite addressed to someone
@@ -550,8 +510,6 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.email == resource.data.email
         && request.resource.data.classId == resource.data.classId;
-
-      allow delete: if isAuthenticated() && appsBefore118();
     }
   }
 }

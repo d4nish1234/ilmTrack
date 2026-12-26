@@ -38,7 +38,6 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 ### deleteStudentData / deleteClassData (callables)
 - `deleteClassData`: a school's class only by the school's admins, any other by its owner
 - A student in another class that still exists only leaves this one: this class's homework, attendance and enrolment go, the rest stays. Otherwise the student, all their records, parent links and invites go
-- `restoreParents` puts back what app builds up to 1.16 unlink before calling `deleteStudentData`; delete it once the minimum version is above 1.16
 - `deleteStudentData` is for the class's teachers and the school's org admins. With `recount: true` (app 1.19 on) it sets `studentCount` itself; older builds don't send it and decrement the count themselves. Always recount once the minimum version is 1.19
 - Tests: `tests/studentClasses.test.ts`
 

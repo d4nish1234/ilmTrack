@@ -469,12 +469,6 @@ never from the caller's own user profile. `users/{uid}.adminClassIds` and
 - **Deleting an account is never refused because of a class** (App Store
   5.1.1(v) and Google Play require it). A school's only admin picks the next
   one in the same confirmation, so a school always has one.
-- **`appsBefore118()` in `firestore.rules`** keeps the old, wider access alive
-  while apps before 1.18 are in use. Everything marked with it is still open
-  until it returns `false`. In this order: deploy the functions and rules;
-  ship 1.18.0; when both stores have had it a day or two, raise the minimum
-  version to 1.18.0; only then change it to `false` and deploy the rules.
-  `tests/firestoreRulesLockdown.test.ts` tests the rules with it off.
 
 ## Running locally
 

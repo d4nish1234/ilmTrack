@@ -1,7 +1,6 @@
 /**
- * The rules once every app is on 1.18 (appsBefore118 returning false): who can
- * read what about whom, and that the queries the app makes still work.
- * firestoreRules.test.ts covers the rules as they are deployed until then.
+ * Who can read and write what about whom, and that the queries the app makes
+ * still work. Nobody looks up other people; functions do that for them.
  */
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { addDoc, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, type Firestore } from 'firebase/firestore';
@@ -13,10 +12,7 @@ const as = (uid: string, email = `${uid}@x.co`, email_verified = true) =>
   env.authenticatedContext(uid, { email, email_verified }).firestore() as unknown as Firestore;
 
 beforeAll(async () => {
-  const rules = readFileSync('firestore.rules', 'utf8');
-  const strict = rules.replace(/(function appsBefore118\(\) \{\s*return )(true|false);/, '$1false;');
-  expect(strict).toMatch(/function appsBefore118\(\) \{\s*return false;/);
-  env = await initializeTestEnvironment({ projectId: 'ilmtrack-lockdown-test', firestore: { rules: strict, host: '127.0.0.1', port: Number(process.env.FIRESTORE_TEST_PORT ?? 8280) } });
+  env = await initializeTestEnvironment({ projectId: 'ilmtrack-lockdown-test', firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: Number(process.env.FIRESTORE_TEST_PORT ?? 8280) } });
 });
 afterAll(() => env.cleanup());
 

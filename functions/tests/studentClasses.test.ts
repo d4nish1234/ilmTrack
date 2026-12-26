@@ -103,21 +103,6 @@ describe('deleteStudentData', () => {
     expect(await ids('invites')).toEqual(['both-dad', 'both-mum', 'onlyA-mum']);
   });
 
-  it('puts parents back when an older build unlinked them first', async () => {
-    // What builds up to 1.16 do before calling this.
-    await db.doc('users/mum').update({ studentIds: ['onlyA'] });
-    await db.doc('invites/both-mum').delete();
-    await db.doc('invites/both-dad').delete();
-
-    await removeFrom('a', 'ownerA');
-
-    expect((await get('users/mum'))!.studentIds.sort()).toEqual(['both', 'onlyA']);
-    const invites = (await db.collection('invites').where('studentId', '==', 'both').get()).docs.map((d) => d.data());
-    // Dad hasn't signed up, so he needs his invite; not a second email.
-    expect(invites).toHaveLength(1);
-    expect(invites[0]).toMatchObject({ email: 'dad@x.co', status: 'pending', emailBatched: true, teacherId: 'ownerB' });
-  });
-
   it('their only class: the student, records, invites and parent link all go', async () => {
     expect(await removeFrom('a', 'ownerA', 'onlyA')).toMatchObject({ studentDeleted: true });
     expect(await get('students/onlyA')).toBeUndefined();
