@@ -8,6 +8,7 @@ import {
   generateSummaryHtml,
 } from '../src/utils/reportUtils';
 import { timesheetHtml } from '../src/utils/timesheetExport';
+import { buildReport, reportHtml } from '../src/utils/timekeepingReports';
 import type { TimesheetRow } from '../src/utils/timesheet';
 import type { Attendance, Homework, Student } from '../src/types';
 
@@ -121,5 +122,19 @@ describe('PDF colours', () => {
       ],
     });
     expect(blueIn(html)).toEqual([]);
+  });
+
+  it('the timekeeping reports have no blue', () => {
+    const people = [{ teacher: { uid: 't1', name: 'Aisha', email: '' }, rows: [row('not-started')] }];
+    for (const kind of ['on-time', 'clock-out', 'hours'] as const) {
+      const html = reportHtml({
+        orgName: 'Test School',
+        range: { from: '2026-11-02', to: '2026-11-08' },
+        timezone: 'America/Toronto',
+        preparedAt: 'now',
+        report: buildReport(kind, people, 'America/Toronto', Date.UTC(2026, 10, 9)),
+      });
+      expect(blueIn(html)).toEqual([]);
+    }
   });
 });

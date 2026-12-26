@@ -541,7 +541,11 @@ async function main() {
             const endAt = instant(day, end);
             if (endAt > now || rand() < 0.08) continue;
             const began = startAt + Math.round((rand() * 13 - 5) * 60_000);
-            const ended = endAt - Math.round(rand() * 6 * 60_000);
+            // For Timekeeping's reports: some shifts nobody pressed End on, and
+            // some an admin added because Start was never pressed.
+            const byItself = entries % 8 === 3;
+            const added = entries % 15 === 7;
+            const ended = byItself ? endAt : endAt - Math.round(rand() * 6 * 60_000);
             const segments = rand() < 0.3
               ? [ // took a 10-minute break mid-shift
                   { start: began, end: startAt + 55 * 60_000 },
@@ -556,7 +560,8 @@ async function main() {
               orgId, teacherId: t.uid, shiftId: shift.id, date, weekStart,
               startAt: Timestamp.fromMillis(startAt), endAt: Timestamp.fromMillis(endAt),
               timezone: TIMEZONE, locationId: LOCATION.id, locationName: LOCATION.name,
-              status: 'done', endedBy: 'teacher',
+              status: 'done', endedBy: added ? 'admin' : byItself ? 'schedule' : 'teacher',
+              ...(added ? { correction: { by: owner.uid, at: nowTs, reason: 'Phone battery died' }, original: null } : {}),
               segments: segments.map((s) => ({ start: Timestamp.fromMillis(s.start), end: Timestamp.fromMillis(s.end) })),
               workedMinutes: Math.floor(workedMs / 60_000),
               createdAt: Timestamp.fromMillis(began), updatedAt: Timestamp.fromMillis(ended),

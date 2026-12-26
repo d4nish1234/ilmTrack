@@ -328,7 +328,7 @@ export default function ClassesScreen() {
                 router.push(`/(teacher)/classes/${selectedClassId}/reports`);
               }}
               title="Reports"
-              leadingIcon="file-document"
+              leadingIcon="chart-bar"
             />
           </Menu>
         )}

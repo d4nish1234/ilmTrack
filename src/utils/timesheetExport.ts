@@ -148,6 +148,30 @@ interface TimesheetHtmlInput {
   preparedAt: string;
 }
 
+/** Shared by every timekeeping PDF. */
+export const PDF_STYLE = `
+  @page { margin: 36px; }
+  body { font-family: -apple-system, Roboto, Helvetica, Arial, sans-serif; color: #222; font-size: 11px; margin: 0; }
+  h1 { font-size: 20px; margin: 0 0 4px; color: #222; }
+  h2 { font-size: 14px; margin: 0 0 2px; break-after: avoid; page-break-after: avoid; }
+  .sub { color: #666; margin-bottom: 8px; }
+  .meta { color: #666; margin-bottom: 18px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  th { text-align: left; font-weight: 600; color: #555; border-bottom: 1.5px solid #bbb; padding: 5px 6px; }
+  td { padding: 5px 6px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  tr.has-notes td { border-bottom: none; }
+  tr.notes td { color: #666; font-style: italic; padding-top: 0; }
+  tfoot td { font-weight: 600; border-top: 1.5px solid #bbb; border-bottom: none; }
+  .num { text-align: right; white-space: nowrap; }
+  .status { white-space: nowrap; }
+  .status.not-started, .status.late { color: #d32f2f; }
+  .status.worked { color: #1e7e34; }
+  .empty { color: #888; font-style: italic; }
+  .summary { margin-bottom: 26px; }
+  .person { margin-bottom: 22px; }
+`;
+
 const hours = (minutes: number) => (minutes === 0 ? '0h' : formatDuration(minutes));
 
 function personSection({ teacher, rows }: ExportPerson): string {
@@ -222,28 +246,7 @@ export function timesheetHtml({ orgName, range, timezone, people, preparedAt }: 
 <html>
 <head>
 <meta charset="utf-8">
-<style>
-  @page { margin: 36px; }
-  body { font-family: -apple-system, Roboto, Helvetica, Arial, sans-serif; color: #222; font-size: 11px; margin: 0; }
-  h1 { font-size: 20px; margin: 0 0 4px; color: #222; }
-  h2 { font-size: 14px; margin: 0 0 2px; break-after: avoid; page-break-after: avoid; }
-  .sub { color: #666; margin-bottom: 8px; }
-  .meta { color: #666; margin-bottom: 18px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
-  th { text-align: left; font-weight: 600; color: #555; border-bottom: 1.5px solid #bbb; padding: 5px 6px; }
-  td { padding: 5px 6px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
-  tr { break-inside: avoid; page-break-inside: avoid; }
-  tr.has-notes td { border-bottom: none; }
-  tr.notes td { color: #666; font-style: italic; padding-top: 0; }
-  tfoot td { font-weight: 600; border-top: 1.5px solid #bbb; border-bottom: none; }
-  .num { text-align: right; white-space: nowrap; }
-  .status { white-space: nowrap; }
-  .status.not-started, .status.late { color: #d32f2f; }
-  .status.worked { color: #1e7e34; }
-  .empty { color: #888; font-style: italic; }
-  .summary { margin-bottom: 26px; }
-  .person { margin-bottom: 22px; }
-</style>
+<style>${PDF_STYLE}</style>
 </head>
 <body>
   <h1>Timesheet</h1>
@@ -271,11 +274,11 @@ ${people.map(personSection).join('')}
 }
 
 /** 'timesheet-test-school-2026-11-01-to-2026-11-30.pdf' */
-export function pdfFileName(orgName: string, range: DateRange): string {
+export function pdfFileName(orgName: string, range: DateRange, kind = 'timesheet'): string {
   const slug = orgName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
   const dates = range.from === range.to ? range.from : `${range.from}-to-${range.to}`;
-  return `timesheet-${slug ? `${slug}-` : ''}${dates}.pdf`;
+  return `${kind}-${slug ? `${slug}-` : ''}${dates}.pdf`;
 }

@@ -21,8 +21,8 @@ const ITEMS: HelpItem[] = [
   },
   {
     icon: 'file-pdf-box',
-    title: 'Export',
-    text: 'Share a PDF timesheet for any people and dates, from the ⋮ menu.',
+    title: 'Reports and export',
+    text: 'See who starts on time, or share a PDF timesheet for any people and dates, from the ⋮ menu.',
   },
 ];
 

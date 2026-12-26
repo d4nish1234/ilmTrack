@@ -42,8 +42,8 @@ const STRIP_NAMES = 2;
  * Timekeeping for the selected organization, built around the week: a pager,
  * who's on shift now, and everyone's hours as a list (worked against
  * scheduled) or a grid of people by day. Setup (on/off, locations,
- * schedules) is in Settings, under the ⋮ menu, which also opens Export
- * Timesheet.
+ * schedules) is in Settings, under the ⋮ menu, which also opens Reports and
+ * Export Timesheet.
  * Kept to the week so the people list, the most used part, comes first.
  */
 export default function TimekeepingScreen() {
@@ -343,6 +343,16 @@ export default function TimekeepingScreen() {
                 title="Settings"
                 leadingIcon="cog-outline"
               />
+              {enabled && (
+                <Menu.Item
+                  onPress={() => {
+                    closeMenu();
+                    router.push({ pathname: '/(teacher)/organization/timekeeping-reports', params: { weekStart: viewWeek } });
+                  }}
+                  title="Reports"
+                  leadingIcon="chart-bar"
+                />
+              )}
               {enabled && (
                 <Menu.Item
                   onPress={() => {

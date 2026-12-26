@@ -49,6 +49,12 @@ export default function OrganizationLayout() {
         }}
       />
       <Stack.Screen
+        name="timekeeping-reports"
+        options={{
+          title: 'Timekeeping Reports',
+        }}
+      />
+      <Stack.Screen
         name="classes"
         options={{
           title: 'Classes',

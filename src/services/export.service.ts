@@ -17,11 +17,11 @@ async function share(file: File, mimeType: string, UTI: string, dialogTitle: str
  * names the file at random, so it is moved to `fileName` first: that is the
  * name the email attachment or saved file gets.
  */
-export async function sharePdf(fileName: string, html: string): Promise<void> {
+export async function sharePdf(fileName: string, html: string, title = 'Export timesheet'): Promise<void> {
   const { uri } = await Print.printToFileAsync({ html, width: 612, height: 792 });
   const printed = new File(uri);
   const file = new File(Paths.cache, fileName);
   if (file.exists) file.delete();
   printed.move(file);
-  await share(file, 'application/pdf', 'com.adobe.pdf', 'Export timesheet');
+  await share(file, 'application/pdf', 'com.adobe.pdf', title);
 }

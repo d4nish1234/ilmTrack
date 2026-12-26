@@ -208,7 +208,8 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   `useAppTheme()` gives the same values through Paper's theme (its
   `primary`, `secondary`, `error` and the time clock's tones come from
   `colors`).
-- The PDF builders (`utils/reportUtils.ts`, `utils/timesheetExport.ts`) have
+- The PDF builders (`utils/reportUtils.ts`, `utils/timesheetExport.ts`,
+  `utils/timekeepingReports.ts`) have
   their own CSS and are exempt.
 
 ## Skeletons
