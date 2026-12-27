@@ -19,6 +19,12 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 - Fires when `emailVerified` flips from falsy to `true` AND role is `teacher`
 - Sends email to `ADMIN_EMAIL` env var
 
+### sendWelcomeEmail
+- Trigger: `onDocumentUpdated('users/{userId}')`
+- Fires when `emailVerified` flips to `true`, for teachers and parents; re-checks the address with Firebase Auth, since the app writes that field
+- The email is `welcomeEmail()` in `email.ts`: next steps by role, and for teachers how to get a school set up or be added to one by replying. Replies go to the support inbox
+- Account email only (no opt-in needed). Don't add promotions to it
+
 ### onInviteAccepted
 - Trigger: `onDocumentUpdated('invites/{inviteId}')`
 - Fires when `status` changes to `'accepted'`

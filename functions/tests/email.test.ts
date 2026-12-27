@@ -2,7 +2,7 @@
  * sendEmailBatch and the shared parent invite, with Resend replaced.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { parentInviteEmail, sendEmail, sendEmailBatch } from '../src/email';
+import { parentInviteEmail, sendEmail, sendEmailBatch, welcomeEmail } from '../src/email';
 
 // vi.mock is hoisted above the imports, so these replace Resend and the recorder.
 
@@ -125,5 +125,31 @@ describe('parentInviteEmail', () => {
     expect(m.html).toContain('A &amp; B has added you');
     expect(m.subject).toBe("You've been invited to view Ali <b>'s progress on ilmTrack");
     expect(m.to).toBe('z@x.co');
+  });
+});
+
+describe('welcomeEmail', () => {
+  it('tells a teacher how to start, and to reply about a school', () => {
+    const m = welcomeEmail({ email: 't@x.co', firstName: 'Ali <b>', role: 'teacher' });
+    expect(m.html).toContain('Assalamu Alaikum Ali &lt;b&gt;,');
+    expect(m.html).toContain('create your first class');
+    expect(m.html).toContain('school or an organization');
+    expect(m.replyTo).toBe('info@youngmomins.com');
+  });
+
+  it('tells a parent which address the teacher needs', () => {
+    const m = welcomeEmail({ email: 'p@x.co', role: 'parent' });
+    expect(m.html).toContain('Assalamu Alaikum,');
+    expect(m.html).toContain('<strong>p@x.co</strong>');
+    expect(m.html).not.toContain('create your first class');
+  });
+
+  it('passes the reply address and the key to Resend', async () => {
+    sendOne.mockResolvedValue({ data: { id: 'e1' }, error: null, headers: null });
+    await sendEmail(welcomeEmail({ email: 'p@x.co', role: 'parent' }), 'welcome-u1');
+    expect(sendOne).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'p@x.co', replyTo: 'info@youngmomins.com' }),
+      { idempotencyKey: 'welcome-u1' }
+    );
   });
 });

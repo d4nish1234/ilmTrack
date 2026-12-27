@@ -41,21 +41,31 @@ export interface EmailMessage {
   to: string;
   subject: string;
   html: string;
+  /** Where replies go, when the email asks for one. */
+  replyTo?: string;
 }
 
-export async function sendEmail(params: EmailMessage): Promise<void> {
+/** The inbox people write to. Same as SUPPORT_EMAIL in the app's src/constants/contact.ts. */
+const SUPPORT_EMAIL = 'info@youngmomins.com';
+
+/** With an idempotencyKey, Resend sends a repeat within 24 hours only once. */
+export async function sendEmail(params: EmailMessage, idempotencyKey?: string): Promise<void> {
   try {
     const resend = getResend();
     if (!resend) {
       await recordEmailResult({ ok: false, errorName: 'no_api_key' });
       return;
     }
-    const { data, error, headers } = await resend.emails.send({
-      from: getFromEmail(),
-      to: params.to,
-      subject: params.subject,
-      html: params.html,
-    });
+    const { data, error, headers } = await resend.emails.send(
+      {
+        from: getFromEmail(),
+        to: params.to,
+        subject: params.subject,
+        html: params.html,
+        ...(params.replyTo ? { replyTo: params.replyTo } : {}),
+      },
+      idempotencyKey ? { idempotencyKey } : undefined
+    );
     await recordEmailResult({ ok: !error, errorName: error?.name, headers });
     if (error) {
       // A bad address is about this one email: a warning, so the error-log alert ignores it.
@@ -163,5 +173,88 @@ export function parentInviteEmail(p: { email: string; studentName: string; teach
           <br/>
           <p>JazakAllah Khair,<br/>The ilmTrack Team</p>
         `,
+  };
+}
+
+/**
+ * A white card under an ilmTrack header: the name, then a title on the brand
+ * colour. Tables and inline styles, because Outlook and Gmail drop much else,
+ * and the name is text, so it shows when images are blocked. Colours are the
+ * app's (src/constants/brand.json and theme.ts).
+ */
+const withHeader = (p: { title: string; body: string }) => `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${p.title}</title>
+  </head>
+  <body style="margin:0; padding:0; background-color:#f5f5fb;">
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#f5f5fb;">
+      <tr>
+        <td align="center" style="padding:24px 12px;">
+          <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px; background-color:#ffffff; border-radius:10px; overflow:hidden; font-family:Arial, Helvetica, sans-serif; color:#333333;">
+            <tr>
+              <td style="background-color:#e9e9f6; padding:16px 24px; font-size:18px; font-weight:700; letter-spacing:0.5px; color:#2c2e78;">ilmTrack</td>
+            </tr>
+            <tr>
+              <td align="center" style="background-color:#2c2e78; padding:32px 24px; font-size:26px; font-weight:700; letter-spacing:0.5px; color:#ffffff;">${p.title}</td>
+            </tr>
+            <tr>
+              <td style="padding:16px 24px 24px; font-size:15px; line-height:1.6;">${p.body}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+/**
+ * The welcome, from sendWelcomeEmail once an account's email is verified: what
+ * ilmTrack is and what to do next. It is about the account they just made, so
+ * keep it that way: news and promotions need their own opt-in. Keep the steps
+ * true to the app's own (app/(auth)/how-it-works.tsx).
+ */
+export function welcomeEmail(p: { email: string; firstName?: string; role: 'teacher' | 'parent' }): EmailMessage {
+  const firstName = escapeHtml((p.firstName ?? '').trim());
+  const email = escapeHtml(p.email);
+  const next =
+    p.role === 'teacher'
+      ? `
+          <p><strong>To get started</strong></p>
+          <ol>
+            <li>Open the app and create your first class.</li>
+            <li>Add your students with a parent's email. We'll email the parent an invite to join.</li>
+            <li>Mark attendance and assign homework. Parents will see it in their app.</li>
+          </ol>
+          <p>If another teacher has already added you to their class, you'll find it on your Classes tab.</p>
+          <p><strong>Are you part of a school or an organization?</strong></p>
+          <ul>
+            <li><strong>If your school is new to ilmTrack:</strong> reply to this email with its name, and we'll set it up for you. You'll then be able to manage all of its classes in one place, and use organization tools like timekeeping for your teachers.</li>
+            <li><strong>If your school already uses ilmTrack:</strong> reply with the school's name. We'll check with its admin and help you get added.</li>
+          </ul>`
+      : `
+          <p><strong>To see your child's records</strong></p>
+          <ol>
+            <li>Your child's teacher adds you to your child in ilmTrack, using this email address (<strong>${email}</strong>). If they already have, your child is in the app now.</li>
+            <li>If you don't see your child yet, ask the teacher to add you with that same address. Then open the app and pull down on the home screen to refresh.</li>
+            <li>Turn on notifications, so you know when new homework is assigned.</li>
+          </ol>
+          <p>If you teach or run a school and chose Parent by mistake, reply to this email and we'll help you sort it out.</p>`;
+  return {
+    to: p.email,
+    replyTo: SUPPORT_EMAIL,
+    subject: 'Welcome to ilmTrack',
+    html: withHeader({
+      title: 'Welcome to ilmTrack!',
+      body: `
+          <p>Assalamu Alaikum${firstName ? ` ${firstName}` : ''},</p>
+          <p>Jazakallahu Khairan for signing up. Your ilmTrack ${p.role} account is ready.</p>
+          <p>ilmTrack helps teachers at Islamic schools keep track of homework and attendance, and lets parents see how their child is doing.</p>${next}
+          <p>If you have any questions, just reply to this email.</p>
+          <p>JazakAllah Khair,<br/>The ilmTrack Team</p>
+        `,
+    }),
   };
 }

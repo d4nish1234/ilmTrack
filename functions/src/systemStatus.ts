@@ -22,7 +22,13 @@ const systemDoc = (id: 'email' | 'push' | 'jobs') => getFirestore().collection('
  * Errors about one message (a mistyped address, a bad field), not about
  * sending in general: not recorded, so one typo doesn't raise a warning.
  */
-const MESSAGE_ERRORS = ['validation_error', 'invalid_parameter', 'missing_required_field', 'invalid_attachment'];
+const MESSAGE_ERRORS = [
+  'validation_error',
+  'invalid_parameter',
+  'missing_required_field',
+  'invalid_attachment',
+  'invalid_idempotent_request', // a repeat of an email already sent, with other content
+];
 
 /** An error about one message. Log it as a warning, so the error-log alert stays quiet. */
 export const isMessageError = (name: string | undefined) => MESSAGE_ERRORS.includes(name ?? '');

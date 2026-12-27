@@ -2,8 +2,9 @@ import { onDocumentCreated, onDocumentUpdated, onDocumentWritten } from 'firebas
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { Expo, ExpoPushMessage } from 'expo-server-sdk';
-import { parentInviteEmail, resendApiKey, sendEmail } from './email';
+import { parentInviteEmail, resendApiKey, sendEmail, welcomeEmail } from './email';
 import { recordPushResult } from './systemStatus';
 import { deleteClassAndRecords, isOrgAdmin } from './classTeachers';
 import { setStudentCount } from './enrollment';
@@ -396,6 +397,38 @@ export const notifyAdminOnTeacherSignup = onDocumentUpdated(
     });
 
     console.log(`Admin notified of new teacher signup: ${teacherEmail}`);
+  }
+);
+
+/**
+ * Welcome a new teacher or parent once their email is verified. Not at signup:
+ * the verification email goes out then, and the address may be mistyped or
+ * someone else's.
+ *
+ * The app writes `emailVerified`, so it only says when to look. Whether the
+ * address is verified, and what it is, come from Firebase Auth.
+ */
+export const sendWelcomeEmail = onDocumentUpdated(
+  { document: 'users/{userId}', region: 'us-central1', secrets: [resendApiKey] },
+  async (event) => {
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+    if (!before || !after) return;
+    if (before.emailVerified === true || after.emailVerified !== true) return;
+    if (after.role !== 'teacher' && after.role !== 'parent') return;
+
+    const { userId } = event.params;
+    try {
+      const account = await getAuth().getUser(userId);
+      if (!account.emailVerified || !account.email) return;
+      // The key stops a second copy if the trigger is delivered twice.
+      await sendEmail(
+        welcomeEmail({ email: account.email, firstName: after.firstName, role: after.role }),
+        `welcome-${userId}`
+      );
+    } catch (error) {
+      console.error('Error in sendWelcomeEmail:', error);
+    }
   }
 );
 
