@@ -161,8 +161,11 @@ describe('GET /health', () => {
       checks: { database: 'ok', email: 'ok', push: 'ok', jobs: 'ok' },
       checkedAt: expect.any(String),
     });
-    // Nothing from the records leaks out.
-    expect(JSON.stringify(res.body)).not.toMatch(/40|youngmomins|Used|error/i);
+    // Nothing from the records leaks out. The time is checked on its own: its
+    // digits can contain the 40 looked for here.
+    const { checkedAt, ...rest } = res.body as { checkedAt: string };
+    expect(checkedAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+    expect(JSON.stringify(rest)).not.toMatch(/40|youngmomins|Used|error/i);
   });
 
   it('warns when the job has never run', async () => {
