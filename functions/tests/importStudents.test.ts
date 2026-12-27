@@ -2,8 +2,26 @@
  * importStudents, invoked for real against the Firestore emulator (see
  * timeclock.test.ts for how to run them).
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import functionsTest from 'firebase-functions-test';
+
+// Firebase Auth isn't emulated here. The real email code runs; its batch is watched.
+const { getUsers, batchSpy } = vi.hoisted(() => ({ getUsers: vi.fn(), batchSpy: vi.fn() }));
+vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUsers }) }));
+vi.mock('../src/email', async (importActual) => {
+  const actual = await importActual<typeof import('../src/email')>();
+  return {
+    ...actual,
+    sendEmailBatch: (...args: Parameters<typeof actual.sendEmailBatch>) => {
+      batchSpy(...args);
+      return actual.sendEmailBatch(...args);
+    },
+  };
+});
+beforeEach(() => {
+  batchSpy.mockReset();
+  getUsers.mockReset().mockResolvedValue({ users: [] });
+});
 
 const PROJECT_ID = 'ilmtrack-functions-test';
 const EMULATOR = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8280';
@@ -101,6 +119,17 @@ describe('importStudents', () => {
       ['zainab@x.co', OWNER, 'pending'],
     ]);
     expect((await db.collection('classes').doc('c1').get()).data()!.studentCount).toBe(2);
+  });
+
+  it('words each invite by whether that parent has an account', async () => {
+    await db.collection('users').doc('zainab-uid').set({ role: 'parent', email: 'zainab@x.co' });
+    getUsers.mockResolvedValue({ users: [{ uid: 'zainab-uid', email: 'zainab@x.co', emailVerified: true }] });
+    await call(OWNER, { classId: 'c1', students });
+    const messages = batchSpy.mock.calls[0][0] as { to: string; html: string }[];
+    const opens = (to: string) => messages.filter((m) => m.to === to).map((m) => m.html.includes('Open the ilmTrack app'));
+    expect(opens('zainab@x.co')).not.toContain(false);
+    expect(opens('zainab@x.co').length).toBeGreaterThan(0);
+    expect(opens('omar@x.co')).toEqual([false]);
   });
 
   it('sends the invite emails itself, so the per-invite trigger skips them', async () => {

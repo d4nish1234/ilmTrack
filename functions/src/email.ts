@@ -150,33 +150,6 @@ const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 /**
- * The parent invite, from sendParentInviteEmail and importStudents alike.
- * Names are escaped: they are typed by teachers, or come from an uploaded CSV.
- */
-export function parentInviteEmail(p: { email: string; studentName: string; teacherName: string }): EmailMessage {
-  const studentName = escapeHtml(p.studentName);
-  const teacherName = escapeHtml(p.teacherName);
-  const email = escapeHtml(p.email);
-  return {
-    to: p.email,
-    subject: `You've been invited to view ${p.studentName}'s progress on ilmTrack`,
-    html: `
-          <p>Assalamu Alaikum,</p>
-          <p>${teacherName} has added you as a parent/guardian for <strong>${studentName}</strong> on ilmTrack.</p>
-          <p>ilmTrack lets you view your child's homework assignments and attendance records.</p>
-          <p>To get started, download the ilmTrack app and sign up with this email address (<strong>${email}</strong>).</p>
-          <p>
-            <a href="https://apps.apple.com/us/app/ilmtrack/id6758573901">Download for iOS</a> &nbsp;|&nbsp;
-            <a href="https://play.google.com/store/apps/details?id=com.danishmahboob.ilmtrack">Download for Android</a>
-          </p>
-          <p>Once you sign in, ${studentName}'s records will appear automatically.</p>
-          <br/>
-          <p>JazakAllah Khair,<br/>The ilmTrack Team</p>
-        `,
-  };
-}
-
-/**
  * A white card under an ilmTrack header: the name, then a title on the brand
  * colour. Tables and inline styles, because Outlook and Gmail drop much else,
  * and the name is text, so it shows when images are blocked. Colours are the
@@ -209,6 +182,106 @@ const withHeader = (p: { title: string; body: string }) => `<!DOCTYPE html>
     </table>
   </body>
 </html>`;
+
+const DOWNLOAD_LINKS = `
+          <p>
+            <a href="https://apps.apple.com/us/app/ilmtrack/id6758573901" style="color:#3b3e9e;">Download for iOS</a> &nbsp;|&nbsp;
+            <a href="https://play.google.com/store/apps/details?id=com.danishmahboob.ilmtrack" style="color:#3b3e9e;">Download for Android</a>
+          </p>`;
+
+/**
+ * The parent invite, from sendParentInviteEmail and importStudents alike.
+ * A parent with an account (parentsWithAccounts) is only told to open the app,
+ * which links the child at sign-in or on refresh; anyone else needs the app
+ * and an account first. Names are escaped: they are typed by teachers, or come from an uploaded CSV.
+ */
+export function parentInviteEmail(p: {
+  email: string;
+  studentName: string;
+  teacherName: string;
+  hasAccount: boolean;
+}): EmailMessage {
+  const studentName = escapeHtml(p.studentName);
+  const teacherName = escapeHtml(p.teacherName);
+  const email = escapeHtml(p.email);
+  const next = p.hasAccount
+    ? `
+          <p>Open the ilmTrack app to see ${studentName}'s homework and attendance. If you don't see them yet, pull down on the home screen to refresh.</p>`
+    : `
+          <p>ilmTrack lets you view your child's homework assignments and attendance records.</p>
+          <p>To get started, download the ilmTrack app and sign up as a Parent with this email address (<strong>${email}</strong>).</p>${DOWNLOAD_LINKS}
+          <p>Once you sign in, ${studentName}'s records will appear automatically.</p>`;
+  return {
+    to: p.email,
+    subject: p.hasAccount
+      ? `You've been added as a parent for ${p.studentName} on ilmTrack`
+      : `You've been invited to view ${p.studentName}'s progress on ilmTrack`,
+    html: withHeader({
+      title: p.hasAccount ? "You've been added as a parent" : "You're invited to ilmTrack",
+      body: `
+          <p>Assalamu Alaikum,</p>
+          <p>${teacherName} has added you as a parent/guardian for <strong>${studentName}</strong> on ilmTrack.</p>${next}
+          <p>JazakAllah Khair,<br/>The ilmTrack Team</p>
+        `,
+    }),
+  };
+}
+
+/**
+ * The co-teacher invite, from sendTeacherInviteEmail. Someone with an account
+ * is on the class already, so they are only told where to find it; anyone else
+ * needs the app and an account first. Names are escaped: teachers type them.
+ */
+export function teacherInviteEmail(p: {
+  email: string;
+  className: string;
+  ownerName: string;
+  hasAccount: boolean;
+}): EmailMessage {
+  const className = escapeHtml(p.className);
+  const ownerName = escapeHtml(p.ownerName);
+  const email = escapeHtml(p.email);
+  const intro = p.hasAccount
+    ? `<p>You've been added to ${ownerName}'s class <strong>${className}</strong> on ilmTrack as a co-teacher.</p>`
+    : `<p>${ownerName} has invited you to co-teach <strong>${className}</strong> on ilmTrack.</p>`;
+  const next = p.hasAccount
+    ? `
+          <p>Open the ilmTrack app and you'll find it on your Classes tab.</p>`
+    : `
+          <p>To get started, download the ilmTrack app and sign up as a Teacher with this email address (<strong>${email}</strong>).</p>${DOWNLOAD_LINKS}
+          <p>Once you sign in, the class will appear automatically.</p>`;
+  return {
+    to: p.email,
+    subject: p.hasAccount
+      ? `You've been added to "${p.className}" on ilmTrack`
+      : `You've been invited to co-teach "${p.className}" on ilmTrack`,
+    html: withHeader({
+      title: p.hasAccount ? "You've been added to a class" : "You're invited to co-teach",
+      body: `
+          <p>Assalamu Alaikum,</p>
+          ${intro}
+          <p>As a co-teacher, you'll be able to view students, assign homework, and mark attendance for this class.</p>${next}
+          <p>JazakAllah Khair,<br/>The ilmTrack Team</p>
+        `,
+    }),
+  };
+}
+
+/** The note to ADMIN_EMAIL about a new teacher. Names are escaped: they type their own. */
+export function newTeacherEmail(p: { to: string; name: string; email: string }): EmailMessage {
+  return {
+    to: p.to,
+    subject: `New teacher signed up on ilmTrack: ${p.name}`,
+    html: `
+        <p>A new teacher account has been created on ilmTrack.</p>
+        <ul>
+          <li><strong>Name:</strong> ${escapeHtml(p.name)}</li>
+          <li><strong>Email:</strong> ${escapeHtml(p.email)}</li>
+        </ul>
+        <p>No action is required. This is an informational notification.</p>
+      `,
+  };
+}
 
 /**
  * The welcome, from sendWelcomeEmail once an account's email is verified: what

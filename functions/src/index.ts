@@ -4,10 +4,18 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { Expo, ExpoPushMessage } from 'expo-server-sdk';
-import { parentInviteEmail, resendApiKey, sendEmail, welcomeEmail } from './email';
+import {
+  newTeacherEmail,
+  parentInviteEmail,
+  resendApiKey,
+  sendEmail,
+  teacherInviteEmail,
+  welcomeEmail,
+} from './email';
 import { recordPushResult } from './systemStatus';
 import { deleteClassAndRecords, isOrgAdmin } from './classTeachers';
 import { setStudentCount } from './enrollment';
+import { parentsWithAccounts } from './people';
 import {
   deleteInChunks,
   otherClassesOf,
@@ -292,7 +300,8 @@ export const sendParentInviteEmail = onDocumentCreated(
         ? `${teacherDoc.data()!.firstName} ${teacherDoc.data()!.lastName}`
         : 'Your teacher';
 
-      await sendEmail(parentInviteEmail({ email: invite.email, studentName, teacherName }));
+      const hasAccount = (await parentsWithAccounts([invite.email])).size > 0;
+      await sendEmail(parentInviteEmail({ email: invite.email, studentName, teacherName, hasAccount }));
 
       console.log(`Invite email sent to ${invite.email} for student ${invite.studentId}`);
     } catch (error) {
@@ -328,23 +337,10 @@ export const sendTeacherInviteEmail = onDocumentCreated(
         }
       }
 
-      await sendEmail({
-        to: email,
-        subject: `You've been invited to co-teach "${className}" on ilmTrack`,
-        html: `
-          <p>Assalamu Alaikum,</p>
-          <p>${ownerName} has invited you to co-teach <strong>${className}</strong> on ilmTrack.</p>
-          <p>As a co-teacher, you'll be able to view students, assign homework, and mark attendance for this class.</p>
-          <p>To get started, download the ilmTrack app and sign up with this email address (<strong>${email}</strong>).</p>
-          <p>
-            <a href="https://apps.apple.com/us/app/ilmtrack/id6758573901">Download for iOS</a> &nbsp;|&nbsp;
-            <a href="https://play.google.com/store/apps/details?id=com.danishmahboob.ilmtrack">Download for Android</a>
-          </p>
-          <p>Once you sign in, the class will appear automatically.</p>
-          <br/>
-          <p>JazakAllah Khair,<br/>The ilmTrack Team</p>
-        `,
-      });
+      // Accepted from the start means they had an account: addCoTeacher (and
+      // the console) put them on the class already.
+      const hasAccount = invite.status === 'accepted';
+      await sendEmail(teacherInviteEmail({ email, className, ownerName, hasAccount }));
 
       console.log(`Teacher invite email sent to ${email} for class ${classId}`);
     } catch (error) {
@@ -383,18 +379,7 @@ export const notifyAdminOnTeacherSignup = onDocumentUpdated(
     const teacherName = `${newUser.firstName} ${newUser.lastName}`;
     const teacherEmail = newUser.email;
 
-    await sendEmail({
-      to: adminEmail,
-      subject: `New teacher signed up on ilmTrack: ${teacherName}`,
-      html: `
-        <p>A new teacher account has been created on ilmTrack.</p>
-        <ul>
-          <li><strong>Name:</strong> ${teacherName}</li>
-          <li><strong>Email:</strong> ${teacherEmail}</li>
-        </ul>
-        <p>No action is required. This is an informational notification.</p>
-      `,
-    });
+    await sendEmail(newTeacherEmail({ to: adminEmail, name: teacherName, email: teacherEmail }));
 
     console.log(`Admin notified of new teacher signup: ${teacherEmail}`);
   }

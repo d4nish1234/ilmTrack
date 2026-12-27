@@ -34,6 +34,7 @@ import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
 import { parentInviteEmail, resendApiKey, sendEmailBatch, type EmailMessage } from './email';
 import { childrenOf, mayAddTo, setStudentCount, type ClassDoc } from './enrollment';
 import { looksLikeSameChild, sameName } from './enrollmentCore';
+import { parentsWithAccounts } from './people';
 import { enrollInClass, inGroups } from './studentClasses';
 import { IMPORT_LIMITS, planImport, type ExistingStudent, type RowResult } from './importStudentsCore';
 
@@ -276,10 +277,14 @@ async function runImport(uid: string, classId: string, cls: ClassDoc, students: 
   // The same email sendParentInviteEmail sends, naming the class owner.
   const owner = (await db().collection('users').doc(cls.teacherId).get()).data();
   const teacherName = owner ? `${owner.firstName} ${owner.lastName}` : 'Your teacher';
-  const messages: EmailMessage[] = ready.filter(({ r }) => !matches.get(r.row)?.studentId).flatMap(({ r }) =>
-    r.student.parents.map((p) =>
-      parentInviteEmail({ email: p.email, studentName: `${r.student.firstName} ${r.student.lastName}`, teacherName })
-    )
+  const invited = ready
+    .filter(({ r }) => !matches.get(r.row)?.studentId)
+    .flatMap(({ r }) =>
+      r.student.parents.map((p) => ({ email: p.email, studentName: `${r.student.firstName} ${r.student.lastName}` }))
+    );
+  const accounts = await parentsWithAccounts(invited.map((i) => i.email));
+  const messages: EmailMessage[] = invited.map((i) =>
+    parentInviteEmail({ ...i, teacherName, hasAccount: accounts.has(i.email.trim().toLowerCase()) })
   );
   const emails = await sendEmailBatch(messages, `import-${classId}-${randomUUID()}`);
 

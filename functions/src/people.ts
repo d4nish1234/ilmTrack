@@ -5,6 +5,7 @@
  * what the screen shows.
  */
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { emailOf, isOrgAdmin, orgTeacherIds, signedIn, teacherIdsOf } from './classTeachers';
 import { mayAddTo } from './enrollment';
@@ -33,6 +34,34 @@ export async function profiles(uids: string[]): Promise<Person[]> {
   return docs
     .filter((d) => d.exists) // a deleted account leaves nothing to show
     .map((d) => ({ uid: d.id, firstName: d.get('firstName') ?? '', lastName: d.get('lastName') ?? '', email: d.get('email') ?? '' }));
+}
+
+/** The most addresses Firebase Auth looks up in one call. */
+const AUTH_LOOKUP = 100;
+
+/**
+ * Which of these addresses already have a parent account, so an invite email
+ * can skip "download and sign up". Only for wording an email to that address:
+ * never tell a teacher. An unverified account doesn't count, since anyone can
+ * sign up under any address. If the lookup fails nobody counts, and they all
+ * get the full instructions.
+ */
+export async function parentsWithAccounts(emails: string[]): Promise<Set<string>> {
+  try {
+    const unique = [...new Set(emails.map(emailOf))];
+    const found = new Set<string>();
+    for (let i = 0; i < unique.length; i += AUTH_LOOKUP) {
+      const { users } = await getAuth().getUsers(unique.slice(i, i + AUTH_LOOKUP).map((email) => ({ email })));
+      const verified = new Map(users.filter((u) => u.emailVerified && u.email).map((u) => [u.uid, emailOf(u.email)]));
+      if (verified.size === 0) continue;
+      const docs = await db().getAll(...[...verified.keys()].map((id) => db().collection('users').doc(id)));
+      for (const d of docs) if (d.data()?.role === 'parent') found.add(verified.get(d.id)!);
+    }
+    return found;
+  } catch (err) {
+    console.warn('Could not check which parents have accounts:', err);
+    return new Set();
+  }
 }
 
 /**

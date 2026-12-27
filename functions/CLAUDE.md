@@ -13,6 +13,12 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 - Sends invite email via Resend to the parent's email address
 - Skips an invite with `emailBatched: true`: `importStudents` emails those itself, in batches
 - The email itself is `parentInviteEmail()` in `email.ts`, shared with `importStudents`, so the two send the same thing
+- A parent with a verified account (`parentsWithAccounts()` in `people.ts`) is told to open the app, anyone else to download it and sign up. Invites always start `pending`, so the status can't tell
+
+### sendTeacherInviteEmail
+- Trigger: `onDocumentCreated('adminInvites/{inviteId}')`
+- The email is `teacherInviteEmail()` in `email.ts`. An invite created as `accepted` is for someone with an account: they're told the class is on their Classes tab. A `pending` one says to download the app and sign up
+- Every email's text lives in `email.ts`, with typed names escaped; the ones to users share `withHeader()`
 
 ### notifyAdminOnTeacherSignup
 - Trigger: `onDocumentUpdated('users/{userId}')`

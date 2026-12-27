@@ -2,7 +2,7 @@
  * sendEmailBatch and the shared parent invite, with Resend replaced.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { parentInviteEmail, sendEmail, sendEmailBatch, welcomeEmail } from '../src/email';
+import { newTeacherEmail, parentInviteEmail, sendEmail, sendEmailBatch, teacherInviteEmail, welcomeEmail } from '../src/email';
 
 // vi.mock is hoisted above the imports, so these replace Resend and the recorder.
 
@@ -120,11 +120,18 @@ describe('logging', () => {
 
 describe('parentInviteEmail', () => {
   it('escapes names in the HTML but not the subject', () => {
-    const m = parentInviteEmail({ email: 'z@x.co', studentName: 'Ali <b>', teacherName: 'A & B' });
+    const m = parentInviteEmail({ email: 'z@x.co', studentName: 'Ali <b>', teacherName: 'A & B', hasAccount: false });
     expect(m.html).toContain('Ali &lt;b&gt;');
     expect(m.html).toContain('A &amp; B has added you');
     expect(m.subject).toBe("You've been invited to view Ali <b>'s progress on ilmTrack");
     expect(m.to).toBe('z@x.co');
+    expect(m.html).toContain('Download for iOS');
+  });
+
+  it('tells a parent with an account to open the app', () => {
+    const m = parentInviteEmail({ email: 'z@x.co', studentName: 'Ali <b>', teacherName: 'A', hasAccount: true });
+    expect(m.html).toContain("see Ali &lt;b&gt;'s homework");
+    expect(m.html).not.toMatch(/Download|sign up/);
   });
 });
 
@@ -151,5 +158,34 @@ describe('welcomeEmail', () => {
       expect.objectContaining({ to: 'p@x.co', replyTo: 'info@youngmomins.com' }),
       { idempotencyKey: 'welcome-u1' }
     );
+  });
+});
+
+describe('teacherInviteEmail', () => {
+  const p = { email: 't@x.co', className: '<a href="http://bad">Hifz</a>', ownerName: 'A <b>' };
+
+  it('tells someone new to download the app and sign up', () => {
+    const m = teacherInviteEmail({ ...p, hasAccount: false });
+    expect(m.html).toContain('sign up as a Teacher with this email address (<strong>t@x.co</strong>)');
+    expect(m.html).toContain('Download for iOS');
+  });
+
+  it('tells someone with an account where the class is', () => {
+    const m = teacherInviteEmail({ ...p, hasAccount: true });
+    expect(m.html).toContain('Classes tab');
+    expect(m.html).not.toMatch(/Download|sign up/);
+  });
+
+  it.each([true, false])('escapes typed names (has an account: %s)', (hasAccount) => {
+    const m = teacherInviteEmail({ ...p, hasAccount });
+    expect(m.html).not.toContain('<a href="http://bad">');
+    expect(m.html).toContain('&lt;a href=&quot;http://bad&quot;&gt;Hifz');
+    expect(m.html).toContain('A &lt;b&gt;');
+  });
+});
+
+describe('newTeacherEmail', () => {
+  it('escapes the name', () => {
+    expect(newTeacherEmail({ to: 'me@x.co', name: '<b>A</b>', email: 't@x.co' }).html).toContain('&lt;b&gt;A&lt;/b&gt;');
   });
 });
