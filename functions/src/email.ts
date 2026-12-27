@@ -213,9 +213,7 @@ export function parentInviteEmail(p: {
           <p>Once you sign in, ${studentName}'s records will appear automatically.</p>`;
   return {
     to: p.email,
-    subject: p.hasAccount
-      ? `You've been added as a parent for ${p.studentName} on ilmTrack`
-      : `You've been invited to view ${p.studentName}'s progress on ilmTrack`,
+    subject: `${p.studentName}'s class is on ilmTrack`,
     html: withHeader({
       title: p.hasAccount ? "You've been added as a parent" : "You're invited to ilmTrack",
       body: `

@@ -123,7 +123,7 @@ describe('parentInviteEmail', () => {
     const m = parentInviteEmail({ email: 'z@x.co', studentName: 'Ali <b>', teacherName: 'A & B', hasAccount: false });
     expect(m.html).toContain('Ali &lt;b&gt;');
     expect(m.html).toContain('A &amp; B has added you');
-    expect(m.subject).toBe("You've been invited to view Ali <b>'s progress on ilmTrack");
+    expect(m.subject).toBe("Ali <b>'s class is on ilmTrack");
     expect(m.to).toBe('z@x.co');
     expect(m.html).toContain('Download for iOS');
   });
