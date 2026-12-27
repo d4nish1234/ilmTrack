@@ -78,7 +78,3 @@ The teacher's time clock. Calls the time-clock Cloud Functions; reads `timeEntri
 - `savePushToken(userId, token)` / `removePushToken(userId)` — stores on user doc
 - `setupNotificationChannel()` — Android notification channel
 - `addNotificationListeners(onReceived, onResponse)` — Expo notification handlers
-
-## auth.service.ts
-Low-level Firebase Auth wrappers (mostly unused — AuthContext handles auth directly):
-- `signIn`, `signUp`, `signOut`, `resetPassword`, `getCurrentUser`, `updateUserProfile`
