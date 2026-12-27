@@ -18,7 +18,7 @@ interface InputProps<T extends FieldValues> {
   secureTextEntry?: boolean;
   keyboardType?: 'default' | 'email-address' | 'numeric' | 'phone-pad';
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
-  autoComplete?: 'email' | 'password' | 'name' | 'off';
+  autoComplete?: 'email' | 'password' | 'new-password' | 'given-name' | 'family-name' | 'off';
   multiline?: boolean;
   numberOfLines?: number;
   disabled?: boolean;

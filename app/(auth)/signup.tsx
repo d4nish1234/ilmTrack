@@ -128,7 +128,7 @@ export default function SignupScreen() {
               name="firstName"
               label="First Name *"
               autoCapitalize="words"
-              autoComplete="name"
+              autoComplete="given-name"
             />
           </View>
           <View style={styles.nameField}>
@@ -137,7 +137,7 @@ export default function SignupScreen() {
               name="lastName"
               label="Last Name *"
               autoCapitalize="words"
-              autoComplete="name"
+              autoComplete="family-name"
             />
           </View>
         </View>
@@ -156,7 +156,7 @@ export default function SignupScreen() {
           name="password"
           label="Password *"
           secureTextEntry
-          autoComplete="password"
+          autoComplete="new-password"
         />
 
         <Input
@@ -164,7 +164,7 @@ export default function SignupScreen() {
           name="confirmPassword"
           label="Confirm Password *"
           secureTextEntry
-          autoComplete="password"
+          autoComplete="new-password"
         />
 
         <FormError message={formError} />
