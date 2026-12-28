@@ -27,8 +27,8 @@ All list queries MUST include a `where` clause that satisfies the security rule 
 - **Teacher queries**: `where('teacherId', '==', uid)`
 - **Parent queries**: `where('parentUserIds', 'array-contains', uid)`
 - **A class's teachers** (owner or co-teacher) and its school's admins: `where('classId', '==', classId)`. Never by
-  `invitedTeacherIds`: from 1.19.0 nothing asks by it, and phase 4 deletes it. New records still
-  carry it, because 1.18 does.
+  `invitedTeacherIds`: nothing asks by it after 1.19.0, and phase 4 deletes it. New records still
+  carry it, because 1.19.0 and older do ask by it.
 
 ### `get()` in rules DOES work for list queries
 
