@@ -1,6 +1,6 @@
 # src/services/
 
-Firestore CRUD operations. One file per collection. All list queries include `teacherId` or `parentUserIds`/`invitedTeacherIds` filters to satisfy security rules.
+Firestore CRUD operations. One file per collection. List queries name a `classId` (teachers, school admins), a `teacherId` or `parentUserIds`, to satisfy security rules.
 
 ## class.service.ts
 - `createClass(teacherId, data)` — creates class doc + adds classId to teacher's `classIds`
@@ -29,19 +29,19 @@ Show a callable's refusal with `serverMessage(err, fallback)` (`utils/serverErro
 ## homework.service.ts
 **Anything about one student also takes the `classId`**, because a student can be in two classes and each class sees only its own records. Pass the class the screen is on, never `student.classId`.
 - `createHomework(studentId, classId, teacherId, data, parentUserIds, invitedTeacherIds)` — stores access arrays
-- `subscribeToHomeworkAsTeacher(studentId, classId, teacherUid, ...)` / `getHomeworkPaginatedAsTeacher(studentId, classId, teacherUid, pageSize, lastDoc)` — for owners and co-teachers
+- `subscribeToHomeworkAsTeacher(studentId, classId, ...)` / `getHomeworkPaginatedAsTeacher(studentId, classId, pageSize, lastDoc)` — for owners and co-teachers
 - `getHomeworkPaginatedForParent(parentUserId, pageSize, lastDoc)` — parent query via `array-contains`, across all their children's classes
-- `getHomeworkAssignedToday(studentId, classId, teacherId, date)` / `getRecentPendingHomeworkAsTeacher(studentId, classId, teacherUid, limit)`
-- `subscribeToPendingHomeworkCounts(classId, teacherUid, ...)`
+- `getHomeworkAssignedToday(studentId, classId, teacherId, date)` / `getRecentPendingHomeworkAsTeacher(studentId, classId, limit)`
+- `subscribeToPendingHomeworkCounts(classId, ...)`
 - `updateHomework(homeworkId, data)` / `deleteHomework(homeworkId)`
 
 ## attendance.service.ts
 Same pattern as homework, including the `classId`:
 - `createAttendance(studentId, classId, teacherId, data, parentUserIds, invitedTeacherIds)`
-- `subscribeToAttendanceAsTeacher(studentId, classId, teacherUid, ...)` / `getAttendancePaginatedAsTeacher(studentId, classId, teacherUid, pageSize, lastDoc)`
+- `subscribeToAttendanceAsTeacher(studentId, classId, ...)` / `getAttendancePaginatedAsTeacher(studentId, classId, pageSize, lastDoc)`
 - `getAttendancePaginatedForParent(parentUserId, pageSize, lastDoc)` — parent query
-- `getAttendanceByDate(classId, teacherId, date)` / `getStudentAttendanceForDate(studentId, classId, teacherId, date)`
-- `setAttendanceForDate(studentId, classId, teacherId, date, status, parentUserIds, invitedTeacherIds)` / `clearAttendanceForDate(studentId, classId, teacherId, date)`
+- `getStudentAttendanceForDate(studentId, classId, date)`
+- `setAttendanceForDate(studentId, classId, teacherId, date, status, parentUserIds, invitedTeacherIds)` / `clearAttendanceForDate(studentId, classId, date)`
 
 ## organization.service.ts
 Read-only; organizations are written by ilmtrack-admin.

@@ -4,7 +4,6 @@ import { Text, Card, Menu, IconButton, Divider } from 'react-native-paper';
 import { router, useFocusEffect } from 'expo-router';
 import { useStudentRoute } from '../../../../../../../src/hooks/useStudentRoute';
 import { getAttendancePaginatedAsTeacher, updateAttendance, deleteAttendance } from '../../../../../../../src/services/attendance.service';
-import { useAuth } from '../../../../../../../src/contexts/AuthContext';
 import { AddButton, Button, LoadingSpinner, StatusLabel } from '../../../../../../../src/components/common';
 import { Attendance, AttendanceStatus } from '../../../../../../../src/types';
 import { format } from 'date-fns';
@@ -14,7 +13,6 @@ import { colors, spacing, typography } from '../../../../../../../src/constants/
 export default function AttendanceListScreen() {
   // The school's admins look, and change nothing.
   const { classId, studentId, asOrgAdmin: readOnly } = useStudentRoute();
-  const { user } = useAuth();
   const [attendance, setAttendance] = useState<Attendance[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -57,7 +55,6 @@ export default function AttendanceListScreen() {
       const result = await getAttendancePaginatedAsTeacher(
         studentId,
         classId,
-        readOnly ? null : user!.uid,
         PAGE_SIZE,
         isLoadMore ? lastDoc : null
       );

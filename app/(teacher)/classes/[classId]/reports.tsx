@@ -11,7 +11,6 @@ import { useLocalSearchParams, Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { useAuth } from '../../../../src/contexts/AuthContext';
 import { getClass } from '../../../../src/services/class.service';
 import { getStudentsInClass } from '../../../../src/services/enrollment.service';
 import { AppSnackbar } from '../../../../src/components/common';
@@ -73,7 +72,6 @@ const SUMMARY_COLUMNS: ReportColumn[] = [
 
 export default function ReportsScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
-  const { user } = useAuth();
   const [classData, setClassData] = useState<Class | null>(null);
   const [startDate, setStartDate] = useState(startOfMonth(new Date()));
   const [endDate, setEndDate] = useState(new Date());
@@ -116,7 +114,7 @@ export default function ReportsScreen() {
     const studentIdSet = new Set(studentIds);
 
     const attendanceRef = collection(firestore, 'attendance');
-    const q = query(attendanceRef, where('classId', '==', classId), where('invitedTeacherIds', 'array-contains', user?.uid));
+    const q = query(attendanceRef, where('classId', '==', classId));
 
     const snapshot = await getDocs(q);
     return snapshot.docs
@@ -137,7 +135,7 @@ export default function ReportsScreen() {
 
     const homeworkRef = collection(firestore, 'homework');
     // Every teacher's homework, not only what this one set.
-    const q = query(homeworkRef, where('classId', '==', classId), where('invitedTeacherIds', 'array-contains', user?.uid));
+    const q = query(homeworkRef, where('classId', '==', classId));
 
     const snapshot = await getDocs(q);
     return snapshot.docs

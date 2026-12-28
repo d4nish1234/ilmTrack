@@ -144,7 +144,6 @@ export default function ClassesScreen() {
     const q = query(
       attendanceRef,
       where('classId', '==', selectedClassId),
-      where('invitedTeacherIds', 'array-contains', user?.uid),
       where('date', '>=', Timestamp.fromDate(startOfDay)),
       where('date', '<=', Timestamp.fromDate(endOfDay))
     );
@@ -173,7 +172,6 @@ export default function ClassesScreen() {
 
     return subscribeToPendingHomeworkCounts(
       selectedClassId,
-      user.uid,
       (counts) => setPending({ classId: selectedClassId, counts }),
       (error) => {
         // The count is a hint: without it the Evaluate button stays hidden,
@@ -212,7 +210,7 @@ export default function ClassesScreen() {
 
     try {
       if (status === null) {
-        await clearAttendanceForDate(student.id, selectedClassId, user.uid, new Date());
+        await clearAttendanceForDate(student.id, selectedClassId, new Date());
         setSnackbarMessage(`${student.firstName}'s attendance cleared`);
       } else {
         const freshTeacherIds = await getInvitedTeacherIds(selectedClassId);

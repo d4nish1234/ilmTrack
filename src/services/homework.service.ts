@@ -49,21 +49,18 @@ export async function createHomework(
 
 /**
  * Live count of homework waiting to be evaluated, per student, for one class:
- * the same homework the Evaluate sheet lists (status 'assigned', visible to
- * this teacher through invitedTeacherIds), so the count on the Classes screen
- * always matches what Evaluate then shows. Equality and array-contains
+ * the same homework the Evaluate sheet lists (status 'assigned'), so the count
+ * on the Classes screen always matches what Evaluate then shows. Equality
  * filters only, so no composite index is needed.
  */
 export function subscribeToPendingHomeworkCounts(
   classId: string,
-  teacherUid: string,
   onUpdate: (counts: Record<string, number>) => void,
   onError: (error: Error) => void
 ): () => void {
   const q = query(
     homeworkRef,
     where('classId', '==', classId),
-    where('invitedTeacherIds', 'array-contains', teacherUid),
     where('status', '==', 'assigned')
   );
 
@@ -146,19 +143,16 @@ export async function getHomeworkAssignedToday(
     .filter((h) => h.classId === classId);
 }
 
-// Uses invitedTeacherIds array-contains, so it finds ALL the class's pending
-// homework for a student regardless of which teacher created it.
+// All of the class's pending homework for a student, whoever set it.
 export async function getRecentPendingHomeworkAsTeacher(
   studentId: string,
   classId: string,
-  teacherUid: string,
   limitCount: number = 5
 ): Promise<Homework[]> {
   const q = query(
     homeworkRef,
     where('studentId', '==', studentId),
     where('classId', '==', classId),
-    where('invitedTeacherIds', 'array-contains', teacherUid),
     where('status', '==', 'assigned')
   );
   const snapshot = await getDocs(q);
@@ -179,21 +173,18 @@ export interface PaginatedResult<T> {
   hasMore: boolean;
 }
 
-// Teacher (owner or invited): query by invitedTeacherIds array-contains
-// This shows ALL the class's homework for a student regardless of which teacher created it
-// `teacherUid` null: an admin of the class's school, who may read it without teaching it.
+// For the class's teachers and its school's admins: all of the class's
+// homework for a student, whoever set it. The rules allow it by class.
 export function subscribeToHomeworkAsTeacher(
   studentId: string,
   classId: string,
-  teacherUid: string | null,
   onUpdate: (homework: Homework[]) => void,
   onError: (error: Error) => void
 ): () => void {
   const q = query(
     homeworkRef,
     where('studentId', '==', studentId),
-    where('classId', '==', classId),
-    ...(teacherUid ? [where('invitedTeacherIds', 'array-contains', teacherUid)] : [])
+    where('classId', '==', classId)
   );
 
   return onSnapshot(
@@ -217,15 +208,13 @@ export function subscribeToHomeworkAsTeacher(
 export async function getHomeworkPaginatedAsTeacher(
   studentId: string,
   classId: string,
-  teacherUid: string | null,
   pageSize: number = 10,
   lastDoc?: QueryDocumentSnapshot<DocumentData> | null
 ): Promise<PaginatedResult<Homework>> {
   const q = query(
     homeworkRef,
     where('studentId', '==', studentId),
-    where('classId', '==', classId),
-    ...(teacherUid ? [where('invitedTeacherIds', 'array-contains', teacherUid)] : [])
+    where('classId', '==', classId)
   );
   const snapshot = await getDocs(q);
 

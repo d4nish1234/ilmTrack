@@ -26,7 +26,9 @@ Pairs to keep in step: `addStudent` (`functions/src/enrollment.ts`) ↔ `functio
 All list queries MUST include a `where` clause that satisfies the security rule statically:
 - **Teacher queries**: `where('teacherId', '==', uid)`
 - **Parent queries**: `where('parentUserIds', 'array-contains', uid)`
-- **Invited teacher queries**: `where('invitedTeacherIds', 'array-contains', uid)`
+- **A class's teachers** (owner or co-teacher) and its school's admins: `where('classId', '==', classId)`. Never by
+  `invitedTeacherIds`: from 1.19.0 nothing asks by it, and phase 4 deletes it. New records still
+  carry it, because 1.18 does.
 
 ### `get()` in rules DOES work for list queries
 

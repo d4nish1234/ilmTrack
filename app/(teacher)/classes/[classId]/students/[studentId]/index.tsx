@@ -88,14 +88,13 @@ function StudentDetails() {
       // Refused once the student is removed, while this page is closing.
       if (!err.message?.includes('permissions')) console.error(err);
     };
-    const reader = asOrgAdmin ? null : uid;
-    const stopHomework = subscribeToHomeworkAsTeacher(studentId, classId, reader, setHomework, quiet);
-    const stopAttendance = subscribeToAttendanceAsTeacher(studentId, classId, reader, setAttendance, quiet);
+    const stopHomework = subscribeToHomeworkAsTeacher(studentId, classId, setHomework, quiet);
+    const stopAttendance = subscribeToAttendanceAsTeacher(studentId, classId, setAttendance, quiet);
     return () => {
       stopHomework();
       stopAttendance();
     };
-  }, [studentId, classId, asOrgAdmin, uid]);
+  }, [studentId, classId, uid]);
 
   if (!student && !loading) {
     return (

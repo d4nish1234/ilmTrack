@@ -4,7 +4,6 @@ import { Text, Menu, IconButton, Divider, TextInput } from 'react-native-paper';
 import { router, useFocusEffect } from 'expo-router';
 import { useStudentRoute } from '../../../../../../../src/hooks/useStudentRoute';
 import { getHomeworkPaginatedAsTeacher, updateHomework, deleteHomework } from '../../../../../../../src/services/homework.service';
-import { useAuth } from '../../../../../../../src/contexts/AuthContext';
 import { AddButton, Button, FormPopup, LoadingSpinner, Tappable } from '../../../../../../../src/components/common';
 import { HomeworkCard } from '../../../../../../../src/components/homework/HomeworkCard';
 import { logEvent } from '../../../../../../../src/services/event.service';
@@ -70,7 +69,6 @@ const starStyles = StyleSheet.create({
 export default function HomeworkListScreen() {
   // The school's admins look, and change nothing.
   const { classId, studentId, asOrgAdmin: readOnly } = useStudentRoute();
-  const { user } = useAuth();
   const [homework, setHomework] = useState<Homework[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -116,7 +114,6 @@ export default function HomeworkListScreen() {
       const result = await getHomeworkPaginatedAsTeacher(
         studentId,
         classId,
-        readOnly ? null : user!.uid,
         PAGE_SIZE,
         isLoadMore ? lastDoc : null
       );

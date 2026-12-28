@@ -44,7 +44,7 @@ export function EvaluateHomeworkForm({ classId, studentId, onDone }: EvaluateHom
   useEffect(() => {
     if (!classId || !studentId || !uid) return;
     getStudent(studentId).then(setStudent).catch(() => setStudent(null));
-    getRecentPendingHomeworkAsTeacher(studentId, classId, uid, 3)
+    getRecentPendingHomeworkAsTeacher(studentId, classId, 3)
       .then(setPendingHomework)
       .catch((error) => {
         console.error('Error fetching pending homework:', error);
@@ -85,7 +85,7 @@ export function EvaluateHomeworkForm({ classId, studentId, onDone }: EvaluateHom
         return updated;
       });
       if (classId && studentId && uid && pendingHomework.length > 1) {
-        const moreHomework = await getRecentPendingHomeworkAsTeacher(studentId, classId, uid, 3);
+        const moreHomework = await getRecentPendingHomeworkAsTeacher(studentId, classId, 3);
         setPendingHomework(moreHomework.filter((h) => h.id !== homeworkId));
       }
     } catch (error) {

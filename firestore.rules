@@ -397,10 +397,12 @@ service cloud.firestore {
         && (
         resource.data.teacherId == request.auth.uid ||
         isInInvitedTeacherIds(resource.data)
+        || isClassMemberOf(resource.data.classId)
       );
       allow delete: if isAuthenticated() && (
         resource.data.teacherId == request.auth.uid ||
         isInInvitedTeacherIds(resource.data)
+        || isClassMemberOf(resource.data.classId)
       );
     }
 
@@ -427,10 +429,12 @@ service cloud.firestore {
         && (
         resource.data.teacherId == request.auth.uid ||
         isInInvitedTeacherIds(resource.data)
+        || isClassMemberOf(resource.data.classId)
       );
       allow delete: if isAuthenticated() && (
         resource.data.teacherId == request.auth.uid ||
         isInInvitedTeacherIds(resource.data)
+        || isClassMemberOf(resource.data.classId)
       );
     }
 

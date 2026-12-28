@@ -61,11 +61,13 @@ export async function deleteAttendance(attendanceId: string): Promise<void> {
   await deleteDoc(docRef);
 }
 
-export async function getAttendanceByDate(
-  classId: string,
-  callerUid: string,
-  date: Date
-): Promise<Attendance[]> {
+/**
+ * One student's attendance in this class on one day. Reads the class's day and
+ * picks them out: that needs only the (classId, date) index, and a day is one
+ * record per student. The class is always named, because a student can be in
+ * two and each marks its own.
+ */
+async function attendanceOn(studentId: string, classId: string, date: Date) {
   const startOfDay = new Date(date);
   startOfDay.setHours(0, 0, 0, 0);
 
@@ -75,45 +77,19 @@ export async function getAttendanceByDate(
   const q = query(
     attendanceRef,
     where('classId', '==', classId),
-    where('invitedTeacherIds', 'array-contains', callerUid),
     where('date', '>=', Timestamp.fromDate(startOfDay)),
     where('date', '<=', Timestamp.fromDate(endOfDay))
   );
   const snapshot = await getDocs(q);
-
-  return snapshot.docs.map((d) => ({
-    id: d.id,
-    ...d.data(),
-  })) as Attendance[];
+  return snapshot.docs.filter((d) => d.data().studentId === studentId);
 }
-
-// Everything below that asks about one student also names the class: a student
-// can be in two, and each class marks its own attendance. The one-day lookups
-// filter by class after reading, not in the query: with the date range it would
-// need another composite index, for one or two documents.
 
 export async function getStudentAttendanceForDate(
   studentId: string,
   classId: string,
-  callerUid: string,
   date: Date
 ): Promise<Attendance | null> {
-  const startOfDay = new Date(date);
-  startOfDay.setHours(0, 0, 0, 0);
-
-  const endOfDay = new Date(date);
-  endOfDay.setHours(23, 59, 59, 999);
-
-  const q = query(
-    attendanceRef,
-    where('studentId', '==', studentId),
-    where('invitedTeacherIds', 'array-contains', callerUid),
-    where('date', '>=', Timestamp.fromDate(startOfDay)),
-    where('date', '<=', Timestamp.fromDate(endOfDay))
-  );
-  const snapshot = await getDocs(q);
-
-  const d = snapshot.docs.find((s) => s.data().classId === classId);
+  const [d] = await attendanceOn(studentId, classId, date);
   return d ? ({ id: d.id, ...d.data() } as Attendance) : null;
 }
 
@@ -131,7 +107,7 @@ export async function setAttendanceForDate(
   parentUserIds: string[] = [],
   invitedTeacherIds: string[] = []
 ): Promise<void> {
-  const existing = await getStudentAttendanceForDate(studentId, classId, teacherId, date);
+  const existing = await getStudentAttendanceForDate(studentId, classId, date);
 
   if (existing) {
     if (existing.status !== status) {
@@ -154,43 +130,24 @@ export async function setAttendanceForDate(
 export async function clearAttendanceForDate(
   studentId: string,
   classId: string,
-  callerUid: string,
   date: Date
 ): Promise<void> {
-  const startOfDay = new Date(date);
-  startOfDay.setHours(0, 0, 0, 0);
-
-  const endOfDay = new Date(date);
-  endOfDay.setHours(23, 59, 59, 999);
-
-  const q = query(
-    attendanceRef,
-    where('studentId', '==', studentId),
-    where('invitedTeacherIds', 'array-contains', callerUid),
-    where('date', '>=', Timestamp.fromDate(startOfDay)),
-    where('date', '<=', Timestamp.fromDate(endOfDay))
-  );
-  const snapshot = await getDocs(q);
-  await Promise.all(
-    snapshot.docs.filter((d) => d.data().classId === classId).map((d) => deleteDoc(d.ref))
-  );
+  const docs = await attendanceOn(studentId, classId, date);
+  await Promise.all(docs.map((d) => deleteDoc(d.ref)));
 }
 
-// Teacher (owner or invited): query by invitedTeacherIds array-contains
-// This shows ALL the class's attendance for a student regardless of which teacher created it
-// `teacherUid` null: an admin of the class's school, who may read it without teaching it.
+// For the class's teachers and its school's admins: all of the class's
+// attendance for a student, whoever marked it. The rules allow it by class.
 export function subscribeToAttendanceAsTeacher(
   studentId: string,
   classId: string,
-  teacherUid: string | null,
   onUpdate: (attendance: Attendance[]) => void,
   onError: (error: Error) => void
 ): () => void {
   const q = query(
     attendanceRef,
     where('studentId', '==', studentId),
-    where('classId', '==', classId),
-    ...(teacherUid ? [where('invitedTeacherIds', 'array-contains', teacherUid)] : [])
+    where('classId', '==', classId)
   );
 
   return onSnapshot(
@@ -220,15 +177,13 @@ export interface PaginatedResult<T> {
 export async function getAttendancePaginatedAsTeacher(
   studentId: string,
   classId: string,
-  teacherUid: string | null,
   pageSize: number = 10,
   lastDoc?: QueryDocumentSnapshot<DocumentData> | null
 ): Promise<PaginatedResult<Attendance>> {
   const q = query(
     attendanceRef,
     where('studentId', '==', studentId),
-    where('classId', '==', classId),
-    ...(teacherUid ? [where('invitedTeacherIds', 'array-contains', teacherUid)] : [])
+    where('classId', '==', classId)
   );
   const snapshot = await getDocs(q);
 

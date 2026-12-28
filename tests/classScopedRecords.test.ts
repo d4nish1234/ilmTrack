@@ -4,7 +4,7 @@
  * against the emulator, with the security rules on.
  */
 import { initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
+import { deleteDoc, deleteField, doc, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { readdirSync, readFileSync } from 'fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -109,35 +109,79 @@ describe("a student in two of a teacher's classes", () => {
 
   it("homework: each class sees its own", async () => {
     for (const c of ['a', 'b']) {
-      expect(idsOf((await homework.getHomeworkPaginatedAsTeacher('s1', c, TEACHER)).data)).toEqual([`hw-${c}`]);
-      expect(idsOf(await homework.getRecentPendingHomeworkAsTeacher('s1', c, TEACHER))).toEqual([`hw-${c}`]);
+      expect(idsOf((await homework.getHomeworkPaginatedAsTeacher('s1', c)).data)).toEqual([`hw-${c}`]);
+      expect(idsOf(await homework.getRecentPendingHomeworkAsTeacher('s1', c))).toEqual([`hw-${c}`]);
       expect(idsOf(await homework.getHomeworkAssignedToday('s1', c, TEACHER, today))).toEqual([`hw-${c}`]);
-      expect(idsOf(await first((ok, fail) => homework.subscribeToHomeworkAsTeacher('s1', c, TEACHER, ok, fail)))).toEqual([`hw-${c}`]);
+      expect(idsOf(await first((ok, fail) => homework.subscribeToHomeworkAsTeacher('s1', c, ok, fail)))).toEqual([`hw-${c}`]);
     }
   });
 
   it('attendance: each class sees its own', async () => {
     for (const c of ['a', 'b']) {
-      expect(idsOf((await attendance.getAttendancePaginatedAsTeacher('s1', c, TEACHER)).data)).toEqual([`att-${c}`]);
-      expect((await attendance.getStudentAttendanceForDate('s1', c, TEACHER, today))?.id).toBe(`att-${c}`);
-      expect(idsOf(await first((ok, fail) => attendance.subscribeToAttendanceAsTeacher('s1', c, TEACHER, ok, fail)))).toEqual([`att-${c}`]);
+      expect(idsOf((await attendance.getAttendancePaginatedAsTeacher('s1', c)).data)).toEqual([`att-${c}`]);
+      expect((await attendance.getStudentAttendanceForDate('s1', c, today))?.id).toBe(`att-${c}`);
+      expect(idsOf(await first((ok, fail) => attendance.subscribeToAttendanceAsTeacher('s1', c, ok, fail)))).toEqual([`att-${c}`]);
     }
   });
 
   it("marking and clearing one class leaves the other's attendance alone", async () => {
     await attendance.setAttendanceForDate('s1', 'a', TEACHER, today, 'absent', [], [TEACHER]);
-    expect((await attendance.getStudentAttendanceForDate('s1', 'a', TEACHER, today))?.status).toBe('absent');
+    expect((await attendance.getStudentAttendanceForDate('s1', 'a', today))?.status).toBe('absent');
 
-    await attendance.clearAttendanceForDate('s1', 'b', TEACHER, today);
-    expect(await attendance.getStudentAttendanceForDate('s1', 'b', TEACHER, today)).toBeNull();
-    expect((await attendance.getStudentAttendanceForDate('s1', 'a', TEACHER, today))?.id).toBe('att-a');
+    await attendance.clearAttendanceForDate('s1', 'b', today);
+    expect(await attendance.getStudentAttendanceForDate('s1', 'b', today)).toBeNull();
+    expect((await attendance.getStudentAttendanceForDate('s1', 'a', today))?.id).toBe('att-a');
   });
 
   it("marking a class with no record yet creates one, not an edit of the other class's", async () => {
-    await attendance.clearAttendanceForDate('s1', 'b', TEACHER, today);
+    await attendance.clearAttendanceForDate('s1', 'b', today);
     await attendance.setAttendanceForDate('s1', 'b', TEACHER, today, 'present', [], [TEACHER]);
-    expect((await attendance.getStudentAttendanceForDate('s1', 'b', TEACHER, today))?.status).toBe('present');
-    expect((await attendance.getAttendancePaginatedAsTeacher('s1', 'a', TEACHER)).data).toHaveLength(1);
+    expect((await attendance.getStudentAttendanceForDate('s1', 'b', today))?.status).toBe('present');
+    expect((await attendance.getAttendancePaginatedAsTeacher('s1', 'a')).data).toHaveLength(1);
+  });
+});
+
+describe('records with no invitedTeacherIds at all, as after phase 4', () => {
+  const CO = 'owner2';
+
+  /** The signed-in teacher only co-teaches class a, and someone else made its records. */
+  beforeEach(() =>
+    testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'classes', 'a'), { teacherId: CO, admins: [], adminUserIds: [CO, TEACHER] });
+      await setDoc(doc(db, 'classes', 'b'), { teacherId: CO, admins: [], adminUserIds: [CO] });
+      for (const path of ['homework/hw-a', 'homework/hw-b', 'attendance/att-a', 'attendance/att-b']) {
+        await updateDoc(doc(db, path), { teacherId: CO, invitedTeacherIds: deleteField() });
+      }
+    })
+  );
+
+  it('a co-teacher sees, edits and deletes them', async () => {
+    expect(idsOf((await homework.getHomeworkPaginatedAsTeacher('s1', 'a')).data)).toEqual(['hw-a']);
+    expect(idsOf(await homework.getRecentPendingHomeworkAsTeacher('s1', 'a'))).toEqual(['hw-a']);
+    expect(await first((ok, fail) => homework.subscribeToPendingHomeworkCounts('a', ok, fail))).toEqual({ s1: 1 });
+    expect(idsOf((await attendance.getAttendancePaginatedAsTeacher('s1', 'a')).data)).toEqual(['att-a']);
+
+    await homework.updateHomework('hw-a', { status: 'completed' });
+    await homework.deleteHomework('hw-a');
+    await attendance.setAttendanceForDate('s1', 'a', TEACHER, today, 'late', [], []);
+    expect((await attendance.getStudentAttendanceForDate('s1', 'a', today))?.status).toBe('late');
+    await attendance.clearAttendanceForDate('s1', 'a', today);
+    expect(await attendance.getStudentAttendanceForDate('s1', 'a', today)).toBeNull();
+  });
+
+  it("another class's stay closed, though they teach the same student", async () => {
+    await expect(homework.getHomeworkPaginatedAsTeacher('s1', 'b')).rejects.toThrow();
+    await expect(attendance.getStudentAttendanceForDate('s1', 'b', today)).rejects.toThrow();
+    await expect(homework.updateHomework('hw-b', { status: 'completed' })).rejects.toThrow();
+    await expect(attendance.deleteAttendance('att-b')).rejects.toThrow();
+  });
+
+  it('no teacher screen or service asks by the old list', () => {
+    const files = ['app', 'src'].flatMap((dir) =>
+      readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => `${dir}/${f}`)
+    );
+    expect(files.filter((f) => /where\(\s*['"]invitedTeacherIds/.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 });
 
