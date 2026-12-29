@@ -183,10 +183,9 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   circles use half their size), `spacing.*`.
 - **Headers:** spread `headerOptions` (`components/common/header.tsx`) into a stack's `screenOptions`, and add header buttons with `headerButtons()`, never `headerLeft` / `headerRight` directly; a ⋮ menu there is `HeaderMenu`, never a Paper `Menu` around the button (see "Headers" in `app/(teacher)/CLAUDE.md`).
 - **One component per job** (`src/components/common` unless noted):
-  `HomeworkCard` (`components/homework`) for every homework shown in a list,
-  teacher or parent, so the layout and the Quran book icon sit in the same
-  place on every screen (title and date left, book then ⋮ right, status chip
-  underneath), `Button` (never Paper's directly), `AddButton` (the round floating +), `SearchList` with `PickRow` for every long list to pick from (see "Long lists to pick from"; build people with `toPickable`), `SearchField` for every search box (never Paper's `Searchbar`; same size as the class dropdown, `control` in `constants/theme`), `Tappable` for anything tappable that
+  `HomeworkCard` / `HomeworkRow` (`components/homework`) for every homework
+  shown in a list, teacher or parent (which one: see "Lists, forms and section
+  titles"), `Button` (never Paper's directly), `AddButton` (the round floating +), `SearchList` with `PickRow` for every long list to pick from (see "Long lists to pick from"; build people with `toPickable`), `SearchField` for every search box (never Paper's `Searchbar`; same size as the class dropdown, `control` in `constants/theme`), `Tappable` for anything tappable that
   isn't a button, list row or chip (never `TouchableOpacity`), `DateField` and
   `TimeField` (`components/timekeeping`) for every date and time (on iOS a
   `PickerSheet`: the calendar or time wheel in a bottom sheet with Confirm /
@@ -214,6 +213,13 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   their own CSS and are exempt.
 
 ## Lists, forms and section titles
+**These are Danish's design decisions. Check every new or changed screen
+against them.** If a request goes against one, or two of them pull in different
+directions, say so before building: name the rule, say what would become
+inconsistent, and recommend either following it or changing it everywhere. If
+Danish changes a rule, update it here in the same change, along with the other
+screens it covers (or list those in `todo.md`).
+
 - **Cards are for a list whose items have actions of their own:** a student on
   the Classes tab (attendance, homework, evaluate), a homework or attendance
   record with its ⋮ menu. One card per item, on a grey page
@@ -265,6 +271,9 @@ them. Choose People is the model.
   shows a `>` and goes there. Only where people are ticked is there a count
   ("3 of 12 chosen") with Select All, through `header`.
 - Say how many there are in the search box: "Search 12 students...".
+- Something that can't be picked stays in the list, greyed (`disabled`), with the
+  reason as its `detail` ("Already in this class"). If nothing can be picked, say
+  so and make the main button the next useful step, not a grey one.
 - `textOf` is what the search looks in: include what the row shows (a class's
   teacher, a person's email). Words match in any order (`utils/search.ts`).
 - Used by Choose People, Class Owner, and the organization's Classes and a
