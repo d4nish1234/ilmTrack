@@ -5,7 +5,7 @@ import { router, useNavigation } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { LoadingSpinner, Note, Row, Rows, Section, StatusLabel, headerButtons } from '../../src/components/common';
-import { HomeworkCard } from '../../src/components/homework/HomeworkCard';
+import { HomeworkRow } from '../../src/components/homework/HomeworkCard';
 import { Student, Homework, Attendance } from '../../src/types';
 import { firestore } from '../../src/config/firebase';
 import { doc, getDoc } from 'firebase/firestore';
@@ -243,12 +243,10 @@ export default function ParentHomeScreen() {
           {recentHomework.length === 0 && <Note>No homework assigned yet</Note>}
           <Rows>
             {recentHomework.map((hw) => (
-              <HomeworkCard
+              <HomeworkRow
                 key={hw.id}
-                plain
                 homework={hw}
                 studentName={getStudentName(hw.studentId)}
-                showDetails={false}
               />
             ))}
           </Rows>

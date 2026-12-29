@@ -19,7 +19,8 @@ import {
   StatusLabel,
   headerButtons,
 } from '../../../../../../src/components/common';
-import { HomeworkCard } from '../../../../../../src/components/homework/HomeworkCard';
+import { EvaluateButton } from '../../../../../../src/components/homework/EvaluateButton';
+import { HomeworkRow } from '../../../../../../src/components/homework/HomeworkCard';
 import type { Attendance, Homework } from '../../../../../../src/types';
 import { statusText } from '../../../../../../src/utils/statusText';
 import {
@@ -213,22 +214,17 @@ function StudentDetails() {
           {homework?.length === 0 && <Note>No homework assigned yet</Note>}
           <Rows>
             {homework?.map((hw) => (
-              <HomeworkCard
+              <HomeworkRow
                 key={hw.id}
-                plain
                 homework={hw}
-                showDetails={false}
                 action={
                   hw.status === 'assigned' && !asOrgAdmin ? (
-                    <Button
-                      mode="outlined"
-                      style={styles.evaluate}
+                    <EvaluateButton
+                      label={`Evaluate ${hw.title}`}
                       onPress={() =>
                         router.push({ pathname: '/(teacher)/classes/evaluate-homework', params: { classId, studentId } })
                       }
-                    >
-                      Evaluate
-                    </Button>
+                    />
                   ) : undefined
                 }
               />
@@ -317,9 +313,6 @@ const styles = StyleSheet.create({
   },
   action: {
     flex: 1,
-    marginVertical: 0,
-  },
-  evaluate: {
     marginVertical: 0,
   },
   days: {

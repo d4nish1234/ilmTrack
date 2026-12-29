@@ -18,20 +18,16 @@ interface HomeworkCardProps {
   menu?: ReactNode;
   /** The status chip. Off where every item is still pending (Evaluate). */
   showStatus?: boolean;
-  /** Description, due date, notes and the evaluation. Off in short "recent" lists, which show the stars alone. */
+  /** Description, due date, notes and the evaluation. Off in Evaluate, to keep each card short. */
   showDetails?: boolean;
-  /** The same layout without the card: a row in Rows, on a plain page. */
-  plain?: boolean;
-  /** At the right of the status chip: Evaluate. */
-  action?: ReactNode;
   style?: StyleProp<ViewStyle>;
   /** Anything below, such as Evaluate's stars and buttons. */
   children?: ReactNode;
 }
 
 /**
- * One homework, laid out the same on every screen that lists homework (a card
- * in a history, `plain` on student details and a parent's Home):
+ * One homework, laid out the same on every screen that lists homework in full
+ * (short "recent" lists use HomeworkRow):
  * title and date on the left, the Quran book (Quran Mode homework only) then
  * the ⋮ menu on the right, and the status chip underneath. Change the layout
  * here, not in a screen, so teachers always find the book in the same place.
@@ -42,73 +38,98 @@ export function HomeworkCard({
   menu,
   showStatus = true,
   showDetails = true,
-  plain = false,
-  action,
   style,
   children,
 }: HomeworkCardProps) {
-  const date = homework.createdAt ? format(homework.createdAt.toDate(), 'MMM d, yyyy') : 'Just now';
-  const meta = studentName ? `${studentName} · ${date}` : date;
-
-  const body = (
-    <>
-      <View style={styles.top}>
-        <View style={styles.titleBlock}>
-          {/* Under a section's title, regular like any Row's, so the section's stands out. */}
-          <Text variant={plain ? typography.bodyLarge : typography.h4} style={!plain && styles.title}>
-            {homework.title}
-          </Text>
-          <Text variant={typography.caption} style={styles.meta}>
-            {meta}
-          </Text>
-        </View>
-        <QuranLinkButton title={homework.title} />
-        {menu}
-      </View>
-
-      {showDetails && homework.description ? (
-        <Text variant={typography.body}>{homework.description}</Text>
-      ) : null}
-
-      {showStatus || action || (showDetails && homework.dueDate) ? (
-        <View style={styles.statusRow}>
-          {showStatus && <StatusLabel status={homework.status} />}
-          {showDetails && homework.dueDate && (
-            <Text variant={typography.caption} style={styles.meta}>
-              Due: {format(homework.dueDate.toDate(), 'MMM d, yyyy')}
-            </Text>
-          )}
-          {!showDetails && homework.evaluation && <SmallStars rating={homework.evaluation} />}
-          {action && <View style={styles.action}>{action}</View>}
-        </View>
-      ) : null}
-
-      {showDetails && homework.notes ? (
-        <Text variant={typography.caption} style={styles.italic}>
-          Note: {homework.notes}
-        </Text>
-      ) : null}
-
-      {showDetails && homework.evaluation ? (
-        <View style={styles.evaluation}>
-          <EvaluationStars rating={homework.evaluation} />
-          {homework.evaluationNotes ? (
-            <Text variant={typography.caption} style={styles.italic}>
-              {homework.evaluationNotes}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-
-      {children}
-    </>
-  );
-
-  if (plain) return <View style={[styles.content, styles.plain, style]}>{body}</View>;
   return (
     <Card mode="outlined" style={[styles.card, style]}>
-      <Card.Content style={styles.content}>{body}</Card.Content>
+      <Card.Content style={styles.content}>
+        <View style={styles.top}>
+          <View style={styles.titleBlock}>
+            <Text variant={typography.h4} style={styles.title}>
+              {homework.title}
+            </Text>
+            <Text variant={typography.caption} style={styles.meta}>
+              {metaOf(homework, studentName)}
+            </Text>
+          </View>
+          <QuranLinkButton title={homework.title} />
+          {menu}
+        </View>
+
+        {showDetails && homework.description ? (
+          <Text variant={typography.body}>{homework.description}</Text>
+        ) : null}
+
+        {showStatus || (showDetails && homework.dueDate) ? (
+          <View style={styles.statusRow}>
+            {showStatus && <StatusLabel status={homework.status} />}
+            {showDetails && homework.dueDate && (
+              <Text variant={typography.caption} style={styles.meta}>
+                Due: {format(homework.dueDate.toDate(), 'MMM d, yyyy')}
+              </Text>
+            )}
+          </View>
+        ) : null}
+
+        {showDetails && homework.notes ? (
+          <Text variant={typography.caption} style={styles.italic}>
+            Note: {homework.notes}
+          </Text>
+        ) : null}
+
+        {showDetails && homework.evaluation ? (
+          <View style={styles.evaluation}>
+            <EvaluationStars rating={homework.evaluation} />
+            {homework.evaluationNotes ? (
+              <Text variant={typography.caption} style={styles.italic}>
+                {homework.evaluationNotes}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
+        {children}
+      </Card.Content>
     </Card>
+  );
+}
+
+/** Under the title: "Bilal Rahim · Dec 29, 2026". */
+function metaOf(homework: Homework, studentName?: string): string {
+  const date = homework.createdAt ? format(homework.createdAt.toDate(), 'MMM d, yyyy') : 'Just now';
+  return studentName ? `${studentName} · ${date}` : date;
+}
+
+interface HomeworkRowProps {
+  homework: Homework;
+  studentName?: string;
+  /** Left of the book: EvaluateButton. */
+  action?: ReactNode;
+}
+
+/**
+ * One homework in a short "recent" list on a plain page (student details, a
+ * parent's Home), in Rows: title, date, status and stars at the left, and the
+ * round buttons centred at the right, as on a Classes row. The title is regular
+ * weight like any Row's, so the section's title stands out.
+ */
+export function HomeworkRow({ homework, studentName, action }: HomeworkRowProps) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.titleBlock}>
+        <Text variant={typography.bodyLarge}>{homework.title}</Text>
+        <Text variant={typography.caption} style={styles.meta}>
+          {metaOf(homework, studentName)}
+        </Text>
+        <View style={[styles.statusRow, styles.rowStatus]}>
+          <StatusLabel status={homework.status} />
+          {homework.evaluation && <SmallStars rating={homework.evaluation} />}
+        </View>
+      </View>
+      {action}
+      <QuranLinkButton title={homework.title} />
+    </View>
   );
 }
 
@@ -214,11 +235,14 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.md,
   },
-  plain: {
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     paddingVertical: spacing.md,
   },
-  action: {
-    marginLeft: 'auto',
+  rowStatus: {
+    marginTop: spacing.sm,
   },
   top: {
     flexDirection: 'row',

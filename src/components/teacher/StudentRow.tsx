@@ -4,6 +4,7 @@ import { Badge, IconButton, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { StatusLabel, Tappable } from '../common';
+import { EvaluateButton } from '../homework/EvaluateButton';
 import { Student, AttendanceStatus } from '../../types';
 import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../constants/theme';
 
@@ -145,15 +146,7 @@ export function StudentRow({
         <View style={styles.actions}>
           {pendingCount > 0 && (
             <View>
-              <IconButton
-                icon="clipboard-check-outline"
-                mode="outlined"
-                iconColor={colors.primary}
-                size={20}
-                style={styles.action}
-                onPress={onEvaluate}
-                accessibilityLabel={`Evaluate ${name}'s homework, ${pendingCount} waiting`}
-              />
+              <EvaluateButton label={`Evaluate ${name}'s homework, ${pendingCount} waiting`} onPress={onEvaluate} />
               {/* Lets a tap on the badge reach the button, and stays out of
                   the screen reader's way (the label already says the count). */}
               <View
