@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, ScrollView, RefreshControl, View, Pressable, type ScrollViewInstance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, router, useFocusEffect } from 'expo-router';
-import { Dialog, Divider, IconButton, List, Menu, Portal, Text } from 'react-native-paper';
+import { Dialog, Divider, IconButton, List, Portal, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
@@ -13,7 +13,7 @@ import {
   subscribeToOrgWeekEntries,
   subscribeToTimekeeping,
 } from '../../../src/services/timekeeping.service';
-import { AppSnackbar, Button, HelpLink, LoadingSpinner, Rows, SectionHeading, SegmentedToggle, headerButtons } from '../../../src/components/common';
+import { AppSnackbar, Button, HeaderMenu, HelpLink, LoadingSpinner, Rows, SectionHeading, SegmentedToggle, headerButtons } from '../../../src/components/common';
 import { hasSeenHelp } from '../../../src/utils/storage';
 import { logEvent } from '../../../src/services/event.service';
 import { WeekGrid, WeekGridHeader, useGridColumn } from '../../../src/components/timekeeping/WeekGrid';
@@ -21,7 +21,7 @@ import type { OrgTeacher, TimeEntry, TimekeepingSettings, WeekSchedule } from '.
 import { currentWeekStart, formatTime, shiftWeek, todayIn, weekDates } from '../../../src/utils/timekeeping';
 import { clockedInNow, timesheetRows, workedOfScheduled } from '../../../src/utils/timesheet';
 import { gridDates, weekRangeLabel, type GridCell } from '../../../src/utils/weekGrid';
-import { colors, fontWeight, spacing, typography, headerButtonColor } from '../../../src/constants/theme';
+import { colors, fontWeight, spacing, typography } from '../../../src/constants/theme';
 
 function deviceTimezone(): string {
   try {
@@ -31,7 +31,6 @@ function deviceTimezone(): string {
   }
 }
 
-const MENU_DEBOUNCE_MS = 300;
 /** Where this phone remembers List or Week. A convenience: losing it just shows the list. */
 const VIEW_KEY = 'timekeeping.view';
 type GridView = 'list' | 'week';
@@ -89,23 +88,6 @@ export default function TimekeepingScreen() {
   const [loaded, setLoaded] = useState<{ week: string | null; hours: string | null }>({ week: null, hours: null });
   const [now, setNow] = useState(() => Date.now());
   const [onShiftOpen, setOnShiftOpen] = useState(false);
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [menuKey, setMenuKey] = useState(0);
-  const lastMenuAction = useRef(0);
-
-  // A fresh key on each open, debounced: the same workaround as the class
-  // screen's menu for react-native-paper's Menu not reopening.
-  const openMenu = useCallback(() => {
-    const t = Date.now();
-    if (t - lastMenuAction.current < MENU_DEBOUNCE_MS) return;
-    lastMenuAction.current = t;
-    setMenuKey((k) => k + 1);
-    setMenuVisible(true);
-  }, []);
-  const closeMenu = useCallback(() => {
-    lastMenuAction.current = Date.now();
-    setMenuVisible(false);
-  }, []);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -320,50 +302,32 @@ export default function TimekeepingScreen() {
       options={{
         ...headerButtons({
           right: () => (
-            <Menu
-              key={menuKey}
-              visible={menuVisible}
-              onDismiss={closeMenu}
-              anchor={
-                <IconButton
-                  icon="dots-vertical"
-                  iconColor={headerButtonColor}
-                  size={24}
-                  style={{ margin: 0 }}
-                  onPress={openMenu}
-                  accessibilityLabel="More"
-                />
-              }
-            >
-              <Menu.Item
-                onPress={() => {
-                  closeMenu();
-                  router.push('/(teacher)/organization/timekeeping-settings');
-                }}
-                title="Settings"
-                leadingIcon="cog-outline"
-              />
-              {enabled && (
-                <Menu.Item
-                  onPress={() => {
-                    closeMenu();
-                    router.push({ pathname: '/(teacher)/organization/timekeeping-reports', params: { weekStart: viewWeek } });
-                  }}
-                  title="Reports"
-                  leadingIcon="chart-bar"
-                />
-              )}
-              {enabled && (
-                <Menu.Item
-                  onPress={() => {
-                    closeMenu();
-                    router.push({ pathname: '/(teacher)/organization/timesheet-export', params: { weekStart: viewWeek } });
-                  }}
-                  title="Export Timesheet"
-                  leadingIcon="file-pdf-box"
-                />
-              )}
-            </Menu>
+            <HeaderMenu
+              label="Timekeeping options"
+              items={[
+                {
+                  title: 'Settings',
+                  icon: 'cog-outline',
+                  onPress: () => router.push('/(teacher)/organization/timekeeping-settings'),
+                },
+                ...(enabled
+                  ? [
+                      {
+                        title: 'Reports',
+                        icon: 'chart-bar',
+                        onPress: () =>
+                          router.push({ pathname: '/(teacher)/organization/timekeeping-reports', params: { weekStart: viewWeek } }),
+                      },
+                      {
+                        title: 'Export Timesheet',
+                        icon: 'file-pdf-box',
+                        onPress: () =>
+                          router.push({ pathname: '/(teacher)/organization/timesheet-export', params: { weekStart: viewWeek } }),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
           ),
         }),
       }}

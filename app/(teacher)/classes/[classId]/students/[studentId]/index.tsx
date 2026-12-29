@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { IconButton, Menu, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { format } from 'date-fns';
 import { getStudentProfile, type StudentProfile } from '../../../../../../src/services/student.service';
@@ -10,6 +10,7 @@ import { useAuth } from '../../../../../../src/contexts/AuthContext';
 import { useStudentRoute } from '../../../../../../src/hooks/useStudentRoute';
 import {
   Button,
+  HeaderMenu,
   Note,
   Row,
   Rows,
@@ -26,7 +27,6 @@ import { statusText } from '../../../../../../src/utils/statusText';
 import {
   colors,
   fontWeight,
-  headerButtonColor,
   radius,
   spacing,
   statusSoftColor,
@@ -59,10 +59,6 @@ function StudentDetails() {
   const [recordsFailed, setRecordsFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [menuVisible, setMenuVisible] = useState(false);
-  // A fresh Menu each time it opens.
-  const [menuKey, setMenuKey] = useState(0);
-  const lastMenuAction = useRef(0);
 
   // Again on return: Edit Student may have changed them.
   useFocusEffect(
@@ -110,18 +106,6 @@ function StudentDetails() {
     );
   }
 
-  const MENU_DEBOUNCE_MS = 300;
-  const openMenu = () => {
-    // A tap that closed the menu also lands on its button.
-    if (Date.now() - lastMenuAction.current < MENU_DEBOUNCE_MS) return;
-    setMenuKey((k) => k + 1);
-    setMenuVisible(true);
-  };
-  const closeMenu = () => {
-    lastMenuAction.current = Date.now();
-    setMenuVisible(false);
-  };
-
   const recentDays = attendance && [...attendance].reverse();
 
   return (
@@ -131,30 +115,10 @@ function StudentDetails() {
           title: student ? `${student.firstName} ${student.lastName}` : '',
           ...headerButtons({
             right: () => student && (
-              <Menu
-                key={menuKey}
-                visible={menuVisible}
-                onDismiss={closeMenu}
-                anchor={
-                  <IconButton
-                    icon="dots-vertical"
-                    accessibilityLabel="Student options"
-                    iconColor={headerButtonColor}
-                    size={24}
-                    onPress={openMenu}
-                    style={styles.menuButton}
-                  />
-                }
-              >
-                <Menu.Item
-                  title="Edit Student"
-                  leadingIcon="pencil"
-                  onPress={() => {
-                    closeMenu();
-                    router.push(`${studentPath}/edit`);
-                  }}
-                />
-              </Menu>
+              <HeaderMenu
+                label="Student options"
+                items={[{ title: 'Edit Student', icon: 'pencil', onPress: () => router.push(`${studentPath}/edit`) }]}
+              />
             ),
           }),
         }}
@@ -303,9 +267,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.xl,
-  },
-  menuButton: {
-    margin: 0,
   },
   actions: {
     flexDirection: 'row',

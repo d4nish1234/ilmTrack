@@ -181,7 +181,7 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   Paper Text, `fontSize.*` and `fontWeight.*`.
 - **Shape and space:** `radius.*` (8 is the default for buttons and cards;
   circles use half their size), `spacing.*`.
-- **Headers:** spread `headerOptions` (`components/common/header.tsx`) into a stack's `screenOptions`, and add header buttons with `headerButtons()`, never `headerLeft` / `headerRight` directly (see "Headers" in `app/(teacher)/CLAUDE.md`).
+- **Headers:** spread `headerOptions` (`components/common/header.tsx`) into a stack's `screenOptions`, and add header buttons with `headerButtons()`, never `headerLeft` / `headerRight` directly; a ⋮ menu there is `HeaderMenu`, never a Paper `Menu` around the button (see "Headers" in `app/(teacher)/CLAUDE.md`).
 - **One component per job** (`src/components/common` unless noted):
   `HomeworkCard` (`components/homework`) for every homework shown in a list,
   teacher or parent, so the layout and the Quran book icon sit in the same

@@ -365,7 +365,8 @@ export default function AddStudentScreen() {
     );
   }
 
-  const childRows = (list: FoundChild[]) =>
+  // `greyInClass`: someone already in this class can't be picked.
+  const childRows = (list: FoundChild[], greyInClass = false) =>
     list.map((child) => (
       <PickRow
         key={child.studentId}
@@ -373,6 +374,7 @@ export default function AddStudentScreen() {
         title={`${child.firstName} ${child.lastName}`}
         detail={child.inClass ? 'Already in this class' : undefined}
         selected={selectedStudentId === child.studentId}
+        disabled={greyInClass && child.inClass}
         onPress={() => setSelectedStudentId(child.studentId)}
       />
     ));
@@ -380,6 +382,7 @@ export default function AddStudentScreen() {
   // Step 2: Select existing or add new
   if (step === 'select-or-add') {
     const selected = children.find((c) => c.studentId === selectedStudentId);
+    const allInClass = children.every((c) => c.inClass);
     return (
       <SafeAreaView style={styles.container} edges={[]}>
         {header}
@@ -388,28 +391,32 @@ export default function AddStudentScreen() {
             Existing Children Found
           </Text>
           <Text variant={typography.body} style={styles.stepDescription}>
-            We found {children.length} child{children.length > 1 ? 'ren' : ''} linked to {parentEmail}.
-            Select one to add to this class, or add a new child.
+            We found {children.length} child{children.length > 1 ? 'ren' : ''} linked to {parentEmail}.{' '}
+            {allInClass
+              ? `${children.length > 1 ? "They're" : `${children[0].firstName} is`} already in this class, but you can add a new child.`
+              : 'Select one to add to this class, or add a new child.'}
           </Text>
 
           <View style={styles.edgeToEdge}>
             <Rows>
-              {childRows(children)}
-              <View style={styles.addNew}>
-                <AddRow label="Add a New Child" onPress={() => setStep('add-student')} />
-              </View>
+              {childRows(children, true)}
+              {!allInClass && (
+                <View style={styles.addNew}>
+                  <AddRow label="Add a New Child" onPress={() => setStep('add-student')} />
+                </View>
+              )}
             </Rows>
           </View>
         </ScrollView>
 
         <SheetFooter>
-          <Button
-            onPress={() => enroll(selected, parentEmail)}
-            loading={loading}
-            disabled={loading || !selected || selected.inClass}
-          >
-            Add Selected Student
-          </Button>
+          {allInClass ? (
+            <Button onPress={() => setStep('add-student')}>Add a New Child</Button>
+          ) : (
+            <Button onPress={() => enroll(selected, parentEmail)} loading={loading} disabled={loading || !selected}>
+              Add Selected Student
+            </Button>
+          )}
         </SheetFooter>
 
         <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />

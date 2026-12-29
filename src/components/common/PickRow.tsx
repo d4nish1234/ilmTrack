@@ -12,6 +12,8 @@ interface PickRowProps {
   /** 'one' shows a circle, 'many' a tick box, 'open' a ">" at the right. */
   pick: 'one' | 'many' | 'open';
   selected?: boolean;
+  /** Can't be picked: greyed, with the detail saying why. */
+  disabled?: boolean;
   onPress: () => void;
 }
 
@@ -20,14 +22,15 @@ interface PickRowProps {
  * For people the detail is their email, to tell two with one name apart. The
  * whole row is the tap target.
  */
-export function PickRow({ title, detail, pick, selected = false, onPress }: PickRowProps) {
+export function PickRow({ title, detail, pick, selected = false, disabled = false, onPress }: PickRowProps) {
   const status = selected ? 'checked' : 'unchecked';
   // Someone without a name is listed by their email; don't say it twice.
   const shownDetail = detail && detail !== title ? detail : undefined;
   return (
     <Tappable
       onPress={onPress}
-      style={styles.row}
+      disabled={disabled}
+      style={[styles.row, disabled && styles.disabled]}
       accessibilityRole={pick === 'open' ? 'button' : pick === 'one' ? 'radio' : 'checkbox'}
       aria-checked={pick === 'open' ? undefined : selected}
       accessibilityLabel={shownDetail ? `${title}, ${shownDetail}` : title}
@@ -72,6 +75,9 @@ const styles = StyleSheet.create({
     minHeight: 72,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
+  },
+  disabled: {
+    opacity: 0.5,
   },
   control: {
     marginRight: spacing.sm,

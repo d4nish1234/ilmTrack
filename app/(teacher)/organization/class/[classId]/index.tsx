@@ -1,13 +1,12 @@
 import React, { useCallback, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { IconButton, Menu } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppSnackbar, PickRow, SearchList, headerButtons } from '../../../../../src/components/common';
+import { AppSnackbar, HeaderMenu, PickRow, SearchList, headerButtons } from '../../../../../src/components/common';
 import { getClass } from '../../../../../src/services/class.service';
 import { getClassRoster, type RosterStudent } from '../../../../../src/services/organization.service';
 import type { Class } from '../../../../../src/types';
-import { colors, headerButtonColor } from '../../../../../src/constants/theme';
+import { colors } from '../../../../../src/constants/theme';
 
 /**
  * One of the school's classes, for its admins: who is in it (tap someone for
@@ -18,9 +17,6 @@ export default function OrganizationClassScreen() {
   const [cls, setCls] = useState<Class | null>(null);
   const [students, setStudents] = useState<RosterStudent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [menuVisible, setMenuVisible] = useState(false);
-  // A fresh Menu each time it opens, as on the class's own page.
-  const [menuKey, setMenuKey] = useState(0);
 
   // Again on return: Edit Class may have renamed it.
   useFocusEffect(
@@ -51,33 +47,16 @@ export default function OrganizationClassScreen() {
           title: cls?.name ?? 'Class',
           ...headerButtons({
             right: () => (
-              <Menu
-                key={menuKey}
-                visible={menuVisible}
-                onDismiss={() => setMenuVisible(false)}
-                anchor={
-                  <IconButton
-                    icon="dots-vertical"
-                    accessibilityLabel="Class options"
-                    iconColor={headerButtonColor}
-                    size={24}
-                    style={styles.menuButton}
-                    onPress={() => {
-                      setMenuKey((k) => k + 1);
-                      setMenuVisible(true);
-                    }}
-                  />
-                }
-              >
-                <Menu.Item
-                  title="Edit Class"
-                  leadingIcon="pencil"
-                  onPress={() => {
-                    setMenuVisible(false);
-                    router.push(`/(teacher)/organization/class/${classId}/edit`);
-                  }}
-                />
-              </Menu>
+              <HeaderMenu
+                label="Class options"
+                items={[
+                  {
+                    title: 'Edit Class',
+                    icon: 'pencil',
+                    onPress: () => router.push(`/(teacher)/organization/class/${classId}/edit`),
+                  },
+                ]}
+              />
             ),
           }),
         }}
@@ -108,8 +87,5 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  menuButton: {
-    margin: 0,
   },
 });

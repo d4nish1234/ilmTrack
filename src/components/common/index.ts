@@ -21,6 +21,7 @@ export { PickerFieldButton, PickerSheet } from './PickerSheet';
 export { AddButton } from './AddButton';
 export { HeaderBack } from './HeaderBack';
 export { HeaderClose } from './HeaderClose';
+export { HeaderMenu } from './HeaderMenu';
 export { FormPopup } from './FormPopup';
 export { SheetFooter } from './SheetFooter';
 export { headerButtons, headerOptions, sheetOptions, shortSheetOptions } from './header';
