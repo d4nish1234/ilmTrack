@@ -1,5 +1,5 @@
 import { Student, Attendance, Homework, EVALUATION_LABELS, HomeworkEvaluation } from '../types';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { statusText } from './statusText';
 
 export interface StudentSummary {
@@ -188,6 +188,9 @@ export function generateSummaryHtml(
   );
 }
 
+/** A row's day as people read it, in the preview and the PDF: '2026-12-02' is Dec 2, 2026. */
+export const reportDay = (day: string): string => (day ? format(parseISO(day), 'MMM d, yyyy') : '');
+
 export interface AttendanceRow {
   date: string;
   student: string;
@@ -223,7 +226,7 @@ export function generateAttendanceHtml(
     .map(
       (r) => `
     <tr>
-      <td>${r.date}</td>
+      <td>${reportDay(r.date)}</td>
       <td>${r.student}</td>
       <td>${statusText(r.status)}</td>
       <td>${r.notes}</td>
@@ -294,7 +297,7 @@ export function generateHomeworkHtml(
     .map(
       (r) => `
     <tr>
-      <td>${r.date}</td>
+      <td>${reportDay(r.date)}</td>
       <td>${r.student}</td>
       <td>${r.title}</td>
       <td>${statusText(r.status)}</td>

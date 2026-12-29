@@ -21,10 +21,10 @@ import { ParentName } from '../../../../../../src/components/classes/ParentName'
 import {
   AppSnackbar,
   Button,
-  CardNote,
+  Note,
   Input,
   LoadingSpinner,
-  FormSection,
+  Section,
   SheetFooter,
   StatusLabel,
   useFinish,
@@ -211,7 +211,7 @@ export default function ParentSheet() {
         bottomOffset={96}
       >
         {parent && (
-          <FormSection>
+          <Section>
             <View style={styles.status}>
               <Text variant={typography.body} style={styles.statusLine}>
                 {signedUp
@@ -220,10 +220,10 @@ export default function ParentSheet() {
               </Text>
               <StatusLabel status={parent.inviteStatus} />
             </View>
-          </FormSection>
+          </Section>
         )}
 
-        <FormSection title="Details">
+        <Section title="Details">
           <Input
             control={control}
             name="email"
@@ -237,7 +237,7 @@ export default function ParentSheet() {
           {checked && (
             <ParentName control={control} firstName="firstName" lastName="lastName" signedUp={lookup.signedUp} />
           )}
-          <CardNote>
+          <Note>
             {!checked && !parent
               ? "We'll check if they're already here."
               : !parent
@@ -245,17 +245,17 @@ export default function ParentSheet() {
                 : signedUp
                   ? `A new email removes ${parent.firstName}'s access and invites the new address.`
                   : 'A new email cancels the old invitation and sends a new one.'}
-          </CardNote>
-        </FormSection>
+          </Note>
+        </Section>
 
         {parent && student.parents.length > 1 && (
-          <FormSection>
+          <Section>
             <View style={styles.remove}>
-              <CardNote>
+              <Note>
                 {signedUp
                   ? `If you remove ${parent.firstName}, they'll no longer see ${student.firstName}'s homework and attendance.`
                   : `Removing ${parent.firstName} cancels their invitation.`}
-              </CardNote>
+              </Note>
               <Button
                 mode="outlined"
                 onPress={confirmRemove}
@@ -267,7 +267,7 @@ export default function ParentSheet() {
                 Remove Parent
               </Button>
             </View>
-          </FormSection>
+          </Section>
         )}
       </KeyboardAwareScrollView>
 

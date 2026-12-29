@@ -218,18 +218,28 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   the Classes tab (attendance, homework, evaluate), a homework or attendance
   record with its ⋮ menu. One card per item, on a grey page
   (`colors.surface`), with a thin border, never a shadow (`StudentRow`,
-  `HomeworkCard`, Paper's `Card mode="outlined"`).
+  `HomeworkCard`, Paper's `Card mode="outlined"`). A parent's Homework tab uses
+  the same cards.
+- **The line between items is `Rows`' job, on every list:** between two items
+  only, never above the first or below the last, so no line under a section's
+  title either. Rows never draw their own. In a `FlatList`:
+  `ItemSeparatorComponent={Divider}`. No lines between sections: their titles
+  are enough.
 - **A long list to pick from** (people, classes, students): `SearchList`, not
   cards. See below.
-- **A form, or a page about one thing** (add, edit, student details, class and
-  timekeeping reports): a full white page (`colors.background`), no cards.
-  Sections are `FormSection`s; rows are `CardRow`, `CardAddRow`, `CardNote`. A
-  row that opens something, or has one button such as Evaluate, is still a row.
-- `SectionCard` (several rows in one card) is left only on the parent's Home
-  and Help & Support. Don't use it on a new screen.
+- **Everything else** (forms, student details, reports, a parent's Home, Help):
+  a full white page (`colors.background`), no cards. `Section`s, holding fields
+  or `Rows` of `Row` and `AddRow`, with a `Note` to explain. A row that opens
+  something, or has one button such as Evaluate, is still a row.
+- **One homework looks the same everywhere:** `HomeworkCard`; `plain` gives the
+  same layout as a row, on student details and a parent's Home.
+- **A report's preview** is `ReportPreview`: the blue header with the report's
+  title, the class or school under it, and the X; the dates below.
+- **A tab always opens on its first screen** (`popToTopOnBlur` in both tab
+  layouts), so nothing should count on a tab keeping its place.
 - **Settings and the timekeeping screens** keep their plain edge-to-edge rows
   on white, by choice; don't card them.
-- **Every section title is `SectionHeading`** (`FormSection` uses it; `inset`
+- **Every section title is `SectionHeading`** (`Section` uses it; `inset`
   above edge-to-edge rows). Something permanent goes in `DangerZone`, last.
 - No `edges={['bottom']}` on a tab's screen: the tab bar or `SheetFooter`
   already takes that space, and it leaves an empty strip above the bar.
@@ -240,7 +250,7 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
 - **Dates for a report or export** are From and To (`DateField`), with no quick
   choices such as "Last month": kept simple on purpose.
 
-`tests/theme.test.ts` checks the titles and the forms.
+`tests/theme.test.ts` checks the titles and the lines between items.
 
 ### Long lists to pick from
 Whenever a screen can hold a lot of things and the point is to pick one (or
@@ -255,11 +265,11 @@ them. Choose People is the model.
   teacher, a person's email). Words match in any order (`utils/search.ts`).
 - Used by Choose People, Class Owner, and the organization's Classes and a
   class's students. The Classes tab isn't one: its cards have buttons of their
-  own. A short list on a page about one thing is a `FormSection`.
+  own. A short list on a plain page is a `Section`.
 
 ## Skeletons
 Rows whose data comes from a Cloud Function can wait a second or more, so hold
-their place with grey bars rather than a blank or a spinner: `CardRow` with a
+their place with grey bars rather than a blank or a spinner: `Row` with a
 null `title` (and `detail`), a `SearchList` with `items` null, or `Skeleton` for anything
 else. Keep "not loaded" (null) apart from "none" (an empty list), so a screen
 never says "No homework yet" while it's still loading.

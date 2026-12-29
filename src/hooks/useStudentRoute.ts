@@ -13,5 +13,5 @@ export function useStudentRoute() {
   const segments = useSegments() as string[];
   const [asOrgAdmin] = useState(segments.includes('organization'));
   const classPath = `/(teacher)/${asOrgAdmin ? 'organization/class' : 'classes'}/${classId}` as const;
-  return { classId, studentId, asOrgAdmin, classPath, studentPath: `${classPath}/students/${studentId}` as const };
+  return { classId, studentId, asOrgAdmin, studentPath: `${classPath}/students/${studentId}` as const };
 }

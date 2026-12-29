@@ -1,4 +1,4 @@
-import { Tabs, router, useSegments } from 'expo-router';
+import { Tabs, useSegments } from 'expo-router';
 import { SelectedClassProvider } from '../../src/contexts/SelectedClassContext';
 import { useOrganizations } from '../../src/contexts/OrganizationContext';
 import { TimeClockProvider } from '../../src/contexts/TimeClockContext';
@@ -49,6 +49,8 @@ export default function TeacherLayout() {
             tabBarActiveTintColor: colors.brand,
             tabBarInactiveTintColor: colors.textSecondary,
             headerShown: true,
+            // Leaving a tab takes it back to its first screen, so one press always lands there.
+            popToTopOnBlur: true,
             ...headerOptions,
           }}
         >
@@ -65,11 +67,6 @@ export default function TeacherLayout() {
               tabBarStyle: hideTabBar ? { display: 'none' } : undefined,
               tabBarIcon: schoolIcon,
               headerShown: false,
-            }}
-            listeners={{
-              tabPress: (e) => {
-                router.navigate('/(teacher)/classes');
-              },
             }}
           />
           <Tabs.Screen

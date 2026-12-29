@@ -57,8 +57,8 @@ export const headerOptions = {
  * this drag is on the sheet itself, so it's deliberate; a screen with unsaved
  * changes (useUnsavedChanges) still asks before it closes, because a drag
  * can't dismiss a sheet whose removal is prevented. Android has no sheet to
- * drag: a full-screen modal, closed with the X or the back button. A sheet
- * has no back arrow (it's in the same stack as the screen under it).
+ * drag: a full-screen modal, closed with the X or the phone's back button. A
+ * sheet has no back arrow on either.
  */
 export const sheetOptions = (
   Platform.OS === 'ios'
@@ -69,7 +69,7 @@ export const sheetOptions = (
         gestureEnabled: true,
         unstable_headerLeftItems: () => [],
       }
-    : { presentation: 'modal' }
+    : { presentation: 'modal', headerBackVisible: false }
 ) satisfies NativeStackNavigationOptions;
 
 /**

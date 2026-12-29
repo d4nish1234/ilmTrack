@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Divider, IconButton, Text } from 'react-native-paper';
+import { IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format, parseISO } from 'date-fns';
 import { useAuth } from '../../../../src/contexts/AuthContext';
@@ -16,7 +16,7 @@ import {
   subscribeToScheduleTemplates,
   subscribeToTimekeeping,
 } from '../../../../src/services/timekeeping.service';
-import { AppSnackbar, Button, LoadingSpinner } from '../../../../src/components/common';
+import { AppSnackbar, Button, LoadingSpinner, Rows } from '../../../../src/components/common';
 import type { Shift, TimeEntry, TimekeepingLocation } from '../../../../src/types';
 import {
   formatTime,
@@ -262,64 +262,64 @@ export default function TeacherWeekScreen() {
           accessibilityLabel="Next week"
         />
       </View>
-      <Divider />
 
       <ScrollView>
-        {weekDates(weekStart).map((date) => {
-          const dayRows = rows.filter((r) => r.date === date);
-          return (
-            <View key={date}>
-              <View style={styles.day}>
-                <View style={styles.dayLabel}>
-                  <Text variant={typography.h5}>{format(parseISO(date), 'EEE')}</Text>
-                  <Text variant={typography.caption} style={styles.muted}>
-                    {format(parseISO(date), 'd')}
-                  </Text>
-                </View>
-                <View style={styles.dayShifts}>
-                  {dayRows.length === 0 && (
-                    <Text variant={typography.body} style={styles.none}>
-                      —
+        <Rows>
+          {weekDates(weekStart).map((date) => {
+            const dayRows = rows.filter((r) => r.date === date);
+            return (
+              <View key={date}>
+                <View style={styles.day}>
+                  <View style={styles.dayLabel}>
+                    <Text variant={typography.h5}>{format(parseISO(date), 'EEE')}</Text>
+                    <Text variant={typography.caption} style={styles.muted}>
+                      {format(parseISO(date), 'd')}
                     </Text>
-                  )}
-                  {dayRows.map((r) => (
-                    <Pressable
-                      key={`${r.date}_${r.shiftId}`}
-                      style={[styles.shift, r.removed && styles.removedShift]}
-                      onPress={() => openShift({ shiftId: r.shiftId, date: r.date })}
-                      accessibilityRole="button"
-                    >
-                      <Text variant={typography.body} style={[styles.shiftTime, r.removed && styles.removedText]}>
-                        {formatTime(r.start)}–{formatTime(r.end)}
-                        {r.removed ? ' · removed' : ''}
+                  </View>
+                  <View style={styles.dayShifts}>
+                    {dayRows.length === 0 && (
+                      <Text variant={typography.body} style={styles.none}>
+                        —
                       </Text>
-                      {(locations.length > 1 || r.removed || !!templateOf(r.shiftId)) && (
-                        <Text variant={typography.caption} style={styles.muted} numberOfLines={1}>
-                          {[locations.length > 1 || r.removed ? r.locationName : '', templateOf(r.shiftId)]
-                            .filter(Boolean)
-                            .join(' · ')}
+                    )}
+                    {dayRows.map((r) => (
+                      <Pressable
+                        key={`${r.date}_${r.shiftId}`}
+                        style={[styles.shift, r.removed && styles.removedShift]}
+                        onPress={() => openShift({ shiftId: r.shiftId, date: r.date })}
+                        accessibilityRole="button"
+                      >
+                        <Text variant={typography.body} style={[styles.shiftTime, r.removed && styles.removedText]}>
+                          {formatTime(r.start)}–{formatTime(r.end)}
+                          {r.removed ? ' · removed' : ''}
                         </Text>
-                      )}
-                      {!!workedLabel(r) && (
-                        <Text variant={typography.caption} style={styles.worked}>
-                          {workedLabel(r)}
-                        </Text>
-                      )}
-                    </Pressable>
-                  ))}
+                        {(locations.length > 1 || r.removed || !!templateOf(r.shiftId)) && (
+                          <Text variant={typography.caption} style={styles.muted} numberOfLines={1}>
+                            {[locations.length > 1 || r.removed ? r.locationName : '', templateOf(r.shiftId)]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </Text>
+                        )}
+                        {!!workedLabel(r) && (
+                          <Text variant={typography.caption} style={styles.worked}>
+                            {workedLabel(r)}
+                          </Text>
+                        )}
+                      </Pressable>
+                    ))}
+                  </View>
+                  <IconButton
+                    icon="plus"
+                    iconColor={colors.primary}
+                    onPress={() => openShift({ date })}
+                    disabled={locations.length === 0}
+                    accessibilityLabel={`Add shift on ${format(parseISO(date), 'EEEE')}`}
+                  />
                 </View>
-                <IconButton
-                  icon="plus"
-                  iconColor={colors.primary}
-                  onPress={() => openShift({ date })}
-                  disabled={locations.length === 0}
-                  accessibilityLabel={`Add shift on ${format(parseISO(date), 'EEEE')}`}
-                />
               </View>
-              <Divider />
-            </View>
-          );
-        })}
+            );
+          })}
+        </Rows>
       </ScrollView>
 
       <View style={styles.footer}>

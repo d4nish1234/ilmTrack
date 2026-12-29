@@ -10,7 +10,7 @@ interface SkeletonProps {
 
 /**
  * A grey bar, gently pulsing, where text is still loading. For rows, use
- * CardRow with a null title: it keeps the row's height, so nothing jumps.
+ * Row with a null title: it keeps the row's height, so nothing jumps.
  */
 export function Skeleton({ width, height = 14 }: SkeletonProps) {
   return <Animated.View accessible accessibilityLabel="Loading" style={[styles.bar, { width, height }]} />;

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Divider, List, Text } from 'react-native-paper';
+import { List, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { sharePdf } from '../../../src/services/export.service';
@@ -66,7 +66,7 @@ export default function TimesheetExportScreen() {
         people: exported,
         preparedAt: format(new Date(now), 'MMM d, yyyy, h:mm a'),
       });
-      await sharePdf(pdfFileName(orgName, range), html);
+      await sharePdf(pdfFileName(orgName, range), html, undefined, { onReady: () => setBusy(false) });
     } catch (err) {
       console.error('Error exporting timesheet:', err);
       setMessage("Couldn't export the timesheet. Please try again.");
@@ -95,7 +95,6 @@ export default function TimesheetExportScreen() {
             disabled={!peopleLoaded || people.length === 0}
           />
         </List.Section>
-        <Divider />
 
         <List.Section>
           <SectionHeading title="Dates" inset />
@@ -103,7 +102,6 @@ export default function TimesheetExportScreen() {
             <DateRangeFields range={range} onChange={setRange} />
           </View>
         </List.Section>
-        <Divider />
 
         <Text variant={typography.caption} style={styles.hint}>
           A PDF with everyone&apos;s hours at the top, then each person&apos;s shifts: scheduled and worked times, and

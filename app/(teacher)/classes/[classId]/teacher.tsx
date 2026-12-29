@@ -12,10 +12,10 @@ import { emailMatches, INVALID_EMAIL } from '../../../../src/utils/email';
 import {
   AppSnackbar,
   Button,
-  CardNote,
-  CardRow,
+  Note,
+  Row,
   Input,
-  FormSection,
+  Section,
   SheetFooter,
   StatusLabel,
   useFinish,
@@ -83,7 +83,7 @@ function AddTeacher() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          <FormSection title="Teacher">
+          <Section title="Teacher">
             <Input
               control={control}
               name="email"
@@ -93,10 +93,10 @@ function AddTeacher() {
               autoCapitalize="none"
               autoComplete="email"
             />
-            <CardNote>
+            <Note>
               If they already use ilmTrack, they&apos;ll get access right away. If not, we&apos;ll email them an invitation.
-            </CardNote>
-          </FormSection>
+            </Note>
+          </Section>
         </ScrollView>
         <SheetFooter>
           <Button onPress={submit} loading={adding} disabled={adding || done || !ready}>
@@ -147,16 +147,16 @@ function CoTeacher() {
     // Wrapped like Add Teacher: a scroll view directly in a short sheet shows blank on iOS.
     <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-        <FormSection>
-          <CardRow alone title={who} detail={name ? email : undefined} right={<StatusLabel status={status} />} />
-        </FormSection>
-        <FormSection>
+        <Section>
+          <Row title={who} detail={name ? email : undefined} right={<StatusLabel status={status} />} />
+        </Section>
+        <Section>
           <View style={styles.remove}>
-            <CardNote>
+            <Note>
               {signedUp
                 ? `If you remove ${who}, they'll no longer be able to open this class or its students.`
                 : `Removing ${who} cancels their invitation.`}
-            </CardNote>
+            </Note>
             <Button
               mode="outlined"
               onPress={confirm}
@@ -168,7 +168,7 @@ function CoTeacher() {
               Remove from Class
             </Button>
           </View>
-        </FormSection>
+        </Section>
       </ScrollView>
       <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
     </SafeAreaView>

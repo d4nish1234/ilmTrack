@@ -138,6 +138,7 @@ export default function AttendanceListScreen() {
               anchor={
                 <IconButton
                   icon="dots-vertical"
+                  accessibilityLabel="More actions"
                   size={20}
                   onPress={() => openMenu(item.id)}
                 />

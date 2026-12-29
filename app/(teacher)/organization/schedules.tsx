@@ -5,7 +5,7 @@ import { List, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
 import { subscribeToScheduleTemplates, subscribeToTimekeeping } from '../../../src/services/timekeeping.service';
-import { AppSnackbar, LoadingSpinner } from '../../../src/components/common';
+import { AppSnackbar, LoadingSpinner, Rows } from '../../../src/components/common';
 import type { ScheduleTemplate, TimekeepingSettings } from '../../../src/types';
 import { hasEnded, templateDescription, templateTitle } from '../../../src/utils/scheduleTemplates';
 import { todayIn } from '../../../src/utils/timekeeping';
@@ -63,23 +63,29 @@ export default function SchedulesScreen() {
           The same shifts for many people, for a term or any dates. Changes apply to everyone&apos;s weeks straight away.
         </Text>
         <List.Section>
-          {current.map(row)}
-          {hasLocations ? (
-            <List.Item
-              title="Add Schedule"
-              titleStyle={styles.addText}
-              left={(props) => <List.Icon {...props} icon="plus" color={colors.primary} />}
-              onPress={() => router.push('/(teacher)/organization/schedule')}
-            />
-          ) : (
+          <Rows>
+            {current.map(row)}
+            {hasLocations && (
+              <List.Item
+                title="Add Schedule"
+                titleStyle={styles.addText}
+                left={(props) => <List.Icon {...props} icon="plus" color={colors.primary} />}
+                onPress={() => router.push('/(teacher)/organization/schedule')}
+              />
+            )}
+            {ended.length > 0 && (
+              <List.Accordion
+                title={`Ended · ${ended.length}`}
+                left={(props) => <List.Icon {...props} icon="calendar-check" />}
+              >
+                <Rows>{ended.map(row)}</Rows>
+              </List.Accordion>
+            )}
+          </Rows>
+          {!hasLocations && (
             <Text variant={typography.body} style={styles.intro}>
               Add a location first, in Timekeeping Settings.
             </Text>
-          )}
-          {ended.length > 0 && (
-            <List.Accordion title={`Ended · ${ended.length}`} left={(props) => <List.Icon {...props} icon="calendar-check" />}>
-              {ended.map(row)}
-            </List.Accordion>
           )}
         </List.Section>
       </ScrollView>

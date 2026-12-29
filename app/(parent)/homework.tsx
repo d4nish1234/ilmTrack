@@ -25,6 +25,7 @@ export default function ParentHomeworkScreen() {
         right: () => (
           <IconButton
             icon="refresh"
+            accessibilityLabel="Refresh"
             iconColor={headerButtonColor}
             size={24}
             onPress={refresh}

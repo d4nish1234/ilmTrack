@@ -280,6 +280,7 @@ export default function ClassesScreen() {
             right: () => (
               <IconButton
                 icon="refresh"
+                accessibilityLabel="Refresh"
                 iconColor={headerButtonColor}
                 size={24}
                 onPress={handleRefresh}
@@ -303,6 +304,7 @@ export default function ClassesScreen() {
             anchor={
               <IconButton
                 icon="dots-vertical"
+                accessibilityLabel="Class options"
                 size={24}
                 onPress={openMenu}
                 style={styles.menuButton}

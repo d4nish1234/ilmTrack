@@ -16,8 +16,8 @@ interface SectionHeadingProps {
 }
 
 /**
- * The title of a section, the same on every screen: inside a card
- * (SectionCard), on a form (FormSection), or above plain rows. Never Paper's
+ * The title of a section, the same on every screen: in a Section, or above
+ * plain rows. Never Paper's
  * List.Subheader or Card.Title, or a Text of your own.
  */
 export function SectionHeading({ title, action, danger, inset, style }: SectionHeadingProps) {

@@ -8,7 +8,7 @@ import { getRecentPendingHomeworkAsTeacher, updateHomework } from '../../service
 import { getStudent } from '../../services/student.service';
 import { logEvent } from '../../services/event.service';
 import { AppSnackbar, Button, Tappable, SheetFooter } from '../common';
-import { HomeworkCard } from './HomeworkCard';
+import { HomeworkCard, starLabel } from './HomeworkCard';
 import type { Homework, HomeworkEvaluation, HomeworkStatus, Student } from '../../types';
 import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../constants/theme';
 
@@ -117,6 +117,7 @@ export function EvaluateHomeworkForm({ classId, studentId, onDone }: EvaluateHom
             key={star}
             onPress={() => handleStarPress(homeworkId, star as HomeworkEvaluation)}
             style={styles.starButton}
+            {...starLabel(star as HomeworkEvaluation, currentRating)}
           >
             <IconButton
               icon={star <= currentRating ? 'star' : 'star-outline'}

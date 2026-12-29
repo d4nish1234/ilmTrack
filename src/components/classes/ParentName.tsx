@@ -1,6 +1,6 @@
 import React from 'react';
 import { useWatch, type Control, type FieldValues, type Path } from 'react-hook-form';
-import { CardFixedName, Input } from '../common';
+import { FixedName, Input } from '../common';
 
 interface ParentNameProps<T extends FieldValues> {
   control: Control<T>;
@@ -13,7 +13,7 @@ interface ParentNameProps<T extends FieldValues> {
 export function ParentName<T extends FieldValues>({ control, firstName, lastName, signedUp }: ParentNameProps<T>) {
   const first = useWatch({ control, name: firstName });
   const last = useWatch({ control, name: lastName });
-  if (signedUp) return <CardFixedName firstName={first ?? ''} lastName={last ?? ''} />;
+  if (signedUp) return <FixedName firstName={first ?? ''} lastName={last ?? ''} />;
   return (
     <>
       <Input control={control} name={firstName} label="First Name *" autoCapitalize="words" />

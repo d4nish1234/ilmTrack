@@ -1,6 +1,6 @@
 import React, { ReactNode } from 'react';
 import { Linking, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { Card, IconButton, Text } from 'react-native-paper';
+import { Card, Icon, IconButton, Text } from 'react-native-paper';
 import * as WebBrowser from 'expo-web-browser';
 import { format } from 'date-fns';
 import type { Homework, HomeworkEvaluation } from '../../types';
@@ -18,15 +18,20 @@ interface HomeworkCardProps {
   menu?: ReactNode;
   /** The status chip. Off where every item is still pending (Evaluate). */
   showStatus?: boolean;
-  /** Description, due date, notes and the evaluation. Off in short "recent" lists. */
+  /** Description, due date, notes and the evaluation. Off in short "recent" lists, which show the stars alone. */
   showDetails?: boolean;
+  /** The same layout without the card: a row in Rows, on a plain page. */
+  plain?: boolean;
+  /** At the right of the status chip: Evaluate. */
+  action?: ReactNode;
   style?: StyleProp<ViewStyle>;
   /** Anything below, such as Evaluate's stars and buttons. */
   children?: ReactNode;
 }
 
 /**
- * One homework, laid out the same on every screen that lists homework:
+ * One homework, laid out the same on every screen that lists homework (a card
+ * in a history, `plain` on student details and a parent's Home):
  * title and date on the left, the Quran book (Quran Mode homework only) then
  * the ⋮ menu on the right, and the status chip underneath. Change the layout
  * here, not in a screen, so teachers always find the book in the same place.
@@ -37,6 +42,8 @@ export function HomeworkCard({
   menu,
   showStatus = true,
   showDetails = true,
+  plain = false,
+  action,
   style,
   children,
 }: HomeworkCardProps) {
@@ -62,7 +69,7 @@ export function HomeworkCard({
         <Text variant={typography.body}>{homework.description}</Text>
       ) : null}
 
-      {showStatus || (showDetails && homework.dueDate) ? (
+      {showStatus || action || (showDetails && homework.dueDate) ? (
         <View style={styles.statusRow}>
           {showStatus && <StatusLabel status={homework.status} />}
           {showDetails && homework.dueDate && (
@@ -70,6 +77,8 @@ export function HomeworkCard({
               Due: {format(homework.dueDate.toDate(), 'MMM d, yyyy')}
             </Text>
           )}
+          {!showDetails && homework.evaluation && <SmallStars rating={homework.evaluation} />}
+          {action && <View style={styles.action}>{action}</View>}
         </View>
       ) : null}
 
@@ -94,6 +103,7 @@ export function HomeworkCard({
     </>
   );
 
+  if (plain) return <View style={[styles.content, styles.plain, style]}>{body}</View>;
   return (
     <Card mode="outlined" style={[styles.card, style]}>
       <Card.Content style={styles.content}>{body}</Card.Content>
@@ -147,6 +157,29 @@ export function QuranLinkButton({ title }: { title: string }) {
   );
 }
 
+/** What a screen reader says for one star to tap: "4 out of 5 stars, Great Work". */
+export const starLabel = (star: HomeworkEvaluation, rating: number | null | undefined) => ({
+  accessibilityRole: 'radio' as const,
+  accessibilityLabel: `${star} out of 5 stars, ${EVALUATION_LABELS[star]}`,
+  'aria-checked': star === rating,
+});
+
+/** The stars beside the status chip, where there's no room for their label. */
+function SmallStars({ rating }: { rating: HomeworkEvaluation }) {
+  return (
+    <View style={styles.stars} accessible accessibilityLabel={`${rating} out of 5 stars, ${EVALUATION_LABELS[rating]}`}>
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Icon
+          key={star}
+          source={star <= rating ? 'star' : 'star-outline'}
+          color={star <= rating ? colors.star : colors.disabled}
+          size={20}
+        />
+      ))}
+    </View>
+  );
+}
+
 /** A given evaluation: five small stars and the friendly label. */
 function EvaluationStars({ rating }: { rating: HomeworkEvaluation }) {
   return (
@@ -179,6 +212,12 @@ const styles = StyleSheet.create({
   },
   content: {
     gap: spacing.md,
+  },
+  plain: {
+    paddingVertical: spacing.md,
+  },
+  action: {
+    marginLeft: 'auto',
   },
   top: {
     flexDirection: 'row',

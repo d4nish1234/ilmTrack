@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
-import { Card, Divider, Text, TextInput } from 'react-native-paper';
+import { Card, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { format, parseISO } from 'date-fns';
-import { Button, LoadingSpinner, SheetFooter } from '../common';
+import { Button, LoadingSpinner, Rows, SectionHeading, SheetFooter } from '../common';
 import { useTimeClock, type ActionResult } from '../../contexts/TimeClockContext';
 import {
   NEEDS_SETTINGS,
@@ -164,17 +164,12 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
           </Card>
         )}
 
-        {shifts.length > 0 && (
-          <Text variant={typography.h4} style={styles.weekTitle}>
-            This week
-          </Text>
-        )}
-        {shifts.map((s, i) => (
-          <View key={s.entryId}>
-            {i > 0 && <Divider />}
-            <WeekRow shift={s} now={now} showOrg={showOrgs} />
-          </View>
-        ))}
+        {shifts.length > 0 && <SectionHeading title="This Week" style={styles.weekTitle} />}
+        <Rows>
+          {shifts.map((s) => (
+            <WeekRow key={s.entryId} shift={s} now={now} showOrg={showOrgs} />
+          ))}
+        </Rows>
 
         <Button mode="text" icon="history" onPress={() => setShowHistory(true)} style={styles.historyButton}>
           Past Weeks
@@ -511,8 +506,6 @@ const styles = StyleSheet.create({
   },
 
   weekTitle: {
-    fontWeight: fontWeight.semibold,
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
+    marginTop: spacing.lg,
   },
 });

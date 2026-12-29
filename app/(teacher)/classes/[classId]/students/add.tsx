@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { BackHandler, StyleSheet, View, Keyboard, ScrollView } from 'react-native';
-import { Text, Divider, IconButton, Card, RadioButton } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -15,19 +15,20 @@ import { useParentLookup } from '../../../../../src/hooks/useParentLookup';
 import {
   AppSnackbar,
   Button,
-  CardAddRow,
-  CardNote,
+  AddRow,
+  Note,
   HeaderBack,
   HelpLink,
   Input,
-  FormSection,
-  Tappable,
+  PickRow,
+  Rows,
+  Section,
   SheetFooter,
   headerButtons,
   useFinish,
   useUnsavedChanges,
 } from '../../../../../src/components/common';
-import { colors, fontWeight, radius, spacing, typography } from '../../../../../src/constants/theme';
+import { colors, fontWeight, spacing, typography } from '../../../../../src/constants/theme';
 import { logEvent } from '../../../../../src/services/event.service';
 
 // Step 1: Email lookup schema
@@ -321,7 +322,7 @@ export default function AddStudentScreen() {
               Enter a parent&apos;s email to check if their child is already here.
             </Text>
 
-            <FormSection title="Parent">
+            <Section title="Parent">
               <Input
                 control={emailForm.control}
                 name="email"
@@ -332,7 +333,7 @@ export default function AddStudentScreen() {
                 autoComplete="email"
                 autoFocus
               />
-            </FormSection>
+            </Section>
 
             <HelpLink
               label="Adding many students at once?"
@@ -364,40 +365,17 @@ export default function AddStudentScreen() {
     );
   }
 
-  const childCards = (list: FoundChild[]) => (
-    <View accessibilityRole="radiogroup">
-      {list.map((child) => (
-        <Tappable
-          key={child.studentId}
-          onPress={() => setSelectedStudentId(child.studentId)}
-          accessibilityRole="radio"
-          aria-checked={selectedStudentId === child.studentId}
-        >
-          <Card style={[styles.studentCard, selectedStudentId === child.studentId && styles.studentCardSelected]}>
-            <Card.Content style={styles.studentCardContent}>
-              {/* The Android look on both, as in PickRow: the iOS one shows nothing until it's picked. */}
-              <View pointerEvents="none">
-                <RadioButton.Android
-                  value={child.studentId}
-                  status={selectedStudentId === child.studentId ? 'checked' : 'unchecked'}
-                />
-              </View>
-              <View style={styles.studentInfo}>
-                <Text variant={typography.h4}>
-                  {child.firstName} {child.lastName}
-                </Text>
-                {child.inClass && (
-                  <Text variant={typography.caption} style={styles.alreadyInClass}>
-                    Already in this class
-                  </Text>
-                )}
-              </View>
-            </Card.Content>
-          </Card>
-        </Tappable>
-      ))}
-    </View>
-  );
+  const childRows = (list: FoundChild[]) =>
+    list.map((child) => (
+      <PickRow
+        key={child.studentId}
+        pick="one"
+        title={`${child.firstName} ${child.lastName}`}
+        detail={child.inClass ? 'Already in this class' : undefined}
+        selected={selectedStudentId === child.studentId}
+        onPress={() => setSelectedStudentId(child.studentId)}
+      />
+    ));
 
   // Step 2: Select existing or add new
   if (step === 'select-or-add') {
@@ -414,19 +392,14 @@ export default function AddStudentScreen() {
             Select one to add to this class, or add a new child.
           </Text>
 
-          {childCards(children)}
-
-          <Divider style={styles.divider} />
-
-          <Tappable
-            style={styles.addNewOption}
-            onPress={() => setStep('add-student')}
-          >
-            <IconButton icon="plus" size={24} />
-            <Text variant={typography.h4} style={styles.addNewText}>
-              Add a new child for this parent
-            </Text>
-          </Tappable>
+          <View style={styles.edgeToEdge}>
+            <Rows>
+              {childRows(children)}
+              <View style={styles.addNew}>
+                <AddRow label="Add a New Child" onPress={() => setStep('add-student')} />
+              </View>
+            </Rows>
+          </View>
         </ScrollView>
 
         <SheetFooter>
@@ -460,7 +433,9 @@ export default function AddStudentScreen() {
             child and not two.
           </Text>
 
-          {childCards(similar)}
+          <View style={styles.edgeToEdge} accessibilityRole="radiogroup">
+            <Rows>{childRows(similar)}</Rows>
+          </View>
         </ScrollView>
 
         <SheetFooter>
@@ -493,7 +468,7 @@ export default function AddStudentScreen() {
         // Keeps the field being typed in above the pinned button.
         bottomOffset={96}
       >
-        <FormSection title="Student">
+        <Section title="Student">
           <Input
             control={studentForm.control}
             name="firstName"
@@ -502,10 +477,10 @@ export default function AddStudentScreen() {
             autoFocus
           />
           <Input control={studentForm.control} name="lastName" label="Last Name *" autoCapitalize="words" />
-        </FormSection>
+        </Section>
 
         {fields.map((field, index) => (
-          <FormSection
+          <Section
             key={field.id}
             title={fields.length > 1 ? `Parent ${index + 1}` : 'Parent'}
             // The first parent is the one looked up.
@@ -530,16 +505,16 @@ export default function AddStudentScreen() {
                   lastName={`parents.${index}.lastName`}
                   signedUp={lookups[index].signedUp}
                 />
-                <CardNote>
+                <Note>
                   They&apos;ll get an email inviting them to see {studentFirst?.trim() || 'their child'}&apos;s homework
                   and attendance.
-                </CardNote>
+                </Note>
               </>
             ) : (
-              <CardNote>We&apos;ll check if they&apos;re already here.</CardNote>
+              <Note>We&apos;ll check if they&apos;re already here.</Note>
             )}
-            {fields.length < 2 && <CardAddRow label="Add Parent" onPress={addParent} />}
-          </FormSection>
+            {fields.length < 2 && <AddRow label="Add Parent" onPress={addParent} />}
+          </Section>
         ))}
       </KeyboardAwareScrollView>
 
@@ -598,41 +573,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
     lineHeight: 22,
   },
-  divider: {
-    marginVertical: 20,
+  // PickRows have the page's own margin inside them.
+  edgeToEdge: {
+    marginHorizontal: -spacing.lg,
   },
-  studentCard: {
-    marginBottom: spacing.md,
-    backgroundColor: colors.card,
-  },
-  studentCardSelected: {
-    borderColor: colors.primary,
-    borderWidth: 2,
-  },
-  studentCardContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  studentInfo: {
-    flex: 1,
-    marginLeft: spacing.sm,
-  },
-  alreadyInClass: {
-    color: colors.danger,
-    marginTop: 2,
-  },
-  addNewOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.md,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderStyle: 'dashed',
-  },
-  addNewText: {
-    color: colors.primary,
-    flex: 1,
+  addNew: {
+    paddingHorizontal: spacing.lg,
   },
 });

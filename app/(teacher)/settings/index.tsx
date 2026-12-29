@@ -4,7 +4,7 @@ import { useOrganizations } from '../../../src/contexts/OrganizationContext';
 import { useClasses } from '../../../src/hooks/useClasses';
 import { getOrgTeachers } from '../../../src/services/organization.service';
 import { toPickable } from '../../../src/utils/peoplePicker';
-import { PickRow } from '../../../src/components/common';
+import { PickRow, Rows } from '../../../src/components/common';
 import type { Class, OrgTeacher } from '../../../src/types';
 import { DeleteList, DeleteNote, SettingsScreen } from '../../../src/components/settings/SettingsScreen';
 
@@ -63,16 +63,18 @@ export default function TeacherSettingsScreen() {
           {onlyAdminOf.map((org) => (
             <React.Fragment key={org.id}>
               <DeleteNote>You are the only admin of {org.name}. Who should be its admin next?</DeleteNote>
-              {others[org.id].map(toPickable).map((p) => (
-                <PickRow
-                  key={p.uid}
-                  pick="one"
-                  title={p.name}
-                  detail={p.email}
-                  selected={nextAdmins[org.id] === p.uid}
-                  onPress={() => setNextAdmins((all) => ({ ...all, [org.id]: p.uid }))}
-                />
-              ))}
+              <Rows>
+                {others[org.id].map(toPickable).map((p) => (
+                  <PickRow
+                    key={p.uid}
+                    pick="one"
+                    title={p.name}
+                    detail={p.email}
+                    selected={nextAdmins[org.id] === p.uid}
+                    onPress={() => setNextAdmins((all) => ({ ...all, [org.id]: p.uid }))}
+                  />
+                ))}
+              </Rows>
             </React.Fragment>
           ))}
           <DeleteList

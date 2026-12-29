@@ -1,12 +1,12 @@
 import React from 'react';
 import { StyleSheet, View, ScrollView, Linking, Alert, Platform } from 'react-native';
 import { Stack } from 'expo-router';
-import { Text, List, Divider } from 'react-native-paper';
+import { Text, List } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { colors, fontWeight, spacing, typography } from '../../constants/theme';
 import { SUPPORT_EMAIL } from '../../constants/contact';
-import { CardNote, CardRow, SectionCard, headerOptions } from '../common';
+import { Note, Row, Rows, Section, headerOptions } from '../common';
 
 export interface GuideStep {
   title: string;
@@ -49,7 +49,8 @@ export function HelpAndSupportScreen({ guideTitle, steps, faqs, supportText }: H
       <Stack.Screen options={{ title: 'Help & Support', headerShown: true, ...headerOptions }} />
       <SafeAreaView style={styles.container} edges={[]}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          <SectionCard title={guideTitle}>
+          <Section title={guideTitle}>
+            <Rows>
             {steps.map((step, i) => (
               <View key={step.title} style={styles.step}>
                 <Text variant={typography.h5} style={styles.stepNumber}>
@@ -65,14 +66,15 @@ export function HelpAndSupportScreen({ guideTitle, steps, faqs, supportText }: H
                 </View>
               </View>
             ))}
-          </SectionCard>
+            </Rows>
+          </Section>
 
-          <SectionCard title="Frequently Asked Questions">
+          <Section title="Frequently Asked Questions">
             <List.AccordionGroup>
-              {faqs.map((item, index) => (
-                <View key={item.question}>
-                  <Divider />
+              <Rows>
+                {faqs.map((item, index) => (
                   <List.Accordion
+                    key={item.question}
                     id={String(index)}
                     title={item.question}
                     titleNumberOfLines={2}
@@ -84,15 +86,15 @@ export function HelpAndSupportScreen({ guideTitle, steps, faqs, supportText }: H
                       </Text>
                     </View>
                   </List.Accordion>
-                </View>
-              ))}
+                ))}
+              </Rows>
             </List.AccordionGroup>
-          </SectionCard>
+          </Section>
 
-          <SectionCard title="Need More Help?">
-            <CardNote>{supportText}</CardNote>
-            <CardRow icon="email" title="Email Support" detail={SUPPORT_EMAIL} onPress={handleEmailSupport} />
-          </SectionCard>
+          <Section title="Need More Help?">
+            <Note>{supportText}</Note>
+            <Row icon="email" title="Email Support" detail={SUPPORT_EMAIL} onPress={handleEmailSupport} />
+          </Section>
         </ScrollView>
       </SafeAreaView>
     </>
@@ -104,16 +106,16 @@ const STEP_SIZE = 28;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   scrollContent: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   step: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginBottom: spacing.md,
+    paddingVertical: spacing.md,
   },
   stepNumber: {
     width: STEP_SIZE,
@@ -137,9 +139,9 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 2,
   },
-  // The question lines up with the card's title: Paper insets it by 16.
+  // The question lines up with the section's title: Paper insets it by 16.
   accordion: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.background,
     marginHorizontal: -spacing.lg,
   },
   answerContainer: {

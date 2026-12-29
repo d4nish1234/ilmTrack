@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { StyleSheet, View, FlatList, Dimensions, Modal, TouchableWithoutFeedback, KeyboardAvoidingView, Platform } from 'react-native';
 import { SearchField, Tappable } from '../common';
-import { Text } from 'react-native-paper';
+import { Divider, Text } from 'react-native-paper';
 import { QURAN_SURAHS, Surah } from '../../data/quranSurahs';
 import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../constants/theme';
 
@@ -79,7 +79,7 @@ export function SurahPickerModal({ visible, onDismiss, onSelect }: SurahPickerMo
                 renderItem={renderItem}
                 style={styles.list}
                 keyboardShouldPersistTaps="handled"
-                ItemSeparatorComponent={() => <View style={styles.separator} />}
+                ItemSeparatorComponent={Divider}
                 ListEmptyComponent={
                   <View style={styles.empty}>
                     <Text variant={typography.body} style={styles.emptyText}>No surahs found</Text>
@@ -156,11 +156,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xl,
     color: colors.text,
     marginLeft: spacing.sm,
-  },
-  separator: {
-    height: 1,
-    backgroundColor: colors.surface,
-    marginHorizontal: spacing.lg,
   },
   empty: {
     padding: 32,

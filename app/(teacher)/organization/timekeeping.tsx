@@ -13,7 +13,7 @@ import {
   subscribeToOrgWeekEntries,
   subscribeToTimekeeping,
 } from '../../../src/services/timekeeping.service';
-import { AppSnackbar, Button, HelpLink, LoadingSpinner, SectionHeading, SegmentedToggle, headerButtons } from '../../../src/components/common';
+import { AppSnackbar, Button, HelpLink, LoadingSpinner, Rows, SectionHeading, SegmentedToggle, headerButtons } from '../../../src/components/common';
 import { hasSeenHelp } from '../../../src/utils/storage';
 import { logEvent } from '../../../src/services/event.service';
 import { WeekGrid, WeekGridHeader, useGridColumn } from '../../../src/components/timekeeping/WeekGrid';
@@ -471,7 +471,7 @@ export default function TimekeepingScreen() {
             </>
           )}
           <HelpLink label="How timekeeping works" onPress={openHelp} />
-          {locations.length > 0 && <Divider />}
+          {showGrid && <Divider />}
         </View>
 
         <View>
@@ -488,20 +488,22 @@ export default function TimekeepingScreen() {
           ) : view === 'list' ? (
             <List.Section>
               <SectionHeading title="Worked / Scheduled" inset />
-              {teachers.map((t) => (
-                <List.Item
-                  key={t.uid}
-                  title={`${t.firstName} ${t.lastName}`}
-                  description={
-                    rowsFor(t.uid).length === 0
-                      ? 'No shifts'
-                      : `${workedOfScheduled(rowsFor(t.uid))}${onShift.some((e) => e.teacherId === t.uid) ? ' · ● on shift' : ''}`
-                  }
-                  left={(props) => <List.Icon {...props} icon="account" />}
-                  right={(props) => <List.Icon {...props} icon="chevron-right" />}
-                  onPress={() => openTeacher(t.uid)}
-                />
-              ))}
+              <Rows>
+                {teachers.map((t) => (
+                  <List.Item
+                    key={t.uid}
+                    title={`${t.firstName} ${t.lastName}`}
+                    description={
+                      rowsFor(t.uid).length === 0
+                        ? 'No shifts'
+                        : `${workedOfScheduled(rowsFor(t.uid))}${onShift.some((e) => e.teacherId === t.uid) ? ' · ● on shift' : ''}`
+                    }
+                    left={(props) => <List.Icon {...props} icon="account" />}
+                    right={(props) => <List.Icon {...props} icon="chevron-right" />}
+                    onPress={() => openTeacher(t.uid)}
+                  />
+                ))}
+              </Rows>
             </List.Section>
           ) : (
             <View style={styles.grid}>
@@ -526,27 +528,29 @@ export default function TimekeepingScreen() {
           <Dialog.Title>On shift now</Dialog.Title>
           <Dialog.ScrollArea style={styles.dialogList}>
             <ScrollView>
-              {onShift.map((e) => {
-                const since = rowsFor(e.teacherId).find((r) => r.shiftId === e.shiftId)?.workedFrom;
-                return (
-                  <List.Item
-                    key={e.id}
-                    title={nameOf(e.teacherId)}
-                    description={[
-                      e.status === 'paused' ? 'On break' : 'Working',
-                      since ? `since ${formatTime(since)}` : '',
-                      e.locationName,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    right={(props) => <List.Icon {...props} icon="chevron-right" />}
-                    onPress={() => {
-                      setOnShiftOpen(false);
-                      openTeacher(e.teacherId);
-                    }}
-                  />
-                );
-              })}
+              <Rows>
+                {onShift.map((e) => {
+                  const since = rowsFor(e.teacherId).find((r) => r.shiftId === e.shiftId)?.workedFrom;
+                  return (
+                    <List.Item
+                      key={e.id}
+                      title={nameOf(e.teacherId)}
+                      description={[
+                        e.status === 'paused' ? 'On break' : 'Working',
+                        since ? `since ${formatTime(since)}` : '',
+                        e.locationName,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                      right={(props) => <List.Icon {...props} icon="chevron-right" />}
+                      onPress={() => {
+                        setOnShiftOpen(false);
+                        openTeacher(e.teacherId);
+                      }}
+                    />
+                  );
+                })}
+              </Rows>
               {onShift.length === 0 && (
                 <Text variant={typography.body} style={styles.hint}>
                   No one is on shift now.

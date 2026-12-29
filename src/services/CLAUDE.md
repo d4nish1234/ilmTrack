@@ -18,7 +18,7 @@ Show a callable's refusal with `serverMessage(err, fallback)` (`utils/serverErro
 ## student.service.ts
 - `findChildren(classId, email)`, `enrollStudent(classId, studentId, email)`, `addStudent(classId, requestId, data, differentFrom)` — the callables in `functions/src/enrollment.ts`. `addStudent` returns `similar` (nothing saved) when it may be a child already here
 - `getQuranMode(studentId, classId, student)` / `setQuranMode(studentId, classId, on)` — per student *and* class, on the enrolment; falls back to what older builds saved on the student
-- `getStudents(classId)` / `subscribeToStudents(classId, ...)` — the class's enrolments (`enrollment.service.ts`), live per student
+- `getStudents(classId)` — the class's enrolments (`enrollment.service.ts`)
 - `getStudent(studentId)` — single doc read; `getStudentProfile(...)` — what the student screens show, through `getSchoolStudent` for an org admin
 - `updateStudentName`, `saveParent`, `removeParent` — the callables in `functions/src/students.ts`; the only way the app changes a name or a parent
 - `removeStudentFromClass(studentId, classId)` — calls `deleteStudentData`: deletes their homework + attendance in this class, and the student and parent links too when it's their only class
@@ -67,7 +67,7 @@ Org admins' writes; each is a transaction setting absolute values.
 - `subscribeToScheduleTemplates` / `saveScheduleTemplate(orgId, draft, dryRun, version)` / `deleteScheduleTemplate(orgId, id, dryRun)` — templates are read here but written only by the Cloud Functions; `version` is `{create: true}` or the `updatedAt` the editor opened. Both calls wait up to 300 s (the server's limit, not the SDK's 70 s default). Server refusals come back as `TimekeepingError` with a message to show
 
 ## export.service.ts
-`sharePdf(fileName, html, title?)` — prints to a US Letter PDF, moves it to a readable name in the cache (expo-print's own is random) and opens the share sheet.
+`sharePdf(fileName, html, title?, { landscape, onReady }?)` — prints to a US Letter PDF, moves it to a readable name in the cache (expo-print's own is random) and opens the share sheet.
 
 ## timeclock.service.ts
 The teacher's time clock. Calls the time-clock Cloud Functions; reads `timeEntries` live (`subscribeToMyEntries`, never writes). `endShift` saves the tap time in AsyncStorage when offline and `flushPendingEnd` sends it later.

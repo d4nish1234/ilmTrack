@@ -4,8 +4,8 @@ import { Text, IconButton } from 'react-native-paper';
 import { router, useNavigation } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { CardNote, CardRow, LoadingSpinner, SectionCard, StatusLabel, headerButtons } from '../../src/components/common';
-import { QuranLinkButton } from '../../src/components/homework/HomeworkCard';
+import { LoadingSpinner, Note, Row, Rows, Section, StatusLabel, headerButtons } from '../../src/components/common';
+import { HomeworkCard } from '../../src/components/homework/HomeworkCard';
 import { Student, Homework, Attendance } from '../../src/types';
 import { firestore } from '../../src/config/firebase';
 import { doc, getDoc } from 'firebase/firestore';
@@ -125,6 +125,7 @@ export default function ParentHomeScreen() {
         right: () => (
           <IconButton
             icon="refresh"
+            accessibilityLabel="Refresh"
             iconColor={headerButtonColor}
             size={24}
             onPress={onRefresh}
@@ -195,6 +196,7 @@ export default function ParentHomeScreen() {
           </View>
           <IconButton
             icon="close"
+            accessibilityLabel="Dismiss"
             size={16}
             onPress={() => setBannerDismissed(true)}
             style={styles.bannerClose}
@@ -219,6 +221,7 @@ export default function ParentHomeScreen() {
           </View>
           <IconButton
             icon="close"
+            accessibilityLabel="Dismiss"
             size={16}
             onPress={() => setBannerDismissed(true)}
             style={styles.bannerClose}
@@ -226,42 +229,44 @@ export default function ParentHomeScreen() {
         </View>
       )}
 
-      <View style={styles.cards}>
+      <View style={styles.sections}>
         {/* Deduplicated by name: a child in two classes shows once */}
-        <SectionCard title="Your Children">
-          {uniqueChildrenOf(students).map((student) => (
-            <CardRow key={student.id} title={`${student.firstName} ${student.lastName}`} />
-          ))}
-        </SectionCard>
+        <Section title="Your Children">
+          <Rows>
+            {uniqueChildrenOf(students).map((student) => (
+              <Row key={student.id} title={`${student.firstName} ${student.lastName}`} />
+            ))}
+          </Rows>
+        </Section>
 
-        <SectionCard title="Recent Homework">
-          {recentHomework.length === 0 && <CardNote>No homework assigned yet</CardNote>}
-          {recentHomework.map((hw) => (
-            <CardRow
-              key={hw.id}
-              title={hw.title}
-              detail={`${getStudentName(hw.studentId)} · ${hw.createdAt ? format(hw.createdAt.toDate(), 'MMM d, yyyy') : 'Just now'}`}
-              right={
-                <>
-                  <QuranLinkButton title={hw.title} />
-                  <StatusLabel status={hw.status} />
-                </>
-              }
-            />
-          ))}
-        </SectionCard>
+        <Section title="Recent Homework">
+          {recentHomework.length === 0 && <Note>No homework assigned yet</Note>}
+          <Rows>
+            {recentHomework.map((hw) => (
+              <HomeworkCard
+                key={hw.id}
+                plain
+                homework={hw}
+                studentName={getStudentName(hw.studentId)}
+                showDetails={false}
+              />
+            ))}
+          </Rows>
+        </Section>
 
-        <SectionCard title="Recent Attendance">
-          {recentAttendance.length === 0 && <CardNote>No attendance records yet</CardNote>}
-          {recentAttendance.map((att) => (
-            <CardRow
-              key={att.id}
-              title={att.date ? format(att.date.toDate(), 'EEEE, MMM d') : 'Today'}
-              detail={getStudentName(att.studentId)}
-              right={<StatusLabel status={att.status} />}
-            />
-          ))}
-        </SectionCard>
+        <Section title="Recent Attendance">
+          {recentAttendance.length === 0 && <Note>No attendance records yet</Note>}
+          <Rows>
+            {recentAttendance.map((att) => (
+              <Row
+                key={att.id}
+                title={att.date ? format(att.date.toDate(), 'EEEE, MMM d') : 'Today'}
+                detail={getStudentName(att.studentId)}
+                right={<StatusLabel status={att.status} />}
+              />
+            ))}
+          </Rows>
+        </Section>
       </View>
     </ScrollView>
   );
@@ -270,17 +275,15 @@ export default function ParentHomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   scrollContent: {
     flexGrow: 1,
     paddingBottom: spacing.xl,
   },
   header: {
-    padding: spacing.lg,
-    backgroundColor: colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
   },
   greeting: {
     fontWeight: fontWeight.semibold,
@@ -299,10 +302,10 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
-  cards: {
+  sections: {
     padding: spacing.lg,
     paddingBottom: 0,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   notificationBanner: {
     flexDirection: 'row',

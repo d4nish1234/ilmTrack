@@ -5,7 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { sharePdf } from '../../../src/services/export.service';
-import { AppSnackbar, CardNote, CardRow, FormSection, Tappable } from '../../../src/components/common';
+import { AppSnackbar, Note, Row, Rows, Section, Tappable } from '../../../src/components/common';
 import { ReportPreview } from '../../../src/components/reports/ReportPreview';
 import { DateRangeFields } from '../../../src/components/timekeeping/DateRangeFields';
 import { openPeoplePicker } from '../../../src/components/timekeeping/peoplePicker';
@@ -95,7 +95,9 @@ export default function TimekeepingReportsScreen() {
         report: made.report,
         preparedAt: format(new Date(made.at), 'MMM d, yyyy, h:mm a'),
       });
-      await sharePdf(pdfFileName(orgName, made.range, `${made.kind}-report`), html, 'Export report');
+      await sharePdf(pdfFileName(orgName, made.range, `${made.kind}-report`), html, 'Export report', {
+        onReady: () => setExporting(false),
+      });
     } catch (err) {
       console.error('Error exporting the report:', err);
       // Not the snackbar: it would be behind the preview.
@@ -108,12 +110,12 @@ export default function TimekeepingReportsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <FormSection title="Dates">
+        <Section title="Dates">
           <DateRangeFields range={range} onChange={setRange} />
-        </FormSection>
+        </Section>
 
-        <FormSection title="People">
-          <CardRow
+        <Section title="People">
+          <Row
             title={peopleLoaded ? peopleSummary(chosenNames) : null}
             onPress={
               people.length > 0
@@ -121,22 +123,24 @@ export default function TimekeepingReportsScreen() {
                 : undefined
             }
           />
-        </FormSection>
+        </Section>
 
-        <FormSection title="Reports">
-          <CardNote>Preview a report for these dates, then export it as a PDF.</CardNote>
-          {REPORT_KINDS.map(({ key, label, detail }) => (
-            <CardRow
-              key={key}
-              wrap
-              icon={ICONS[key]}
-              title={label}
-              detail={detail}
-              onPress={() => make(key)}
-              disabled={making || !ready || !!rangeProblem(range)}
-            />
-          ))}
-        </FormSection>
+        <Section title="Reports">
+          <Note>Preview a report for these dates, then export it as a PDF.</Note>
+          <Rows>
+            {REPORT_KINDS.map(({ key, label, detail }) => (
+              <Row
+                key={key}
+                wrap
+                icon={ICONS[key]}
+                title={label}
+                detail={detail}
+                onPress={() => make(key)}
+                disabled={making || !ready || !!rangeProblem(range)}
+              />
+            ))}
+          </Rows>
+        </Section>
 
         {making && (
           <View style={styles.making}>
@@ -154,7 +158,8 @@ export default function TimekeepingReportsScreen() {
         <ReportPreview
           visible={previewing}
           onClose={() => setPreviewing(false)}
-          title={`${orgName} - ${made.report.title}`}
+          title={made.report.title}
+          name={orgName}
           dateRange={rangeLabel(made.range)}
           onExportPdf={exportPdf}
           pdfLoading={exporting}
@@ -172,7 +177,7 @@ function ReportBody({ report }: { report: Report }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <FormSection title={report.headline ?? 'No shifts to report in these dates'}>
+      <Section title={report.headline ?? 'No shifts to report in these dates'}>
         {report.headline !== null &&
           report.breakdown.map((text) => (
             <Text key={text} variant={typography.body} style={styles.breakdown}>
@@ -180,20 +185,22 @@ function ReportBody({ report }: { report: Report }) {
             </Text>
           ))}
         {report.notes.map((note) => (
-          <CardNote key={note}>{note}</CardNote>
+          <Note key={note}>{note}</Note>
         ))}
-      </FormSection>
+      </Section>
       {report.people.length > 0 && (
-        <FormSection title="By Person">
-          {report.people.map((p) => (
-            <PersonLines
-              key={p.uid}
-              person={p}
-              open={open === p.uid}
-              onToggle={() => setOpen(open === p.uid ? null : p.uid)}
-            />
-          ))}
-        </FormSection>
+        <Section title="By Person">
+          <Rows>
+            {report.people.map((p) => (
+              <PersonLines
+                key={p.uid}
+                person={p}
+                open={open === p.uid}
+                onToggle={() => setOpen(open === p.uid ? null : p.uid)}
+              />
+            ))}
+          </Rows>
+        </Section>
       )}
     </ScrollView>
   );
@@ -252,8 +259,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     minHeight: 60,
     paddingVertical: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
   },
   personText: {
     flex: 1,

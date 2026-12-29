@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { Divider, List, Switch, Text } from 'react-native-paper';
+import { List, Switch, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
@@ -10,7 +10,7 @@ import {
   subscribeToScheduleTemplates,
   subscribeToTimekeeping,
 } from '../../../src/services/timekeeping.service';
-import { AppSnackbar, LoadingSpinner, SectionHeading } from '../../../src/components/common';
+import { AppSnackbar, LoadingSpinner, Rows, SectionHeading } from '../../../src/components/common';
 import type { ScheduleTemplate, TimekeepingSettings } from '../../../src/types';
 import { hasEnded } from '../../../src/utils/scheduleTemplates';
 import { todayIn } from '../../../src/utils/timekeeping';
@@ -102,40 +102,40 @@ export default function TimekeepingSettingsScreen() {
 
         {enabled && (
           <>
-            <Divider />
             <List.Section>
               <SectionHeading title="Locations" inset />
               <Text variant={typography.caption} style={styles.blurb}>
                 Where teachers work. They can only start a shift when they&apos;re within range of one of these, so
                 hours are recorded on site.
               </Text>
-              {locations.map((l) => (
+              <Rows>
+                {locations.map((l) => (
+                  <List.Item
+                    key={l.id}
+                    title={l.name}
+                    description={[l.address, `within ${l.radiusM} m`].filter(Boolean).join(' · ')}
+                    descriptionNumberOfLines={2}
+                    left={(props) => <List.Icon {...props} icon="map-marker" />}
+                    right={(props) => <List.Icon {...props} icon="chevron-right" />}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/(teacher)/organization/location',
+                        params: { locationId: l.id },
+                      })
+                    }
+                  />
+                ))}
                 <List.Item
-                  key={l.id}
-                  title={l.name}
-                  description={[l.address, `within ${l.radiusM} m`].filter(Boolean).join(' · ')}
-                  descriptionNumberOfLines={2}
-                  left={(props) => <List.Icon {...props} icon="map-marker" />}
-                  right={(props) => <List.Icon {...props} icon="chevron-right" />}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/(teacher)/organization/location',
-                      params: { locationId: l.id },
-                    })
-                  }
+                  title="Add Location"
+                  titleStyle={styles.addText}
+                  left={(props) => <List.Icon {...props} icon="plus" color={colors.primary} />}
+                  onPress={() => router.push('/(teacher)/organization/location')}
                 />
-              ))}
-              <List.Item
-                title="Add Location"
-                titleStyle={styles.addText}
-                left={(props) => <List.Icon {...props} icon="plus" color={colors.primary} />}
-                onPress={() => router.push('/(teacher)/organization/location')}
-              />
+              </Rows>
             </List.Section>
 
             {locations.length > 0 && (
               <>
-                <Divider />
                 <List.Section>
                   <SectionHeading title="Schedules" inset />
                   <Text variant={typography.caption} style={styles.blurb}>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Divider, IconButton, Text } from 'react-native-paper';
-import { Button, LoadingSpinner } from '../common';
+import { IconButton, Text } from 'react-native-paper';
+import { Button, LoadingSpinner, Rows } from '../common';
 import { getMyWeek, subscribeToMyEntries } from '../../services/timeclock.service';
 import { shiftViews, weekRangeLabel, weekTotals } from '../../utils/timeclock';
 import { formatDuration, shiftWeek } from '../../utils/timekeeping';
@@ -114,12 +114,11 @@ export function TimeHistory({ teacherId, orgIds, thisWeek, now, onBack }: TimeHi
             Worked {formatDuration(totals!.workedMinutes)}
             {totals!.scheduledMinutes > 0 ? ` of ${formatDuration(totals!.scheduledMinutes)}` : ''}
           </Text>
-          {views.map((s, i) => (
-            <View key={s.entryId}>
-              {i > 0 && <Divider />}
-              <WeekRow shift={s} now={now} showOrg={showOrgs} />
-            </View>
-          ))}
+          <Rows>
+            {views.map((s) => (
+              <WeekRow key={s.entryId} shift={s} now={now} showOrg={showOrgs} />
+            ))}
+          </Rows>
         </>
       )}
 

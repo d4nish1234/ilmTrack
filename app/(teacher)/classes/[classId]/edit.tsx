@@ -22,13 +22,14 @@ import {
 } from '../../../../src/services/class.service';
 import {
   Button,
-  CardAddRow,
-  CardNote,
-  CardRow,
+  AddRow,
+  Note,
+  Row,
+  Rows,
   Input,
   LoadingSpinner,
   AppSnackbar,
-  FormSection,
+  Section,
   SheetFooter,
   StatusLabel,
   headerButtons,
@@ -199,7 +200,7 @@ export default function EditClassScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
           >
-            <FormSection title="Class Details">
+            <Section title="Class Details">
               <Input
                 control={control}
                 name="name"
@@ -208,11 +209,11 @@ export default function EditClassScreen() {
                 autoCapitalize="words"
               />
               <Input control={control} name="description" label="Description (Optional)" multiline numberOfLines={3} />
-            </FormSection>
+            </Section>
 
             {isSchoolAdmin && (
-              <FormSection title="Class Owner">
-                <CardRow
+              <Section title="Class Owner">
+                <Row
                   title={
                     ownerLoading
                       ? null
@@ -221,54 +222,53 @@ export default function EditClassScreen() {
                   detail={ownerLoading ? null : nameOf(owner) ? owner?.email : undefined}
                   onPress={() => router.push(`${classPath}/choose-owner` as Href)}
                 />
-              </FormSection>
+              </Section>
             )}
 
-            <FormSection title="Teacher Access">
-              <CardNote>These teachers can manage students, homework and attendance in this class.</CardNote>
-              {(classData.admins ?? []).map((admin) => {
-                const person = teachers.find((t) => t.uid === admin.userId);
-                const name = nameOf(person);
-                // Someone invited has no name to wait for.
-                const nameLoading = !person && names === 'loading' && admin.inviteStatus === 'accepted';
-                return (
-                  <CardRow
-                    key={admin.email}
-                    title={nameLoading ? null : name || admin.email}
-                    detail={name || nameLoading ? admin.email : undefined}
-                    right={<StatusLabel status={admin.inviteStatus} />}
-                    onPress={
-                      canManageTeachers
-                        ? () =>
-                            router.push({
-                              pathname: `${classPath}/teacher`,
-                              params: { email: admin.email, name, status: admin.inviteStatus },
-                            } as Href)
-                        : undefined
-                    }
-                  />
-                );
-              })}
-              {canManageTeachers ? (
-                <CardAddRow label="Add Teacher" onPress={() => router.push(`${classPath}/teacher` as Href)} />
-              ) : (
-                !classData.admins?.length && <CardNote>No other teachers added yet</CardNote>
-              )}
-            </FormSection>
+            <Section title="Teacher Access">
+              <Note>These teachers can manage students, homework and attendance in this class.</Note>
+              <Rows>
+                {(classData.admins ?? []).map((admin) => {
+                  const person = teachers.find((t) => t.uid === admin.userId);
+                  const name = nameOf(person);
+                  // Someone invited has no name to wait for.
+                  const nameLoading = !person && names === 'loading' && admin.inviteStatus === 'accepted';
+                  return (
+                    <Row
+                      key={admin.email}
+                      title={nameLoading ? null : name || admin.email}
+                      detail={name || nameLoading ? admin.email : undefined}
+                      right={<StatusLabel status={admin.inviteStatus} />}
+                      onPress={
+                        canManageTeachers
+                          ? () =>
+                              router.push({
+                                pathname: `${classPath}/teacher`,
+                                params: { email: admin.email, name, status: admin.inviteStatus },
+                              } as Href)
+                          : undefined
+                      }
+                    />
+                  );
+                })}
+                {canManageTeachers && (
+                  <AddRow label="Add Teacher" onPress={() => router.push(`${classPath}/teacher` as Href)} />
+                )}
+              </Rows>
+              {!canManageTeachers && !classData.admins?.length && <Note>No other teachers added yet</Note>}
+            </Section>
 
             {canDelete && classId && (
               <DeleteClassSection
                 classId={classId}
                 className={classData?.name ?? 'this class'}
                 onDeleted={() => setDeleted(true)}
-                onClose={() =>
-                  inOrganization ? router.dismissTo('/(teacher)/organization/classes') : router.replace('/(teacher)/classes')
-                }
+                onClose={() => router.dismissTo(inOrganization ? '/(teacher)/organization/classes' : '/(teacher)/classes')}
                 onError={setError}
               />
             )}
             {isOwner && !canDelete && (
-              <CardNote>This class belongs to your school. Only your school&apos;s admin can delete it.</CardNote>
+              <Note>This class belongs to your school. Only your school&apos;s admin can delete it.</Note>
             )}
           </ScrollView>
 

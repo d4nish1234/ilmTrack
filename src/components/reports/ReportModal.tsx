@@ -10,6 +10,8 @@ export interface ReportColumn {
   label: string;
   width: number;
   align?: 'left' | 'center';
+  /** How the value reads on screen, where it isn't as stored. */
+  show?: (value: string) => string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -20,6 +22,7 @@ interface ReportModalProps {
   onClose: () => void;
   onExportPdf: (filteredRows: ReportRow[]) => void;
   title: string;
+  name: string;
   dateRange: string;
   columns: ReportColumn[];
   rows: ReportRow[];
@@ -35,6 +38,7 @@ export default function ReportModal({
   onClose,
   onExportPdf,
   title,
+  name,
   dateRange,
   columns,
   rows,
@@ -62,6 +66,7 @@ export default function ReportModal({
       visible={visible}
       onClose={onClose}
       title={title}
+      name={name}
       dateRange={dateRange}
       onExportPdf={() => onExportPdf(displayedRows)}
       pdfLoading={pdfLoading}
@@ -141,7 +146,7 @@ export default function ReportModal({
                           ]}
                           numberOfLines={1}
                         >
-                          {String(row[col.key] ?? '')}
+                          {col.show ? col.show(row[col.key]) : String(row[col.key] ?? '')}
                         </Text>
                       </View>
                     ))}

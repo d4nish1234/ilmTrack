@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { StyleSheet, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
-import { List, Divider, Text, Menu } from 'react-native-paper';
+import { List, Text, Menu } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
-import { LoadingSpinner } from '../../../src/components/common';
+import { LoadingSpinner, Rows } from '../../../src/components/common';
 import { colors, fontSize, fontWeight, spacing, typography } from '../../../src/constants/theme';
 
 /**
@@ -71,24 +71,24 @@ export default function OrganizationScreen() {
           header
         )}
 
-        <Divider />
-
         <List.Section>
           {/* Keep these rows in alphabetical order by title. */}
-          <List.Item
-            title="Classes"
-            description="Every class, its students and its teachers"
-            left={(props) => <List.Icon {...props} icon="google-classroom" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => router.push('/(teacher)/organization/classes')}
-          />
-          <List.Item
-            title="Timekeeping"
-            description="Shifts and hours for your teachers"
-            left={(props) => <List.Icon {...props} icon="timer-outline" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => router.push('/(teacher)/organization/timekeeping')}
-          />
+          <Rows>
+            <List.Item
+              title="Classes"
+              description="Every class, its students and its teachers"
+              left={(props) => <List.Icon {...props} icon="google-classroom" />}
+              right={(props) => <List.Icon {...props} icon="chevron-right" />}
+              onPress={() => router.push('/(teacher)/organization/classes')}
+            />
+            <List.Item
+              title="Timekeeping"
+              description="Shifts and hours for your teachers"
+              left={(props) => <List.Icon {...props} icon="timer-outline" />}
+              right={(props) => <List.Icon {...props} icon="chevron-right" />}
+              onPress={() => router.push('/(teacher)/organization/timekeeping')}
+            />
+          </Rows>
         </List.Section>
 
         {canSwitch && (

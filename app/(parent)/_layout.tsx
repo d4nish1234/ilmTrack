@@ -18,6 +18,8 @@ export default function ParentLayout() {
         tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: colors.textSecondary,
         headerShown: true,
+        // As in the teacher's tabs: one press always lands on a tab's first screen.
+        popToTopOnBlur: true,
         ...headerOptions,
       }}
     >

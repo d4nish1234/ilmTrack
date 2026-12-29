@@ -7,7 +7,7 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { Student, CreateStudentData, InviteStatus, Parent } from '../types';
-import { getStudentsInClass, subscribeToEnrolledStudents } from './enrollment.service';
+import { getStudentsInClass } from './enrollment.service';
 
 const studentsRef = collection(firestore, 'students');
 
@@ -92,28 +92,6 @@ export async function addStudent(
  */
 export async function getStudents(classId: string, _teacherId?: string): Promise<Student[]> {
   return getStudentsInClass(classId);
-}
-
-export function subscribeToStudents(
-  classId: string,
-  _teacherId: string | undefined,
-  onUpdate: (students: Student[]) => void,
-  onError: (error: Error) => void
-): () => void {
-  return subscribeToEnrolledStudents(classId, onUpdate, onError);
-}
-
-export function subscribeToStudentsAsAdmin(
-  classId: string,
-  _adminUid: string | undefined,
-  onUpdate: (students: Student[]) => void,
-  onError: (error: Error) => void
-): () => void {
-  // Identical to subscribeToStudents now. The two existed only because the
-  // old rules needed a different identity filter for an owner than for a
-  // co-teacher; derived access makes that distinction disappear. Kept as a
-  // separate export so callers do not have to change.
-  return subscribeToEnrolledStudents(classId, onUpdate, onError);
 }
 
 export async function getStudent(studentId: string): Promise<Student | null> {

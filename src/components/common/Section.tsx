@@ -4,7 +4,7 @@ import { Text } from 'react-native-paper';
 import { colors, radius, spacing, typography } from '../../constants/theme';
 import { SectionHeading } from './SectionHeading';
 
-interface FormSectionProps {
+interface SectionProps {
   title?: string;
   /** At the right of the title: "Remove". */
   action?: { label: string; onPress: () => void };
@@ -12,12 +12,11 @@ interface FormSectionProps {
 }
 
 /**
- * One section of a form, or of a page about one thing laid out like one
- * (student details, reports): a full white page (`colors.background`), not
- * cards. Its rows are CardRow, CardAddRow and CardNote. Leave a gap of
- * `spacing.lg`.
+ * One section of a plain white page (`colors.background`): a form, student
+ * details, reports, a parent's Home. Its title, then fields or Rows of Row and
+ * AddRow, with a Note to explain them. Leave a gap of `spacing.lg`.
  */
-export function FormSection({ title, action, children }: FormSectionProps) {
+export function Section({ title, action, children }: SectionProps) {
   return (
     <View>
       {title && <SectionHeading title={title} action={action} />}

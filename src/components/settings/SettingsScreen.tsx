@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { StyleSheet, View, ScrollView, Alert } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { List, Divider, Text, Avatar, TextInput, HelperText, IconButton, Switch } from 'react-native-paper';
+import { List, Text, Avatar, TextInput, HelperText, IconButton, Switch } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useAuth } from '../../contexts/AuthContext';
-import { AppSnackbar, Button, DangerZone, FormPopup, SectionHeading } from '../common';
+import { AppSnackbar, Button, DangerZone, FormPopup, Rows, SectionHeading } from '../common';
 import { firestore } from '../../config/firebase';
 import { removePushToken } from '../../services/notification.service';
 import { serverMessage } from '../../utils/serverError';
@@ -181,7 +181,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
             <Text variant={typography.h2} style={styles.name}>
               {user?.firstName} {user?.lastName}
             </Text>
-            <IconButton icon="pencil" size={18} onPress={openEditName} style={styles.editButton} />
+            <IconButton icon="pencil" accessibilityLabel="Edit name" size={18} onPress={openEditName} style={styles.editButton} />
           </View>
           <Text variant={typography.body} style={styles.email}>
             {user?.email}
@@ -190,8 +190,6 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
             {roleLabel}
           </Text>
         </View>
-
-        <Divider />
 
         <List.Section>
           <SectionHeading title="Account" inset />
@@ -203,31 +201,29 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
           />
         </List.Section>
 
-        <Divider />
-
         <List.Section>
           <SectionHeading title="App" inset />
-          <List.Item
-            title="Notifications"
-            description={notificationsEnabled ? 'Enabled' : 'Disabled'}
-            left={(props) => <List.Icon {...props} icon="bell" />}
-            right={() => (
-              <Switch
-                value={notificationsEnabled}
-                onValueChange={handleToggleNotifications}
-                disabled={togglingNotifications}
-              />
-            )}
-          />
-          <List.Item
-            title="Help & Support"
-            left={(props) => <List.Icon {...props} icon="help-circle" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => router.push(helpHref)}
-          />
+          <Rows>
+            <List.Item
+              title="Notifications"
+              description={notificationsEnabled ? 'Enabled' : 'Disabled'}
+              left={(props) => <List.Icon {...props} icon="bell" />}
+              right={() => (
+                <Switch
+                  value={notificationsEnabled}
+                  onValueChange={handleToggleNotifications}
+                  disabled={togglingNotifications}
+                />
+              )}
+            />
+            <List.Item
+              title="Help & Support"
+              left={(props) => <List.Icon {...props} icon="help-circle" />}
+              right={(props) => <List.Icon {...props} icon="chevron-right" />}
+              onPress={() => router.push(helpHref)}
+            />
+          </Rows>
         </List.Section>
-
-        <Divider />
 
         <List.Section>
           <List.Item

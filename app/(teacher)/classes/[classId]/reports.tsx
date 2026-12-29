@@ -6,13 +6,12 @@ import {
 } from 'react-native-paper';
 import { useLocalSearchParams, Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 import { getClass } from '../../../../src/services/class.service';
 import { getClassAttendanceBetween } from '../../../../src/services/attendance.service';
 import { getClassHomeworkBetween } from '../../../../src/services/homework.service';
+import { sharePdf } from '../../../../src/services/export.service';
 import { getStudentsInClass } from '../../../../src/services/enrollment.service';
-import { AppSnackbar, CardNote, CardRow, FormSection } from '../../../../src/components/common';
+import { AppSnackbar, Note, Row, Rows, Section } from '../../../../src/components/common';
 import { DateField } from '../../../../src/components/timekeeping/DateField';
 import ReportModal, { ReportColumn, ReportRow } from '../../../../src/components/reports/ReportModal';
 import { format, parseISO, startOfMonth, startOfDay, endOfDay } from 'date-fns';
@@ -29,21 +28,24 @@ import {
   generateAttendanceHtml,
   buildHomeworkRows,
   generateHomeworkHtml,
+  reportDay,
 } from '../../../../src/utils/reportUtils';
+import { statusText } from '../../../../src/utils/statusText';
+import { pdfFileName } from '../../../../src/utils/timesheetExport';
 import { colors, spacing, typography } from '../../../../src/constants/theme';
 
 const ATTENDANCE_COLUMNS: ReportColumn[] = [
-  { key: 'date', label: 'Date', width: 100, align: 'left' },
+  { key: 'date', label: 'Date', width: 100, align: 'left', show: reportDay },
   { key: 'student', label: 'Student', width: 130, align: 'left' },
-  { key: 'status', label: 'Status', width: 80 },
+  { key: 'status', label: 'Status', width: 80, show: statusText },
   { key: 'notes', label: 'Notes', width: 160, align: 'left' },
 ];
 
 const HOMEWORK_COLUMNS: ReportColumn[] = [
-  { key: 'date', label: 'Date', width: 100, align: 'left' },
+  { key: 'date', label: 'Date', width: 100, align: 'left', show: reportDay },
   { key: 'student', label: 'Student', width: 120, align: 'left' },
   { key: 'title', label: 'Title', width: 120, align: 'left' },
-  { key: 'status', label: 'Status', width: 85 },
+  { key: 'status', label: 'Status', width: 85, show: statusText },
   { key: 'evaluation', label: 'Evaluation', width: 90 },
   { key: 'description', label: 'Description', width: 150, align: 'left' },
   { key: 'notes', label: 'Notes', width: 130, align: 'left' },
@@ -77,6 +79,8 @@ export default function ReportsScreen() {
   const [reportColumns, setReportColumns] = useState<ReportColumn[]>([]);
   const [reportRows, setReportRows] = useState<ReportRow[]>([]);
   const htmlGeneratorRef = useRef<((filteredRows: ReportRow[]) => string) | null>(null);
+  // In the PDF's file name.
+  const reportKindRef = useRef('report');
 
   useEffect(() => {
     if (classId) {
@@ -114,6 +118,7 @@ export default function ReportsScreen() {
   };
 
   const openReportModal = (
+    kind: string,
     title: string,
     columns: ReportColumn[],
     rows: ReportRow[],
@@ -123,6 +128,7 @@ export default function ReportsScreen() {
     setReportColumns(columns);
     setReportRows(rows);
     htmlGeneratorRef.current = htmlGenerator;
+    reportKindRef.current = kind;
     setShowReportModal(true);
   };
 
@@ -131,22 +137,16 @@ export default function ReportsScreen() {
     setPdfLoading(true);
     try {
       const html = htmlGeneratorRef.current(filteredRows);
-      const { uri } = await Print.printToFileAsync({ html, width: 842, height: 595 });
-      // Reset loading before sharing so iOS Print→Cancel doesn't leave the button stuck
-      setPdfLoading(false);
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (isAvailable) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/pdf',
-          dialogTitle: reportTitle,
-          UTI: 'com.adobe.pdf',
-        });
-      } else {
-        await Print.printAsync({ html });
-      }
+      const range = { from: day(startDate), to: day(endDate) };
+      await sharePdf(pdfFileName(classData?.name ?? '', range, reportKindRef.current), html, 'Export report', {
+        landscape: true,
+        onReady: () => setPdfLoading(false),
+      });
     } catch (error) {
       console.error('Error exporting PDF:', error);
-      Alert.alert('Error', 'Failed to export PDF');
+      // Not the snackbar: it would be behind the preview.
+      Alert.alert("Couldn't export the report", 'Please try again.');
+    } finally {
       setPdfLoading(false);
     }
   };
@@ -161,7 +161,8 @@ export default function ReportsScreen() {
       const className = classData?.name || 'Class';
 
       openReportModal(
-        `${className} - Attendance Report`,
+        'attendance-report',
+        'Attendance Report',
         ATTENDANCE_COLUMNS,
         rows,
         (filtered) => generateAttendanceHtml(filtered, className, startDate, endDate)
@@ -184,7 +185,8 @@ export default function ReportsScreen() {
       const className = classData?.name || 'Class';
 
       openReportModal(
-        `${className} - Homework Report`,
+        'homework-report',
+        'Homework Report',
         HOMEWORK_COLUMNS,
         rows,
         (filtered) => generateHomeworkHtml(filtered, className, startDate, endDate)
@@ -210,7 +212,8 @@ export default function ReportsScreen() {
       const className = classData?.name || 'Class';
 
       openReportModal(
-        `${className} - Class Summary`,
+        'class-summary',
+        'Class Summary',
         SUMMARY_COLUMNS,
         summaries,
         (filtered) => {
@@ -240,7 +243,7 @@ export default function ReportsScreen() {
       />
       <SafeAreaView style={styles.container} edges={[]}>
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.scrollContent}>
-          <FormSection title="Dates">
+          <Section title="Dates">
             <View style={styles.dateRow}>
               <Text variant={typography.bodyLarge}>From</Text>
               <DateField value={day(startDate)} onChange={setStart} />
@@ -249,35 +252,37 @@ export default function ReportsScreen() {
               <Text variant={typography.bodyLarge}>To</Text>
               <DateField value={day(endDate)} onChange={(v) => setEndDate(parseISO(v))} minimumDate={day(startDate)} />
             </View>
-          </FormSection>
+          </Section>
 
-          <FormSection title="Reports">
-            <CardNote>Preview a report for these dates, then export it as a PDF.</CardNote>
-            <CardRow
-              wrap
-              icon="calendar-check"
-              title="Attendance Report"
-              detail="Every attendance record"
-              onPress={handleAttendanceReport}
-              disabled={exporting}
-            />
-            <CardRow
-              wrap
-              icon="book-open-variant"
-              title="Homework Report"
-              detail="Every homework, with evaluations"
-              onPress={handleHomeworkReport}
-              disabled={exporting}
-            />
-            <CardRow
-              wrap
-              icon="clipboard-text-outline"
-              title="Class Summary"
-              detail="Per student: stars, attendance, homework"
-              onPress={handleSummaryReport}
-              disabled={exporting}
-            />
-          </FormSection>
+          <Section title="Reports">
+            <Note>Preview a report for these dates, then export it as a PDF.</Note>
+            <Rows>
+              <Row
+                wrap
+                icon="calendar-check"
+                title="Attendance Report"
+                detail="Every attendance record"
+                onPress={handleAttendanceReport}
+                disabled={exporting}
+              />
+              <Row
+                wrap
+                icon="book-open-variant"
+                title="Homework Report"
+                detail="Every homework, with evaluations"
+                onPress={handleHomeworkReport}
+                disabled={exporting}
+              />
+              <Row
+                wrap
+                icon="clipboard-text-outline"
+                title="Class Summary"
+                detail="Per student: stars, attendance, homework"
+                onPress={handleSummaryReport}
+                disabled={exporting}
+              />
+            </Rows>
+          </Section>
 
           {exporting && (
             <View style={styles.loadingContainer}>
@@ -297,6 +302,7 @@ export default function ReportsScreen() {
         onClose={() => setShowReportModal(false)}
         onExportPdf={handleExportPdf}
         title={reportTitle}
+        name={classData?.name || 'Class'}
         dateRange={dateRangeLabel}
         columns={reportColumns}
         rows={reportRows}

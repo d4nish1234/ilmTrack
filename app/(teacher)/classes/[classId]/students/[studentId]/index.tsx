@@ -10,16 +10,17 @@ import { useAuth } from '../../../../../../src/contexts/AuthContext';
 import { useStudentRoute } from '../../../../../../src/hooks/useStudentRoute';
 import {
   Button,
-  CardNote,
-  CardRow,
-  FormSection,
+  Note,
+  Row,
+  Rows,
+  Section,
   PlainLabel,
   Skeleton,
   StatusLabel,
   headerButtons,
 } from '../../../../../../src/components/common';
-import { QuranLinkButton } from '../../../../../../src/components/homework/HomeworkCard';
-import { EVALUATION_LABELS, type Attendance, type Homework } from '../../../../../../src/types';
+import { HomeworkCard } from '../../../../../../src/components/homework/HomeworkCard';
+import type { Attendance, Homework } from '../../../../../../src/types';
 import { statusText } from '../../../../../../src/utils/statusText';
 import {
   colors,
@@ -179,75 +180,76 @@ function StudentDetails() {
         )}
 
         {(student ? student.classes : asOrgAdmin) && (
-          <FormSection title="Classes">
-            {!student && <CardRow title={null} detail={null} />}
-            {student?.classes?.map((cls) => (
-              <CardRow
-                key={cls.id}
-                title={cls.name}
-                detail={cls.teacherName}
-                right={cls.id === classId ? <PlainLabel>Viewing</PlainLabel> : undefined}
-                onPress={cls.id === classId ? undefined : () => router.setParams({ classId: cls.id })}
-              />
-            ))}
-          </FormSection>
+          <Section title="Classes">
+            {!student && <Row title={null} detail={null} />}
+            <Rows>
+              {student?.classes?.map((cls) => (
+                <Row
+                  key={cls.id}
+                  title={cls.name}
+                  detail={cls.teacherName}
+                  right={cls.id === classId ? <PlainLabel>Viewing</PlainLabel> : undefined}
+                  onPress={cls.id === classId ? undefined : () => router.setParams({ classId: cls.id })}
+                />
+              ))}
+            </Rows>
+          </Section>
         )}
 
-        <FormSection
+        <Section
           title="Homework"
           action={homework?.length ? { label: 'View All', onPress: () => router.push(`${studentPath}/homework`) } : undefined}
         >
           {!homework &&
             (recordsFailed ? (
-              <CardNote>{"Couldn't load homework"}</CardNote>
+              <Note>{"Couldn't load homework"}</Note>
             ) : (
-              [0, 1].map((i) => <CardRow key={i} title={null} detail={null} />)
+              <Rows>
+                {[0, 1].map((i) => (
+                  <Row key={i} title={null} detail={null} />
+                ))}
+              </Rows>
             ))}
-          {homework?.length === 0 && <CardNote>No homework assigned yet</CardNote>}
-          {homework?.map((hw) => (
-            <CardRow
-              key={hw.id}
-              title={hw.title}
-              detail={hw.createdAt ? format(hw.createdAt.toDate(), 'MMM d') : 'Just now'}
-              right={
-                <>
-                  <QuranLinkButton title={hw.title} />
-                  {hw.status === 'assigned' && !asOrgAdmin ? (
+          {homework?.length === 0 && <Note>No homework assigned yet</Note>}
+          <Rows>
+            {homework?.map((hw) => (
+              <HomeworkCard
+                key={hw.id}
+                plain
+                homework={hw}
+                showDetails={false}
+                action={
+                  hw.status === 'assigned' && !asOrgAdmin ? (
                     <Button
                       mode="outlined"
+                      style={styles.evaluate}
                       onPress={() =>
                         router.push({ pathname: '/(teacher)/classes/evaluate-homework', params: { classId, studentId } })
                       }
                     >
                       Evaluate
                     </Button>
-                  ) : (
-                    <StatusLabel status={hw.status}>
-                      {hw.status === 'completed' && hw.evaluation
-                        ? `${EVALUATION_LABELS[hw.evaluation]}, ${hw.evaluation} of 5`
-                        : undefined}
-                    </StatusLabel>
-                  )}
-                </>
-              }
-            />
-          ))}
-        </FormSection>
+                  ) : undefined
+                }
+              />
+            ))}
+          </Rows>
+        </Section>
 
-        <FormSection
+        <Section
           title="Attendance"
           action={attendance?.length ? { label: 'View All', onPress: () => router.push(`${studentPath}/attendance`) } : undefined}
         >
           {!recentDays ? (
             recordsFailed ? (
-              <CardNote>{"Couldn't load attendance"}</CardNote>
+              <Note>{"Couldn't load attendance"}</Note>
             ) : (
               <View style={styles.daysLoading}>
                 <Skeleton width="100%" height={52} />
               </View>
             )
           ) : recentDays.length === 0 ? (
-            <CardNote>No attendance records yet</CardNote>
+            <Note>No attendance records yet</Note>
           ) : (
             <View style={styles.days}>
               {recentDays.map((record) => (
@@ -271,19 +273,21 @@ function StudentDetails() {
               ))}
             </View>
           )}
-        </FormSection>
+        </Section>
 
-        <FormSection title="Parents">
-          {!student && <CardRow title={null} detail={null} />}
-          {student?.parents.map((parent) => (
-            <CardRow
-              key={parent.email}
-              title={`${parent.firstName} ${parent.lastName}`}
-              detail={parent.email}
-              right={<StatusLabel status={parent.inviteStatus} />}
-            />
-          ))}
-        </FormSection>
+        <Section title="Parents">
+          {!student && <Row title={null} detail={null} />}
+          <Rows>
+            {student?.parents.map((parent) => (
+              <Row
+                key={parent.email}
+                title={`${parent.firstName} ${parent.lastName}`}
+                detail={parent.email}
+                right={<StatusLabel status={parent.inviteStatus} />}
+              />
+            ))}
+          </Rows>
+        </Section>
       </ScrollView>
     </>
   );
@@ -313,6 +317,9 @@ const styles = StyleSheet.create({
   },
   action: {
     flex: 1,
+    marginVertical: 0,
+  },
+  evaluate: {
     marginVertical: 0,
   },
   days: {

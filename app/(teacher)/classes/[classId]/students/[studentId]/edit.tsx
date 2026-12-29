@@ -23,12 +23,13 @@ import { useStudentRoute } from '../../../../../../src/hooks/useStudentRoute';
 import {
   AppSnackbar,
   Button,
-  CardAddRow,
-  CardRow,
+  AddRow,
+  Row,
+  Rows,
   DangerZone,
   Input,
   LoadingSpinner,
-  FormSection,
+  Section,
   SheetFooter,
   StatusLabel,
   headerButtons,
@@ -53,7 +54,7 @@ type FormData = yup.InferType<typeof schema>;
  * and, from the Organization tab, the school's admins.
  */
 export default function EditStudentScreen() {
-  const { classId, studentId, asOrgAdmin, classPath, studentPath } = useStudentRoute();
+  const { classId, studentId, asOrgAdmin, studentPath } = useStudentRoute();
   const [student, setStudent] = useState<StudentProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -63,15 +64,10 @@ export default function EditStudentScreen() {
   // After a save, go back (see useFinish).
   const { done, finish } = useFinish(() => router.back());
   // After removing them, dismiss all stacked screens (student detail, etc.)
-  // to avoid stale listeners on the student, then go to class detail.
-  const { done: removed, finish: finishRemoval } = useFinish(() => {
-    if (asOrgAdmin) {
-      router.dismissTo(classPath);
-      return;
-    }
-    router.dismissAll();
-    router.replace(classPath);
-  });
+  // to avoid stale listeners on the student, then go to the class's students.
+  const { done: removed, finish: finishRemoval } = useFinish(() =>
+    router.dismissTo(asOrgAdmin ? `/(teacher)/organization/class/${classId}` : '/(teacher)/classes')
+  );
 
   const {
     control,
@@ -197,25 +193,27 @@ export default function EditStudentScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
           >
-            <FormSection title="Name">
+            <Section title="Name">
               <Input control={control} name="firstName" label="First Name *" autoCapitalize="words" />
               <Input control={control} name="lastName" label="Last Name *" autoCapitalize="words" />
-            </FormSection>
+            </Section>
 
-            <FormSection title="Parents">
-              {student.parents.map((parent) => (
-                <CardRow
-                  key={parent.email}
-                  title={`${parent.firstName} ${parent.lastName}`}
-                  detail={parent.email}
-                  right={<StatusLabel status={parent.inviteStatus} />}
-                  onPress={() => router.push({ pathname: `${studentPath}/parent`, params: { email: parent.email } } as Href)}
-                />
-              ))}
-              {student.parents.length < 2 && (
-                <CardAddRow label="Add Parent" onPress={() => router.push(`${studentPath}/parent` as Href)} />
-              )}
-            </FormSection>
+            <Section title="Parents">
+              <Rows>
+                {student.parents.map((parent) => (
+                  <Row
+                    key={parent.email}
+                    title={`${parent.firstName} ${parent.lastName}`}
+                    detail={parent.email}
+                    right={<StatusLabel status={parent.inviteStatus} />}
+                    onPress={() => router.push({ pathname: `${studentPath}/parent`, params: { email: parent.email } } as Href)}
+                  />
+                ))}
+                {student.parents.length < 2 && (
+                  <AddRow label="Add Parent" onPress={() => router.push(`${studentPath}/parent` as Href)} />
+                )}
+              </Rows>
+            </Section>
 
             <DangerZone
               note={`Removing ${student.firstName} permanently deletes their homework and attendance in this class.`}

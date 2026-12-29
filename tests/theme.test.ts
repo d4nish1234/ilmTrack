@@ -48,15 +48,19 @@ describe('the theme is the only place for the look', () => {
   });
 
   it('titles a section only with SectionHeading', () => {
-    // On its own, in a SectionCard (a list) or in a FormSection (a form).
     expect(offenders(/<List\.Subheader|<Card\.Title/)).toEqual([]);
   });
 
-  it('keeps forms, details and reports on a white page, without cards', () => {
-    // The two that still have SectionCards; a new screen uses FormSection.
-    const known = ['app/(parent)/index.tsx', 'src/components/settings/HelpAndSupportScreen.tsx'];
-    const cards = files.filter((path) => /<SectionCard\b/.test(readFileSync(path, 'utf8')));
-    expect(cards.sort()).toEqual(known);
+  it('draws the line between list items only with Rows', () => {
+    // So it's never above the first item or below the last. In a FlatList:
+    // ItemSeparatorComponent={Divider}.
+    const ownLines = offenders(/<Divider\b/).filter((line) => !/^src\/components\/common\/Rows\.tsx/.test(line));
+    expect(ownLines.map((line) => line.split(':')[0]).sort()).toEqual([
+      // Above Delete in a ⋮ menu, twice, and under the week grid's controls.
+      'app/(teacher)/classes/[classId]/students/[studentId]/attendance/index.tsx',
+      'app/(teacher)/classes/[classId]/students/[studentId]/homework/index.tsx',
+      'app/(teacher)/organization/timekeeping.tsx',
+    ]);
   });
 
   it('shows a stored status only through StatusLabel or statusText', () => {

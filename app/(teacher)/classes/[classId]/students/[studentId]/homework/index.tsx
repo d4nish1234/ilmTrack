@@ -5,7 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useStudentRoute } from '../../../../../../../src/hooks/useStudentRoute';
 import { getHomeworkPaginatedAsTeacher, updateHomework, deleteHomework } from '../../../../../../../src/services/homework.service';
 import { AddButton, Button, FormPopup, LoadingSpinner, Tappable } from '../../../../../../../src/components/common';
-import { HomeworkCard } from '../../../../../../../src/components/homework/HomeworkCard';
+import { HomeworkCard, starLabel } from '../../../../../../../src/components/homework/HomeworkCard';
 import { logEvent } from '../../../../../../../src/services/event.service';
 import { Homework, HomeworkStatus, HomeworkEvaluation, EVALUATION_LABELS } from '../../../../../../../src/types';
 import { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
@@ -29,6 +29,7 @@ function StarRating({
             key={star}
             onPress={() => onRatingChange(star)}
             style={starStyles.starButton}
+            {...starLabel(star, rating)}
           >
             <IconButton
               icon={rating && star <= rating ? 'star' : 'star-outline'}

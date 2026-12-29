@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View, FlatList, RefreshControl, ScrollView } from 'react-native';
-import { Text, Card, Chip, IconButton } from 'react-native-paper';
+import { Text, Chip, Divider, IconButton } from 'react-native-paper';
 import { useNavigation } from 'expo-router';
 import { useParentRecords } from '../../src/hooks/useParentRecords';
-import { Button, LoadingSpinner, StatusLabel, headerButtons } from '../../src/components/common';
+import { Button, LoadingSpinner, Row, StatusLabel, headerButtons } from '../../src/components/common';
 import { Attendance } from '../../src/types';
 import { getAttendancePaginatedForParent } from '../../src/services/attendance.service';
 import { format } from 'date-fns';
@@ -22,6 +22,7 @@ export default function ParentAttendanceScreen() {
         right: () => (
           <IconButton
             icon="refresh"
+            accessibilityLabel="Refresh"
             iconColor={headerButtonColor}
             size={24}
             onPress={refresh}
@@ -33,26 +34,12 @@ export default function ParentAttendanceScreen() {
   }, [navigation, refresh, refreshing]);
 
   const renderAttendance = ({ item }: { item: Attendance }) => (
-    <Card mode="outlined" style={styles.card}>
-      <Card.Content>
-        <View style={styles.row}>
-          <View style={styles.info}>
-            <Text variant={typography.h4}>
-              {item.date ? format(item.date.toDate(), 'EEEE, MMMM d, yyyy') : 'Today'}
-            </Text>
-            <Text variant={typography.caption} style={styles.studentName}>
-              {studentName(item.studentId)}
-            </Text>
-            {item.notes && (
-              <Text variant={typography.caption} style={styles.notes}>
-                {item.notes}
-              </Text>
-            )}
-          </View>
-          <StatusLabel status={item.status} />
-        </View>
-      </Card.Content>
-    </Card>
+    <Row
+      title={item.date ? format(item.date.toDate(), 'EEEE, MMM d, yyyy') : 'Today'}
+      detail={studentName(item.studentId)}
+      note={item.notes}
+      right={<StatusLabel status={item.status} />}
+    />
   );
 
   if (loading) {
@@ -71,7 +58,7 @@ export default function ParentAttendanceScreen() {
   return (
     <View style={styles.container}>
       {children.length > 1 && (
-        <View style={styles.filterContainer}>
+        <View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
             <Chip
               selected={selectedChildId === null}
@@ -98,6 +85,7 @@ export default function ParentAttendanceScreen() {
       <FlatList
         data={records}
         renderItem={renderAttendance}
+        ItemSeparatorComponent={Divider}
         keyExtractor={(item) => item.id}
         contentContainerStyle={records.length > 0 ? styles.listContent : styles.emptyListContent}
         refreshControl={
@@ -140,12 +128,7 @@ export default function ParentAttendanceScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
-  },
-  filterContainer: {
     backgroundColor: colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   filterScroll: {
     paddingHorizontal: spacing.md,
@@ -156,33 +139,12 @@ const styles = StyleSheet.create({
     marginRight: spacing.xs,
   },
   listContent: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
   },
   emptyListContent: {
     flexGrow: 1,
     padding: spacing.lg,
-  },
-  card: {
-    marginBottom: spacing.md,
-    backgroundColor: colors.card,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  info: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  studentName: {
-    color: colors.primary,
-    marginTop: spacing.xs,
-  },
-  notes: {
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
-    fontStyle: 'italic',
   },
   emptyContainer: {
     flex: 1,

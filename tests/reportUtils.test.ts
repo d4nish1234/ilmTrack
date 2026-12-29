@@ -227,8 +227,8 @@ describe('HTML generators', () => {
     );
     const html = generateAttendanceHtml(rows, 'C', new Date(2026, 0, 1), new Date(2026, 0, 31));
     expect(html).toContain('Alice');
-    expect(html).toContain('2026-01-01');
-    expect(html).toContain('2026-01-02');
+    expect(html).toContain('Jan 1, 2026');
+    expect(html).toContain('Jan 2, 2026');
   });
 
   it('generateHomeworkHtml renders title + status', () => {
