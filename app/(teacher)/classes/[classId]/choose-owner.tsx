@@ -1,19 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, FlatList, StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Divider, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppSnackbar, LoadingSpinner, PersonRow, PersonRowSkeleton, SearchField } from '../../../../src/components/common';
+import { AppSnackbar, LoadingSpinner, PickRow, SearchList } from '../../../../src/components/common';
 import { getClass, transferClass } from '../../../../src/services/class.service';
 import { getOrgTeachers } from '../../../../src/services/organization.service';
 import { useOrganizations } from '../../../../src/contexts/OrganizationContext';
 import type { Class } from '../../../../src/types';
-import { filterPeople, toPickable, type PickablePerson } from '../../../../src/utils/peoplePicker';
+import { personText, toPickable, type PickablePerson } from '../../../../src/utils/peoplePicker';
 import { serverMessage } from '../../../../src/utils/serverError';
-import { colors, spacing, typography } from '../../../../src/constants/theme';
+import { colors } from '../../../../src/constants/theme';
 
 /**
- * Class Owner, from Edit Class: everyone at the school, with a filter. Tapping
+ * Class Owner, from Edit Class: everyone at the school, in a SearchList. Tapping
  * someone asks first, then makes them the owner and goes back. For the
  * school's admins; the rules are in transferClass (functions/src/classTeachers.ts).
  */
@@ -22,7 +21,6 @@ export default function ChooseOwnerScreen() {
   const { organizations } = useOrganizations();
   const [cls, setCls] = useState<Class | null>(null);
   const [people, setPeople] = useState<PickablePerson[] | null>(null);
-  const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,49 +69,22 @@ export default function ChooseOwnerScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={[]}>
-      <SearchField
-        placeholder="Filter by name or email"
-        value={search}
-        onChangeText={setSearch}
-        style={styles.search}
-        autoCorrect={false}
-        autoCapitalize="none"
-      />
-      <FlatList
-        data={filterPeople(people ?? [], search)}
-        keyExtractor={(p) => p.uid}
-        ItemSeparatorComponent={Divider}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        renderItem={({ item }) => (
-          <PersonRow
+      <SearchList
+        items={people}
+        keyOf={(p) => p.uid}
+        textOf={personText}
+        placeholder="Search by name or email..."
+        empty="No teachers at this school yet."
+        note="Someone missing? Add them under Teacher Access first. They need a teacher account in ilmTrack."
+        renderItem={(p) => (
+          <PickRow
             pick="one"
-            name={item.name}
-            email={item.email}
-            selected={item.uid === cls?.teacherId}
-            onPress={() => choose(item)}
+            title={p.name}
+            detail={p.email}
+            selected={p.uid === cls?.teacherId}
+            onPress={() => choose(p)}
           />
         )}
-        ListEmptyComponent={
-          people ? (
-            <Text variant={typography.body} style={styles.note}>
-              No one matches.
-            </Text>
-          ) : (
-            <>
-              {[0, 1, 2, 3, 4].map((i) => (
-                <PersonRowSkeleton key={i} />
-              ))}
-            </>
-          )
-        }
-        ListFooterComponent={
-          people ? (
-            <Text variant={typography.caption} style={styles.note}>
-              Someone missing? Add them under Teacher Access first. They need a teacher account in ilmTrack.
-            </Text>
-          ) : undefined
-        }
       />
       <AppSnackbar message={error} onDismiss={() => setError(null)} />
     </SafeAreaView>
@@ -124,13 +95,5 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  search: {
-    margin: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  note: {
-    color: colors.textSecondary,
-    padding: spacing.lg,
   },
 });

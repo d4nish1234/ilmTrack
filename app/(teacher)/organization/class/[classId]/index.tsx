@@ -1,12 +1,13 @@
 import React, { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { IconButton, Menu, Text } from 'react-native-paper';
-import { AppSnackbar, CardNote, CardRow, SectionCard, headerButtons } from '../../../../../src/components/common';
+import { IconButton, Menu } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppSnackbar, PickRow, SearchList, headerButtons } from '../../../../../src/components/common';
 import { getClass } from '../../../../../src/services/class.service';
 import { getClassRoster, type RosterStudent } from '../../../../../src/services/organization.service';
 import type { Class } from '../../../../../src/types';
-import { colors, headerButtonColor, spacing, typography } from '../../../../../src/constants/theme';
+import { colors, headerButtonColor } from '../../../../../src/constants/theme';
 
 /**
  * One of the school's classes, for its admins: who is in it (tap someone for
@@ -81,25 +82,24 @@ export default function OrganizationClassScreen() {
           }),
         }}
       />
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        <SectionCard title={students ? `Students (${students.length})` : 'Students'}>
-          {!students && [0, 1, 2, 3, 4].map((i) => <CardRow key={i} title={null} />)}
-          {students?.length === 0 && <CardNote>No students in this class yet</CardNote>}
-          {students?.map((s) => (
-            <CardRow
-              key={s.id}
+      <SafeAreaView style={styles.container} edges={[]}>
+        <SearchList
+          items={students}
+          keyOf={(s) => s.id}
+          textOf={(s) => `${s.firstName} ${s.lastName}`}
+          placeholder={students ? `Search ${students.length} students...` : 'Search students...'}
+          empty="No students in this class yet."
+          renderItem={(s) => (
+            <PickRow
+              pick="open"
               title={`${s.lastName}, ${s.firstName}`}
-              right={
-                <Text variant={typography.caption} style={styles.muted}>
-                  {s.parentCount} parent{s.parentCount === 1 ? '' : 's'}
-                </Text>
-              }
+              detail={`${s.parentCount} parent${s.parentCount === 1 ? '' : 's'}`}
               onPress={() => router.push(`/(teacher)/organization/class/${classId}/students/${s.id}`)}
             />
-          ))}
-        </SectionCard>
-      </ScrollView>
-      <AppSnackbar message={error} onDismiss={() => setError(null)} />
+          )}
+        />
+        <AppSnackbar message={error} onDismiss={() => setError(null)} />
+      </SafeAreaView>
     </>
   );
 }
@@ -107,15 +107,9 @@ export default function OrganizationClassScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
-  },
-  content: {
-    padding: spacing.lg,
+    backgroundColor: colors.background,
   },
   menuButton: {
     margin: 0,
-  },
-  muted: {
-    color: colors.textSecondary,
   },
 });

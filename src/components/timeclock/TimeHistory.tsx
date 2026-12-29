@@ -97,7 +97,7 @@ export function TimeHistory({ teacherId, orgIds, thisWeek, now, onBack }: TimeHi
             Couldn&apos;t load this week.
           </Text>
           <Button mode="text" onPress={() => setAttempt((n) => n + 1)}>
-            Try again
+            Try Again
           </Button>
         </View>
       ) : !data ? (
@@ -124,7 +124,7 @@ export function TimeHistory({ teacherId, orgIds, thisWeek, now, onBack }: TimeHi
       )}
 
       <Button mode="outlined" icon="arrow-left" onPress={onBack} style={styles.back}>
-        Back to this week
+        Back to This Week
       </Button>
     </View>
   );

@@ -76,7 +76,7 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
         'Location check',
         `ilmTrack checks that you're at ${shift.locationName || 'your school'} when you start a shift or come back from a break. It doesn't track you in between.`,
         [
-          { text: 'Not now', style: 'cancel' },
+          { text: 'Not Now', style: 'cancel' },
           { text: 'Continue', onPress: () => run(() => clock.start(shift)) },
         ]
       );
@@ -90,7 +90,7 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
     Alert.alert('End shift?', `You've worked ${worked}. You can't restart it once it's ended.`, [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'End shift',
+        text: 'End Shift',
         style: 'destructive',
         onPress: () => run(() => clock.end(shift), () => setJustEndedId(shift.entryId)),
       },
@@ -177,7 +177,7 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
         ))}
 
         <Button mode="text" icon="history" onPress={() => setShowHistory(true)} style={styles.historyButton}>
-          Past weeks
+          Past Weeks
         </Button>
       </KeyboardAwareScrollView>
 
@@ -283,7 +283,7 @@ function FocusCard({
             {place(s)}
           </Text>
           <Button onPress={() => onStart(s)} loading={busy} disabled={busy} icon="play" style={styles.primary}>
-            Start shift
+            Start Shift
           </Button>
         </>
       );

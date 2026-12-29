@@ -186,7 +186,7 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   `HomeworkCard` (`components/homework`) for every homework shown in a list,
   teacher or parent, so the layout and the Quran book icon sit in the same
   place on every screen (title and date left, book then ⋮ right, status chip
-  underneath), `Button` (never Paper's directly), `AddButton` (the round floating +), `PersonRow` for everyone listed to be picked (name, email under it; build the people with `toPickable`), `SearchField` for every search box (never Paper's `Searchbar`; same size as the class dropdown, `control` in `constants/theme`), `Tappable` for anything tappable that
+  underneath), `Button` (never Paper's directly), `AddButton` (the round floating +), `SearchList` with `PickRow` for every long list to pick from (see "Long lists to pick from"; build people with `toPickable`), `SearchField` for every search box (never Paper's `Searchbar`; same size as the class dropdown, `control` in `constants/theme`), `Tappable` for anything tappable that
   isn't a button, list row or chip (never `TouchableOpacity`), `DateField` and
   `TimeField` (`components/timekeeping`) for every date and time (on iOS a
   `PickerSheet`: the calendar or time wheel in a bottom sheet with Confirm /
@@ -219,6 +219,8 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   **inside** its card. Rows are `CardRow`, `CardAddRow`, `CardNote`.
   Where each item is a card of its own (homework, attendance history), it is
   Paper's `Card mode="outlined"`: the same thin border, never a shadow.
+- **A long list to pick from** (people, classes, students): `SearchList`, not
+  cards. See below.
 - **A form** (add, edit): a full white page (`colors.background`), no cards.
   Sections are `FormSection`s, with the same rows.
 - **Settings and the timekeeping screens** keep their plain edge-to-edge rows
@@ -228,12 +230,33 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
 - No `edges={['bottom']}` on a tab's screen: the tab bar or `SheetFooter`
   already takes that space, and it leaves an empty strip above the bar.
 
+- **Button words are in capitals:** Add Location, Save Changes, Copy to Next
+  Week; on alerts' buttons and menus too. Questions, sentences, links ("How
+  ilmTrack works") and chips stay as they are.
+- **Dates for a report or export** are From and To (`DateField`), with no quick
+  choices such as "Last month": kept simple on purpose.
+
 `tests/theme.test.ts` checks the titles and the forms.
+
+### Long lists to pick from
+Whenever a screen can hold a lot of things and the point is to pick one (or
+several), use `SearchList` with `PickRow`s (`components/common`): a white page,
+a search box that stays at the top, then edge-to-edge rows with a line between
+them. Choose People is the model.
+- `pick` says what a tap does: `many` ticks a box, `one` fills a circle, `open`
+  shows a `>` and goes there. Only where people are ticked is there a count
+  ("3 of 12 chosen") with Select All, through `header`.
+- Say how many there are in the search box: "Search 12 students...".
+- `textOf` is what the search looks in: include what the row shows (a class's
+  teacher, a person's email). Words match in any order (`utils/search.ts`).
+- Used by Choose People, Class Owner, and the organization's Classes and a
+  class's students. The Classes tab isn't one: its cards have buttons of their
+  own. Short lists, and lists to read, stay `SectionCard`s.
 
 ## Skeletons
 Rows whose data comes from a Cloud Function can wait a second or more, so hold
 their place with grey bars rather than a blank or a spinner: `CardRow` with a
-null `title` (and `detail`), `PersonRowSkeleton`, or `Skeleton` for anything
+null `title` (and `detail`), a `SearchList` with `items` null, or `Skeleton` for anything
 else. Keep "not loaded" (null) apart from "none" (an empty list), so a screen
 never says "No homework yet" while it's still loading.
 
@@ -316,7 +339,7 @@ simulator, I/O > Keyboard > Toggle Software Keyboard).
 ## Edit screens
 Screens that edit data hide the tab bar, pin Save to the bottom, disabled until
 something has changed, have no Cancel (back is cancel, and asks
-Keep editing / Discard / Save in a native alert, `useUnsavedChanges`,
+Keep Editing / Discard / Save in a native alert, `useUnsavedChanges`,
 when there are changes), and keep Delete at the end of the form. Details in `app/(teacher)/CLAUDE.md` ("Edit
 screens"); follow it for every new or reworked edit screen.
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { filterPeople, peopleSummary, pickResult, toPickable } from '../src/utils/peoplePicker';
+import { peopleSummary, personText, pickResult, toPickable, type PickablePerson } from '../src/utils/peoplePicker';
+import { filterBySearch } from '../src/utils/search';
 
 const people = [
   { uid: 'a', name: 'Aisha Khan' },
@@ -38,15 +39,22 @@ describe('pickResult', () => {
   });
 });
 
-describe('filterPeople', () => {
+describe('searching people', () => {
+  const find = (list: PickablePerson[], search: string) => filterBySearch(list, personText, search).map((p) => p.uid);
+
   it('matches any part of the name, ignoring case and spaces around', () => {
-    expect(filterPeople(people, '  ali ').map((p) => p.uid)).toEqual(['b', 'c']);
-    expect(filterPeople(people, '')).toBe(people);
+    expect(find(people, '  ali ')).toEqual(['b', 'c']);
+    expect(filterBySearch(people, personText, '  ')).toBe(people);
   });
 
   it('matches the email too, for those who have one', () => {
     const withEmail = [...people, { uid: 'd', name: 'Omar Ali', email: 'Omar.Second@example.com' }];
-    expect(filterPeople(withEmail, 'second@').map((p) => p.uid)).toEqual(['d']);
+    expect(find(withEmail, 'second@')).toEqual(['d']);
+  });
+
+  it('takes the words in any order, and needs them all', () => {
+    expect(find(people, 'khan aisha')).toEqual(['a']);
+    expect(find(people, 'khan omar')).toEqual([]);
   });
 });
 

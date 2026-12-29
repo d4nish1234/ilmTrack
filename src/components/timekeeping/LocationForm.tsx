@@ -216,7 +216,7 @@ export function LocationForm({
               loading={busy === 'locating'}
               disabled={!!busy}
             >
-              Use my current location
+              Use My Current Location
             </Button>
 
             <Text variant={typography.caption} style={styles.or}>
@@ -292,7 +292,7 @@ export function LocationForm({
             disabled={!!busy}
             style={styles.delete}
           >
-            Delete location
+            Delete Location
           </Button>
         )}
       </KeyboardAwareScrollView>

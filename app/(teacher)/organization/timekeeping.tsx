@@ -359,7 +359,7 @@ export default function TimekeepingScreen() {
                     closeMenu();
                     router.push({ pathname: '/(teacher)/organization/timesheet-export', params: { weekStart: viewWeek } });
                   }}
-                  title="Export timesheet"
+                  title="Export Timesheet"
                   leadingIcon="file-pdf-box"
                 />
               )}
@@ -395,7 +395,7 @@ export default function TimekeepingScreen() {
             again from Settings; nothing is lost.
           </Text>
           <Button onPress={turnOn} loading={turningOn} disabled={turningOn} style={styles.offButton}>
-            Turn on timekeeping
+            Turn On Timekeeping
           </Button>
         </View>
         <AppSnackbar message={message} onDismiss={() => setMessage(null)} />

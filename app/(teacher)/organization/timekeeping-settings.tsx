@@ -79,7 +79,7 @@ export default function TimekeepingSettingsScreen() {
       "Teachers won't see their shifts or be able to start them. Shifts, schedules and hours are kept, and come back when you turn it on again.",
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Turn off', style: 'destructive', onPress: () => setEnabled(false) },
+        { text: 'Turn Off', style: 'destructive', onPress: () => setEnabled(false) },
       ]
     );
   };
@@ -126,7 +126,7 @@ export default function TimekeepingSettingsScreen() {
                 />
               ))}
               <List.Item
-                title="Add location"
+                title="Add Location"
                 titleStyle={styles.addText}
                 left={(props) => <List.Icon {...props} icon="plus" color={colors.primary} />}
                 onPress={() => router.push('/(teacher)/organization/location')}

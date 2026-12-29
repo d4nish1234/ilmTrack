@@ -259,7 +259,7 @@ export function ShiftSheet({
             onPress={() => setWorked(initialWorked(row))}
             style={styles.addHours}
           >
-            Add hours worked
+            Add Hours Worked
           </Button>
         </>
       )}
@@ -367,7 +367,7 @@ export function ShiftSheet({
 
         {!isNew && plan && (
           <Button mode="outlined" textColor={colors.danger} onPress={remove} disabled={saving} style={styles.delete}>
-            Delete shift
+            Delete Shift
           </Button>
         )}
       </KeyboardAwareScrollView>
@@ -388,7 +388,7 @@ export function ShiftSheet({
               </Text>
             )}
             <Button onPress={save} loading={saving} disabled={!changed || saving || !!problem}>
-              {isNew ? 'Add shift' : 'Save changes'}
+              {isNew ? 'Add Shift' : 'Save Changes'}
             </Button>
           </SheetFooter>
         </KeyboardStickyView>

@@ -3,10 +3,8 @@ import {
   CHOSEN_READ_MAX,
   EXPORT_MAX_DAYS,
   escapeHtml,
-  matchingPreset,
   pdfFileName,
   personTotals,
-  presetRange,
   rangeLabel,
   rangeProblem,
   rangeWeeks,
@@ -61,26 +59,8 @@ describe('rangeWeeks', () => {
   });
 });
 
-describe('presets', () => {
-  const today = '2026-11-13'; // a Friday
-
-  it('gives whole weeks and months', () => {
-    expect(presetRange('this-week', today)).toEqual({ from: '2026-11-09', to: '2026-11-15' });
-    expect(presetRange('last-week', today)).toEqual({ from: '2026-11-02', to: '2026-11-08' });
-    expect(presetRange('this-month', today)).toEqual({ from: '2026-11-01', to: '2026-11-30' });
-    expect(presetRange('last-month', today)).toEqual({ from: '2026-10-01', to: '2026-10-31' });
-  });
-
-  it('last month from January is December', () => {
-    expect(presetRange('last-month', '2027-01-20')).toEqual({ from: '2026-12-01', to: '2026-12-31' });
-  });
-
-  it('recognises the preset a range is, and nothing for other dates', () => {
-    expect(matchingPreset({ from: '2026-11-02', to: '2026-11-08' }, today)).toBe('last-week');
-    expect(matchingPreset({ from: '2026-11-02', to: '2026-11-09' }, today)).toBeNull();
-  });
-
-  it('weekRange runs Monday to Sunday', () => {
+describe('weekRange', () => {
+  it('runs Monday to Sunday', () => {
     expect(weekRange('2026-11-09')).toEqual({ from: '2026-11-09', to: '2026-11-15' });
   });
 });

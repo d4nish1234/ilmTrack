@@ -6,7 +6,7 @@
  * Shifts are stored a week per document, so a date range is read as the
  * weeks it touches and then trimmed to its days (rowsInRange).
  */
-import { addDays, addMonths, differenceInCalendarDays, endOfMonth, format, parseISO, startOfMonth } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { formatDuration, formatTime, shiftWeek, weekStartOf } from './timekeeping';
 import { STATUS_LABEL, type TimesheetRow, type TimesheetTeacher } from './timesheet';
 
@@ -52,44 +52,9 @@ export function readChosenOnly(chosen: number | null, everyone: number): boolean
   return chosen !== null && chosen <= CHOSEN_READ_MAX && chosen < everyone;
 }
 
-export type RangePreset = 'this-week' | 'last-week' | 'this-month' | 'last-month';
-
-export const RANGE_PRESETS: { key: RangePreset; label: string }[] = [
-  { key: 'this-week', label: 'This week' },
-  { key: 'last-week', label: 'Last week' },
-  { key: 'this-month', label: 'This month' },
-  { key: 'last-month', label: 'Last month' },
-];
-
 /** A whole week (Monday to Sunday). */
 export function weekRange(weekStart: string): DateRange {
   return { from: weekStart, to: day(addDays(parseISO(weekStart), 6)) };
-}
-
-/** `today` is the organization's ('yyyy-MM-dd'). Whole weeks and months, including days still to come. */
-export function presetRange(preset: RangePreset, today: string): DateRange {
-  const date = parseISO(today);
-  switch (preset) {
-    case 'this-week':
-      return weekRange(weekStartOf(date));
-    case 'last-week':
-      return weekRange(shiftWeek(weekStartOf(date), -1));
-    case 'this-month':
-      return { from: day(startOfMonth(date)), to: day(endOfMonth(date)) };
-    case 'last-month': {
-      const last = addMonths(date, -1);
-      return { from: day(startOfMonth(last)), to: day(endOfMonth(last)) };
-    }
-  }
-}
-
-/** The preset these dates are, to highlight its chip; null for any other dates. */
-export function matchingPreset(range: DateRange, today: string): RangePreset | null {
-  const match = RANGE_PRESETS.find(({ key }) => {
-    const p = presetRange(key, today);
-    return p.from === range.from && p.to === range.to;
-  });
-  return match?.key ?? null;
 }
 
 export function rowsInRange(rows: TimesheetRow[], range: DateRange): TimesheetRow[] {

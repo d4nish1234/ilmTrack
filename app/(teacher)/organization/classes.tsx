@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { FlatList, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppSnackbar, CardRow, LoadingSpinner, SectionCard } from '../../../src/components/common';
+import { AppSnackbar, PickRow, SearchList } from '../../../src/components/common';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
 import { getOrgTeachers, subscribeToOrgClasses } from '../../../src/services/organization.service';
 import type { Class } from '../../../src/types';
-import { colors, spacing, typography } from '../../../src/constants/theme';
+import { colors } from '../../../src/constants/theme';
 
 /** Every class at the organization and who teaches it. Tap one for its students and Edit Class. */
 export default function OrganizationClassesScreen() {
@@ -44,33 +43,24 @@ export default function OrganizationClassesScreen() {
     };
   }, [orgId, owners]);
 
-  if (!classes) return <LoadingSpinner />;
-
   return (
     <SafeAreaView style={styles.container} edges={[]}>
-      <FlatList
-        data={classes}
-        keyExtractor={(c) => c.id}
-        contentContainerStyle={styles.content}
-        renderItem={({ item }) => (
-          <SectionCard>
-            <CardRow
-              alone
-              wrap
-              title={item.name}
-              detail={[
-                names[item.teacherId] ?? ' ',
-                `${item.studentCount} student${item.studentCount === 1 ? '' : 's'}`,
-              ].join(' · ')}
-              onPress={() => router.push(`/(teacher)/organization/class/${item.id}`)}
-            />
-          </SectionCard>
+      <SearchList
+        items={classes}
+        keyOf={(c) => c.id}
+        textOf={(c) => `${c.name}\n${names[c.teacherId] ?? ''}`}
+        placeholder={classes ? `Search ${classes.length} classes...` : 'Search classes...'}
+        empty="No classes yet. Classes are added to your organization by ilmTrack support."
+        renderItem={(c) => (
+          <PickRow
+            pick="open"
+            title={c.name}
+            detail={[names[c.teacherId], `${c.studentCount} student${c.studentCount === 1 ? '' : 's'}`]
+              .filter(Boolean)
+              .join(' · ')}
+            onPress={() => router.push(`/(teacher)/organization/class/${c.id}`)}
+          />
         )}
-        ListEmptyComponent={
-          <Text variant={typography.body} style={styles.intro}>
-            No classes yet. Classes are added to your organization by ilmTrack support.
-          </Text>
-        }
       />
       <AppSnackbar message={error} onDismiss={() => setError(null)} />
     </SafeAreaView>
@@ -80,13 +70,6 @@ export default function OrganizationClassesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
-  },
-  content: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  intro: {
-    color: colors.textSecondary,
+    backgroundColor: colors.background,
   },
 });

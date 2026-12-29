@@ -4,7 +4,6 @@ import { byName, getOrgTeachers, getPeople } from '../services/organization.serv
 import { getOrgWeeks, getTeacherWeeks, subscribeToTimekeeping } from '../services/timekeeping.service';
 import type { OrgTeacher, Shift, TimeEntry, TimekeepingSettings } from '../types';
 import { toPickable, type PickablePerson } from '../utils/peoplePicker';
-import { todayIn } from '../utils/timekeeping';
 import { timesheetRows } from '../utils/timesheet';
 import { rangeWeeks, readChosenOnly, rowsInRange, type DateRange, type ExportPerson } from '../utils/timesheetExport';
 
@@ -137,7 +136,6 @@ export function useTimesheets(
     ready: teachers !== null && settingsLoaded,
     timezone,
     /** Today at the organization. */
-    today: todayIn(settings?.timezone),
     load,
   };
 }

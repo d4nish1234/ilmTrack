@@ -133,7 +133,7 @@ describe('sheets', () => {
 
 describe('keyboard', () => {
   // See "The keyboard never covers a button" in the root CLAUDE.md.
-  const typesText = (text: string) => /<(Input|TextInput|SearchField)\b/.test(text);
+  const typesText = (text: string) => /<(Input|TextInput|SearchField|SearchList)\b/.test(text);
 
   it('uses the KeyboardAvoidingView that counts the header', () => {
     // React Native's own one ignores the header's height, so the keyboard

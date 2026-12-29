@@ -14,7 +14,6 @@ import { headerOptions, tabIcon } from '../../src/components/common';
 const NO_TAB_BAR = new Set([
   'organization/schedule',
   'organization/timesheet-export',
-  'organization/timekeeping-reports',
   'organization/choose-people',
   'organization/location',
   // Each edit screen with the sheet over it, or the tabs come back under the sheet.

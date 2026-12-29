@@ -62,7 +62,7 @@ export function useUnsavedChanges(changed: boolean, onSave?: () => void, events?
         ? "You've made changes that aren't saved yet. Save them before you go, or discard them."
         : "You've made changes that can't be saved yet. Keep editing to finish them, or discard them.",
       [
-        { text: 'Keep editing', style: 'cancel' },
+        { text: 'Keep Editing', style: 'cancel' },
         {
           text: 'Discard',
           style: 'destructive',

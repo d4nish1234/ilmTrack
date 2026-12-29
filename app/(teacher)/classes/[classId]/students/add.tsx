@@ -375,7 +375,7 @@ export default function AddStudentScreen() {
         >
           <Card style={[styles.studentCard, selectedStudentId === child.studentId && styles.studentCardSelected]}>
             <Card.Content style={styles.studentCardContent}>
-              {/* The Android look on both, as in PersonRow: the iOS one shows nothing until it's picked. */}
+              {/* The Android look on both, as in PickRow: the iOS one shows nothing until it's picked. */}
               <View pointerEvents="none">
                 <RadioButton.Android
                   value={child.studentId}

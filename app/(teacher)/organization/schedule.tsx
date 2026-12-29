@@ -416,7 +416,7 @@ export default function ScheduleTemplateScreen() {
               })
             }
           >
-            Add another time
+            Add Another Time
           </Button>
         )}
 
@@ -449,7 +449,7 @@ export default function ScheduleTemplateScreen() {
 
         {templateId && (
           <Button mode="outlined" textColor={colors.danger} onPress={remove} disabled={busy} style={styles.delete}>
-            Delete schedule
+            Delete Schedule
           </Button>
         )}
       </ScrollView>
@@ -463,7 +463,7 @@ export default function ScheduleTemplateScreen() {
             </Text>
           )}
           <Button onPress={() => save?.()} loading={busy} disabled={!changed || !save}>
-            {templateId ? 'Save and apply' : 'Apply schedule'}
+            {templateId ? 'Save and Apply' : 'Apply Schedule'}
           </Button>
         </SheetFooter>
       )}

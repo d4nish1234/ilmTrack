@@ -333,9 +333,9 @@ export default function TeacherWeekScreen() {
             onPress={() => copyToNextWeek()}
             loading={copying}
             disabled={copying || shifts.length === 0}
-            style={styles.footerButton}
+            style={styles.copyButton}
           >
-            Copy to next week
+            Copy to Next Week
           </Button>
           <Button
             mode="outlined"
@@ -389,8 +389,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
+  // The longer words need more of the row.
+  copyButton: {
+    flex: 3,
+  },
   footerButton: {
-    flex: 1,
+    flex: 2,
   },
   day: {
     flexDirection: 'row',

@@ -11,7 +11,7 @@ import { DateRangeFields } from '../../../src/components/timekeeping/DateRangeFi
 import { openPeoplePicker } from '../../../src/components/timekeeping/peoplePicker';
 import { useTimesheets } from '../../../src/hooks/useTimesheets';
 import { peopleSummary } from '../../../src/utils/peoplePicker';
-import { todayIn } from '../../../src/utils/timekeeping';
+import { currentWeekStart } from '../../../src/utils/timekeeping';
 import {
   REPORT_KINDS,
   buildReport,
@@ -22,7 +22,6 @@ import {
 } from '../../../src/utils/timekeepingReports';
 import {
   pdfFileName,
-  presetRange,
   rangeLabel,
   rangeProblem,
   weekRange,
@@ -57,9 +56,9 @@ interface Made {
 export default function TimekeepingReportsScreen() {
   const { weekStart } = useLocalSearchParams<{ weekStart?: string }>();
   const [message, setMessage] = useState<string | null>(null);
-  const { orgName, people, peopleLoaded, ready, timezone, today, load } = useTimesheets(setMessage);
+  const { orgName, people, peopleLoaded, ready, timezone, load } = useTimesheets(setMessage);
   const [range, setRange] = useState<DateRange>(() =>
-    weekStart && WEEK_RE.test(weekStart) ? weekRange(weekStart) : presetRange('this-week', todayIn(null))
+    weekRange(weekStart && WEEK_RE.test(weekStart) ? weekStart : currentWeekStart(null))
   );
   const [chosen, setChosen] = useState<string[] | null>(null);
   const [making, setMaking] = useState(false);
@@ -110,7 +109,7 @@ export default function TimekeepingReportsScreen() {
     <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView contentContainerStyle={styles.content}>
         <SectionCard title="Dates">
-          <DateRangeFields range={range} onChange={setRange} today={today} />
+          <DateRangeFields range={range} onChange={setRange} />
         </SectionCard>
 
         <SectionCard title="People">

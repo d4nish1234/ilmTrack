@@ -66,7 +66,7 @@ export default function SchedulesScreen() {
           {current.map(row)}
           {hasLocations ? (
             <List.Item
-              title="Add schedule"
+              title="Add Schedule"
               titleStyle={styles.addText}
               left={(props) => <List.Icon {...props} icon="plus" color={colors.primary} />}
               onPress={() => router.push('/(teacher)/organization/schedule')}

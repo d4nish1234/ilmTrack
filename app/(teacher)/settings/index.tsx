@@ -4,7 +4,7 @@ import { useOrganizations } from '../../../src/contexts/OrganizationContext';
 import { useClasses } from '../../../src/hooks/useClasses';
 import { getOrgTeachers } from '../../../src/services/organization.service';
 import { toPickable } from '../../../src/utils/peoplePicker';
-import { PersonRow } from '../../../src/components/common';
+import { PickRow } from '../../../src/components/common';
 import type { Class, OrgTeacher } from '../../../src/types';
 import { DeleteList, DeleteNote, SettingsScreen } from '../../../src/components/settings/SettingsScreen';
 
@@ -64,11 +64,11 @@ export default function TeacherSettingsScreen() {
             <React.Fragment key={org.id}>
               <DeleteNote>You are the only admin of {org.name}. Who should be its admin next?</DeleteNote>
               {others[org.id].map(toPickable).map((p) => (
-                <PersonRow
+                <PickRow
                   key={p.uid}
                   pick="one"
-                  name={p.name}
-                  email={p.email}
+                  title={p.name}
+                  detail={p.email}
                   selected={nextAdmins[org.id] === p.uid}
                   onPress={() => setNextAdmins((all) => ({ ...all, [org.id]: p.uid }))}
                 />

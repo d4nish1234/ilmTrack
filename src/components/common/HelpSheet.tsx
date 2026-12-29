@@ -64,7 +64,7 @@ export function HelpSheet({ title, intro, items, onDone, controls, children }: H
       ))}
       {children}
       <Button onPress={onDone} style={styles.done}>
-        Got it
+        Got It
       </Button>
     </SafeAreaView>
   );

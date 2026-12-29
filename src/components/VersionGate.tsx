@@ -60,7 +60,7 @@ export default function VersionGate({ children }: { children: React.ReactNode })
           'This version of IlmTrack is no longer supported. Please update to continue.'}
       </Text>
       <Button mode="contained" style={styles.button} onPress={() => Linking.openURL(storeUrl)}>
-        Update now
+        Update Now
       </Button>
       <Text variant={typography.caption} style={styles.version}>
         Installed {currentVersion ?? 'unknown'} · requires {config?.minSupportedVersion}

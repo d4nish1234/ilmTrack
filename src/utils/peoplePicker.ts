@@ -41,8 +41,5 @@ export function pickResult(people: PickablePerson[], ticked: Set<string>, everyo
   return everyoneOption && people.length > 0 && chosen.length === people.length ? null : chosen;
 }
 
-/** By any part of the name or the email. */
-export function filterPeople(people: PickablePerson[], search: string): PickablePerson[] {
-  const query = search.trim().toLowerCase();
-  return query ? people.filter((p) => `${p.name}\n${p.email ?? ''}`.toLowerCase().includes(query)) : people;
-}
+/** What a search for people looks in: the name and the email. */
+export const personText = (p: PickablePerson): string => `${p.name}\n${p.email ?? ''}`;
