@@ -41,11 +41,11 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 - Trigger: `onDocumentUpdated('adminInvites/{inviteId}')`
 - Fires when `status` changes to `'accepted'`
 - Updates class doc: sets admin's `inviteStatus` + `userId`
-- Backfills `invitedTeacherIds` on all student + homework + attendance docs in that class
+- `syncClassAdminUserIds` then adds them to `adminUserIds`, which gives them the class's records
 
 ### syncStudentClassesOnEnrollment (functions/src/studentClasses.ts)
 - Trigger: `onDocumentWritten('enrollments/{enrollmentId}')`
-- Sets the student's `classIds`, `classId`, `teacherId` and `invitedTeacherIds` outright from their active enrolments and those class docs. Re-runnable; the one place these are worked out
+- Sets the student's `classIds`, `classId` and `teacherId` outright from their active enrolments and those class docs. Re-runnable; the one place these are worked out
 
 ### deleteStudentData / deleteClassData (callables)
 - `deleteClassData`: a school's class only by the school's admins, any other by its owner
@@ -55,10 +55,9 @@ Firebase Cloud Functions v2. All use Admin SDK (bypasses security rules).
 
 ### onTeacherRemoved
 - Trigger: `onDocumentUpdated('classes/{classId}')`
-- On any change of accepted teachers, runs `syncStudentClasses` for everyone enrolled in the class
+- When the owner changes, runs `syncStudentClasses` for everyone enrolled in the class
 - Detects removed admin userIds by comparing before/after `admins[]`
-- Removes their userId from `invitedTeacherIds` on all student + homework + attendance docs
-- Gives the homework and attendance they wrote the owner's `teacherId`, because the rules let a record's `teacherId` read it
+- Gives the homework and attendance a removed teacher wrote the owner's `teacherId`, because the rules let a record's `teacherId` read it
 - The owner counts as a teacher, so a co-teacher who becomes the owner isn't treated as removed
 
 ## Who teaches a class (functions/src/classTeachers.ts)

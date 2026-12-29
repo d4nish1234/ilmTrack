@@ -24,15 +24,13 @@ export async function createHomework(
   classId: string,
   teacherId: string,
   data: CreateHomeworkData,
-  parentUserIds: string[] = [],
-  invitedTeacherIds: string[] = []
+  parentUserIds: string[] = []
 ): Promise<string> {
   const docRef = await addDoc(homeworkRef, {
     studentId,
     classId,
     teacherId,
     parentUserIds,
-    invitedTeacherIds,
     title: data.title,
     description: data.description || null,
     dueDate: data.dueDate

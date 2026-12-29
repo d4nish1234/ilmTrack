@@ -28,7 +28,7 @@ Show a callable's refusal with `serverMessage(err, fallback)` (`utils/serverErro
 
 ## homework.service.ts
 **Anything about one student also takes the `classId`**, because a student can be in two classes and each class sees only its own records. Pass the class the screen is on, never `student.classId`.
-- `createHomework(studentId, classId, teacherId, data, parentUserIds, invitedTeacherIds)` — stores access arrays
+- `createHomework(studentId, classId, teacherId, data, parentUserIds)` — stores the parents' access
 - `subscribeToHomeworkAsTeacher(studentId, classId, ...)` / `getHomeworkPaginatedAsTeacher(studentId, classId, pageSize, lastDoc)` — for owners and co-teachers
 - `getHomeworkPaginatedForParent(parentUserId, pageSize, lastDoc)` — parent query via `array-contains`, across all their children's classes
 - `getHomeworkAssignedToday(studentId, classId, teacherId, date)` / `getRecentPendingHomeworkAsTeacher(studentId, classId, limit)`
@@ -37,11 +37,11 @@ Show a callable's refusal with `serverMessage(err, fallback)` (`utils/serverErro
 
 ## attendance.service.ts
 Same pattern as homework, including the `classId`:
-- `createAttendance(studentId, classId, teacherId, data, parentUserIds, invitedTeacherIds)`
+- `createAttendance(studentId, classId, teacherId, data, parentUserIds)`
 - `subscribeToAttendanceAsTeacher(studentId, classId, ...)` / `getAttendancePaginatedAsTeacher(studentId, classId, pageSize, lastDoc)`
 - `getAttendancePaginatedForParent(parentUserId, pageSize, lastDoc)` — parent query
 - `getStudentAttendanceForDate(studentId, classId, date)`
-- `setAttendanceForDate(studentId, classId, teacherId, date, status, parentUserIds, invitedTeacherIds)` / `clearAttendanceForDate(studentId, classId, date)`
+- `setAttendanceForDate(studentId, classId, teacherId, date, status, parentUserIds)` / `clearAttendanceForDate(studentId, classId, date)`
 
 ## organization.service.ts
 Read-only; organizations are written by ilmtrack-admin.

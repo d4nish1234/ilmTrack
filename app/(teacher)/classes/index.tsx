@@ -24,7 +24,6 @@ import {
 } from '../../../src/services/attendance.service';
 import { subscribeToPendingHomeworkCounts } from '../../../src/services/homework.service';
 import { subscribeToEnrolledStudents } from '../../../src/services/enrollment.service';
-import { getInvitedTeacherIds } from '../../../src/services/student.service';
 import { colors, fontWeight, spacing, typography, headerButtonColor } from '../../../src/constants/theme';
 
 interface TodayAttendance {
@@ -213,15 +212,13 @@ export default function ClassesScreen() {
         await clearAttendanceForDate(student.id, selectedClassId, new Date());
         setSnackbarMessage(`${student.firstName}'s attendance cleared`);
       } else {
-        const freshTeacherIds = await getInvitedTeacherIds(selectedClassId);
         await setAttendanceForDate(
           student.id,
           selectedClassId,
           user.uid,
           new Date(),
           status,
-          student.parentUserIds || [],
-          freshTeacherIds
+          student.parentUserIds || []
         );
         setSnackbarMessage(`${student.firstName} marked as ${status}`);
       }

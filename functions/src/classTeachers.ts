@@ -84,23 +84,19 @@ async function teacherByEmail(email: string): Promise<string | null> {
   }
 }
 
-async function updateAll(
-  docs: FirebaseFirestore.QueryDocumentSnapshot[],
-  data: (d: FirebaseFirestore.DocumentData) => FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>
-) {
-  for (let i = 0; i < docs.length; i += BATCH_LIMIT) {
+/** The homework and attendance one teacher wrote in a class become another's. Safe to repeat. */
+export async function reassignRecords(classId: string, from: string, to: string): Promise<void> {
+  const written = await Promise.all(
+    ['homework', 'attendance'].map((name) =>
+      db().collection(name).where('classId', '==', classId).where('teacherId', '==', from).get()
+    )
+  );
+  const refs = written.flatMap((snap) => snap.docs.map((d) => d.ref));
+  for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
     const batch = db().batch();
-    for (const d of docs.slice(i, i + BATCH_LIMIT)) batch.update(d.ref, data(d.data()));
+    for (const ref of refs.slice(i, i + BATCH_LIMIT)) batch.update(ref, { teacherId: to });
     await batch.commit();
   }
-}
-
-/** Homework and attendance of a class. Its students follow from syncStudentsInClass. */
-async function recordsOf(classId: string) {
-  const snaps = await Promise.all(
-    ['homework', 'attendance'].map((name) => db().collection(name).where('classId', '==', classId).get())
-  );
-  return snaps.flatMap((s) => s.docs);
 }
 
 /** `users.classIds` / `adminClassIds` are lookup hints: a missing account is fine. */
@@ -115,8 +111,6 @@ export const addCoTeacher = onCall({ region: REGION }, async (request): Promise<
   if (!EMAIL.test(email)) throw new HttpsError('invalid-argument', 'Enter a valid email.');
   const teacherId = await teacherByEmail(email);
   if (teacherId === cls.teacherId) throw new HttpsError('already-exists', 'This teacher already owns the class');
-  // Records first: the co-teacher's lists fill the moment the class appears.
-  if (teacherId) await updateAll(await recordsOf(ref.id), () => ({ invitedTeacherIds: FieldValue.arrayUnion(teacherId) }));
 
   const now = Timestamp.now();
   await db().runTransaction(async (t) => {
@@ -143,14 +137,11 @@ export const addCoTeacher = onCall({ region: REGION }, async (request): Promise<
       createdAt: FieldValue.serverTimestamp(),
     });
   });
-  if (teacherId) {
-    await syncStudentsInClass(ref.id);
-    await hint(teacherId, { adminClassIds: FieldValue.arrayUnion(ref.id) });
-  }
+  if (teacherId) await hint(teacherId, { adminClassIds: FieldValue.arrayUnion(ref.id) });
   return { status: teacherId ? 'accepted' : 'pending' };
 });
 
-/** Take co-teachers matching `who` off a class, with their invites. onTeacherRemoved takes them off its records. */
+/** Take co-teachers matching `who` off a class, with their invites. onTeacherRemoved gives what they wrote to the owner. */
 async function dropCoTeachers(ref: FirebaseFirestore.DocumentReference, who: (a: CoTeacher) => boolean): Promise<CoTeacher[]> {
   const gone = await db().runTransaction(async (t) => {
     const cls = (await t.get(ref)).data() as ClassDoc | undefined;
@@ -182,12 +173,8 @@ export const removeCoTeacher = onCall({ region: REGION }, async (request): Promi
 async function giveClass(ref: FirebaseFirestore.DocumentReference, from: string, toId: string, keepPrevious: boolean) {
   const previous = (await db().collection('users').doc(from).get()).data();
   const staying = keepPrevious && !!previous?.email;
-  await updateAll(await recordsOf(ref.id), (d) => ({
-    invitedTeacherIds: [
-      ...new Set([...((d.invitedTeacherIds as string[] | undefined) ?? []), toId]),
-    ].filter((id) => staying || id !== from),
-    ...(!staying && d.teacherId === from ? { teacherId: toId } : {}),
-  }));
+  // Someone leaving takes nothing: a record's teacherId may read it.
+  if (!staying) await reassignRecords(ref.id, from, toId);
 
   const now = Timestamp.now();
   const newEmail = emailOf((await db().collection('users').doc(toId).get()).data()?.email);

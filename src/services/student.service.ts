@@ -7,7 +7,6 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { Student, CreateStudentData, InviteStatus, Parent } from '../types';
-import { getClass } from './class.service';
 import { getStudentsInClass, subscribeToEnrolledStudents } from './enrollment.service';
 
 const studentsRef = collection(firestore, 'students');
@@ -19,22 +18,6 @@ export function getParentUserIds(parents: Parent[]): string[] {
   return parents
     .filter((p) => p.userId && p.inviteStatus === 'accepted')
     .map((p) => p.userId!);
-}
-
-/**
- * Get all teacher userIds who should have access to docs in this class.
- * Includes the class owner AND all accepted invited teachers.
- */
-export async function getInvitedTeacherIds(classId: string): Promise<string[]> {
-  const classDoc = await getClass(classId);
-  if (!classDoc) return [];
-  const teacherIds: string[] = [classDoc.teacherId];
-  for (const a of classDoc.admins || []) {
-    if (a.userId && a.inviteStatus === 'accepted') {
-      teacherIds.push(a.userId);
-    }
-  }
-  return teacherIds;
 }
 
 /**

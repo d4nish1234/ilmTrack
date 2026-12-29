@@ -199,13 +199,6 @@ async function runImport(uid: string, classId: string, cls: ClassDoc, students: 
 
   if (dryRun) return summarize(plan.map(shown));
 
-  // The same list addStudent stores: owner plus accepted co-teachers
-  // with an account. Goes away with the rest of the array in phase 4.
-  const invitedTeacherIds = [
-    cls.teacherId,
-    ...(cls.admins ?? []).filter((a) => a.userId && a.inviteStatus === 'accepted').map((a) => a.userId as string),
-  ];
-
   const results: ImportRowResult[] = plan.map(shown);
   const ready = plan.flatMap((r, i) => (r.status === 'ready' ? [{ r, i }] : []));
 
@@ -215,7 +208,7 @@ async function runImport(uid: string, classId: string, cls: ClassDoc, students: 
         const { student } = r;
         const joining = matches.get(r.row)?.studentId;
         if (joining) {
-          await enrollInClass(joining, classId, cls);
+          await enrollInClass(joining, classId);
           results[i] = {
             row: r.row, status: 'created', studentId: joining, firstName: student.firstName, lastName: student.lastName,
             parentCount: student.parents.length, joins: true,
@@ -234,7 +227,6 @@ async function runImport(uid: string, classId: string, cls: ClassDoc, students: 
           teacherId: cls.teacherId,
           parents: student.parents.map((p) => ({ ...p, inviteStatus: 'pending' })),
           parentUserIds: [],
-          invitedTeacherIds,
           createdAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
         });

@@ -4,7 +4,7 @@
  * against the emulator, with the security rules on.
  */
 import { initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, deleteField, doc, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
+import { deleteDoc, doc, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { readdirSync, readFileSync } from 'fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -43,7 +43,7 @@ beforeEach(async () => {
   await testEnv.clearFirestore();
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
-    const access = { teacherId: TEACHER, invitedTeacherIds: [TEACHER], parentUserIds: [] };
+    const access = { teacherId: TEACHER, parentUserIds: [] };
     await setDoc(doc(db, 'students', 's1'), { ...access, lastName: 'S', classId: 'a', classIds: ['a', 'b'] });
     for (const classId of ['a', 'b']) {
       await setDoc(doc(db, 'classes', classId), { teacherId: TEACHER, admins: [], adminUserIds: [TEACHER] });
@@ -83,11 +83,11 @@ describe("a student in two of a teacher's classes", () => {
     await shows(['S']);
 
     // As enrollInClass writes it: another teacher's student, both at once.
-    const other = { teacherId: 'x', invitedTeacherIds: ['x'], parentUserIds: [], lastName: 'Z', classId: 'elsewhere' };
+    const other = { teacherId: 'x', parentUserIds: [], lastName: 'Z', classId: 'elsewhere' };
     await admin((db) => setDoc(doc(db, 'students', 's2'), { ...other, classIds: ['elsewhere'] }));
     await admin(async (db) => {
       const batch = writeBatch(db);
-      batch.update(doc(db, 'students', 's2'), { classIds: ['elsewhere', 'b'], invitedTeacherIds: ['x', TEACHER] });
+      batch.update(doc(db, 'students', 's2'), { classIds: ['elsewhere', 'b'] });
       batch.set(doc(db, 'enrollments', 's2_b'), { studentId: 's2', classId: 'b', active: true });
       await batch.commit();
     });
@@ -125,7 +125,7 @@ describe("a student in two of a teacher's classes", () => {
   });
 
   it("marking and clearing one class leaves the other's attendance alone", async () => {
-    await attendance.setAttendanceForDate('s1', 'a', TEACHER, today, 'absent', [], [TEACHER]);
+    await attendance.setAttendanceForDate('s1', 'a', TEACHER, today, 'absent', []);
     expect((await attendance.getStudentAttendanceForDate('s1', 'a', today))?.status).toBe('absent');
 
     await attendance.clearAttendanceForDate('s1', 'b', today);
@@ -135,13 +135,13 @@ describe("a student in two of a teacher's classes", () => {
 
   it("marking a class with no record yet creates one, not an edit of the other class's", async () => {
     await attendance.clearAttendanceForDate('s1', 'b', today);
-    await attendance.setAttendanceForDate('s1', 'b', TEACHER, today, 'present', [], [TEACHER]);
+    await attendance.setAttendanceForDate('s1', 'b', TEACHER, today, 'present', []);
     expect((await attendance.getStudentAttendanceForDate('s1', 'b', today))?.status).toBe('present');
     expect((await attendance.getAttendancePaginatedAsTeacher('s1', 'a')).data).toHaveLength(1);
   });
 });
 
-describe('records with no invitedTeacherIds at all, as after phase 4', () => {
+describe('a class with two teachers', () => {
   const CO = 'owner2';
 
   /** The signed-in teacher only co-teaches class a, and someone else made its records. */
@@ -151,7 +151,7 @@ describe('records with no invitedTeacherIds at all, as after phase 4', () => {
       await setDoc(doc(db, 'classes', 'a'), { teacherId: CO, admins: [], adminUserIds: [CO, TEACHER] });
       await setDoc(doc(db, 'classes', 'b'), { teacherId: CO, admins: [], adminUserIds: [CO] });
       for (const path of ['homework/hw-a', 'homework/hw-b', 'attendance/att-a', 'attendance/att-b']) {
-        await updateDoc(doc(db, path), { teacherId: CO, invitedTeacherIds: deleteField() });
+        await updateDoc(doc(db, path), { teacherId: CO });
       }
     })
   );
@@ -164,7 +164,7 @@ describe('records with no invitedTeacherIds at all, as after phase 4', () => {
 
     await homework.updateHomework('hw-a', { status: 'completed' });
     await homework.deleteHomework('hw-a');
-    await attendance.setAttendanceForDate('s1', 'a', TEACHER, today, 'late', [], []);
+    await attendance.setAttendanceForDate('s1', 'a', TEACHER, today, 'late', []);
     expect((await attendance.getStudentAttendanceForDate('s1', 'a', today))?.status).toBe('late');
     await attendance.clearAttendanceForDate('s1', 'a', today);
     expect(await attendance.getStudentAttendanceForDate('s1', 'a', today)).toBeNull();
@@ -181,13 +181,13 @@ describe('records with no invitedTeacherIds at all, as after phase 4', () => {
     const files = ['app', 'src'].flatMap((dir) =>
       readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => `${dir}/${f}`)
     );
-    expect(files.filter((f) => /where\(\s*['"]invitedTeacherIds/.test(readFileSync(f, 'utf8')))).toEqual([]);
+    expect(files.filter((f) => /invitedTeacherIds/.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 });
 
 describe('a big class', () => {
   /** 45 students in class `big`, each filed under a different class of someone else's. */
-  const seedBig = (named: boolean) =>
+  const seedBig = () =>
     testEnv.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
       await setDoc(doc(db, 'classes', 'big'), { teacherId: 'x', adminUserIds: ['x', TEACHER] });
@@ -196,21 +196,19 @@ describe('a big class', () => {
           await setDoc(doc(db, 'classes', `home${i}`), { teacherId: 'x', adminUserIds: ['x'] });
           await setDoc(doc(db, 'students', `big${i}`), {
             lastName: String(i).padStart(2, '0'), classId: `home${i}`, classIds: [`home${i}`, 'big'],
-            teacherId: 'x', parentUserIds: [], invitedTeacherIds: named ? ['x', TEACHER] : ['x'],
+            teacherId: 'x', parentUserIds: [],
           });
           await setDoc(doc(db, 'enrollments', `big${i}_big`), { studentId: `big${i}`, classId: 'big', active: true });
         })
       );
     });
 
-  it('shows everyone, with or without the teacher named on each student', async () => {
-    for (const named of [true, false]) {
-      await seedBig(named);
-      const roster = await enrollment.getStudentsInClass('big');
-      expect(roster).toHaveLength(45);
-      expect(roster[0].id).toBe('big0');
-      expect(roster[44].id).toBe('big44');
-    }
+  it('shows everyone', async () => {
+    await seedBig();
+    const roster = await enrollment.getStudentsInClass('big');
+    expect(roster).toHaveLength(45);
+    expect(roster[0].id).toBe('big0');
+    expect(roster[44].id).toBe('big44');
   });
 
   it('leaves out a student who is gone instead of showing no one', async () => {

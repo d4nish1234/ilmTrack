@@ -12,7 +12,7 @@ import {
   getStudentAttendanceForDate,
   updateAttendance,
 } from '../../services/attendance.service';
-import { getStudent, getInvitedTeacherIds } from '../../services/student.service';
+import { getStudent } from '../../services/student.service';
 import { Button, Input, AppSnackbar, SegmentedToggle, SheetFooter, useFinish, useUnsavedChanges } from '../common';
 import { useDatePicker } from '../timekeeping/DateField';
 import { AttendanceStatus, Student } from '../../types';
@@ -108,12 +108,11 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
         return;
       }
 
-      const freshTeacherIds = await getInvitedTeacherIds(classId);
       await createAttendance(studentId, classId, user.uid, {
         date,
         status,
         notes: data.notes,
-      }, student?.parentUserIds || [], freshTeacherIds);
+      }, student?.parentUserIds || []);
       logEvent('form_saved', { form: 'add_attendance', classId });
       finish();
     } catch (err) {

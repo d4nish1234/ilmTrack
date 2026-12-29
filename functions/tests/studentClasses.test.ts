@@ -46,11 +46,11 @@ beforeEach(async () => {
   // As the migration left it: filed under a, no classIds yet.
   await db.doc('students/both').set({
     firstName: 'B', lastName: 'P', classId: 'a', teacherId: 'ownerA', parents: [mum, dad],
-    parentUserIds: ['mum'], invitedTeacherIds: ['ownerA', 'coA', 'ownerB'],
+    parentUserIds: ['mum'],
   });
   await db.doc('students/onlyA').set({
     firstName: 'O', lastName: 'P', classId: 'a', teacherId: 'ownerA', parents: [mum],
-    parentUserIds: ['mum'], invitedTeacherIds: ['ownerA', 'coA'],
+    parentUserIds: ['mum'],
   });
   await enrol('both', 'a');
   await enrol('both', 'b');
@@ -85,7 +85,7 @@ describe('deleteStudentData', () => {
   it('they move to the class they stay in, and the class they left loses access', async () => {
     await removeFrom('a', 'coA');
     expect(await get('students/both')).toMatchObject({
-      classId: 'b', classIds: ['b'], teacherId: 'ownerB', invitedTeacherIds: ['ownerB'], parentUserIds: ['mum'],
+      classId: 'b', classIds: ['b'], teacherId: 'ownerB', parentUserIds: ['mum'],
     });
   });
 
@@ -93,7 +93,7 @@ describe('deleteStudentData', () => {
     await removeFrom('b', 'ownerB');
     expect(await ids('homework')).toEqual(['both-a', 'onlyA-a']);
     expect(await get('students/both')).toMatchObject({
-      classId: 'a', classIds: ['a'], teacherId: 'ownerA', invitedTeacherIds: ['ownerA', 'coA'],
+      classId: 'a', classIds: ['a'], teacherId: 'ownerA',
     });
   });
 
@@ -149,7 +149,7 @@ describe('deleteClassData', () => {
     expect(await ids('students')).toEqual(['both']);
     expect(await ids('homework')).toEqual(['both-b']);
     expect(await ids('enrollments')).toEqual(['both_b']);
-    expect(await get('students/both')).toMatchObject({ classId: 'b', classIds: ['b'], teacherId: 'ownerB', invitedTeacherIds: ['ownerB'] });
+    expect(await get('students/both')).toMatchObject({ classId: 'b', classIds: ['b'], teacherId: 'ownerB' });
     expect((await get('users/mum'))!.studentIds).toEqual(['both']);
     expect(await get('classes/a')).toBeUndefined();
   });
@@ -158,7 +158,7 @@ describe('deleteClassData', () => {
     await call(fns.deleteClassData, 'ownerB', { classId: 'b' });
     expect(await ids('students')).toEqual(['both', 'onlyA']);
     expect(await ids('homework')).toEqual(['both-a', 'onlyA-a']);
-    expect(await get('students/both')).toMatchObject({ classId: 'a', classIds: ['a'], invitedTeacherIds: ['ownerA', 'coA'] });
+    expect(await get('students/both')).toMatchObject({ classId: 'a', classIds: ['a'] });
   });
 
   it('deleting both classes, as deleting a teacher account does, leaves nothing behind', async () => {
@@ -180,20 +180,20 @@ describe('syncStudentClasses', () => {
       params: { enrollmentId: `${studentId}_b` },
     });
 
-  it('a second enrolment adds the class and its teachers, and keeps the first class first', async () => {
+  it('a second enrolment adds the class, and keeps the first class first', async () => {
     await enrol('onlyA', 'b');
     await enrolmentWritten('onlyA');
     expect(await get('students/onlyA')).toMatchObject({
-      classId: 'a', classIds: ['a', 'b'], teacherId: 'ownerA', invitedTeacherIds: ['ownerA', 'coA', 'ownerB'],
+      classId: 'a', classIds: ['a', 'b'], teacherId: 'ownerA',
       firstName: 'O', parentUserIds: ['mum'],
     });
   });
 
   it("corrects a copied student that still named the other class's owner", async () => {
-    await db.doc('students/copy').set({ classId: 'b', teacherId: 'ownerA', invitedTeacherIds: ['ownerB'] });
+    await db.doc('students/copy').set({ classId: 'b', teacherId: 'ownerA' });
     await enrol('copy', 'b');
     await enrolmentWritten('copy');
-    expect(await get('students/copy')).toMatchObject({ teacherId: 'ownerB', invitedTeacherIds: ['ownerB'] });
+    expect(await get('students/copy')).toMatchObject({ teacherId: 'ownerB' });
   });
 
   it('leaves a student with no enrolment, or no document, alone', async () => {
@@ -205,23 +205,13 @@ describe('syncStudentClasses', () => {
     expect(await get('students/nobody')).toBeUndefined();
   });
 
-  const teachersChanged = async (classId: string, before: unknown[], after: unknown[]) => {
-    const cls = (await get(`classes/${classId}`))!;
-    await db.doc(`classes/${classId}`).update({ admins: after });
-    const snap = (admins: unknown[]) => test.firestore.makeDocumentSnapshot({ ...cls, admins } as never, `classes/${classId}`);
+  it("a class's new owner is put on the students filed under it", async () => {
+    const before = (await get('classes/a'))!;
+    await db.doc('classes/a').update({ teacherId: 'coA', admins: [accepted('ownerA')] });
+    const snap = (d: object) => test.firestore.makeDocumentSnapshot(d as never, 'classes/a');
     await (test.wrap(fns.onTeacherRemoved as never) as unknown as Wrapped)({
-      data: test.makeChange(snap(before), snap(after)), params: { classId },
+      data: test.makeChange(snap(before), snap((await get('classes/a'))!)), params: { classId: 'a' },
     });
-  };
-
-  it('a new co-teacher reaches a student filed under another class', async () => {
-    await teachersChanged('b', [], [accepted('coB')]);
-    expect((await get('students/both'))!.invitedTeacherIds).toContain('coB');
-  });
-
-  it('a removed co-teacher loses that student too, unless they teach their other class', async () => {
-    await teachersChanged('b', [], [accepted('coB'), accepted('coA')]);
-    await teachersChanged('b', [accepted('coB'), accepted('coA')], []);
-    expect((await get('students/both'))!.invitedTeacherIds).toEqual(['ownerA', 'coA', 'ownerB']);
+    for (const id of ['both', 'onlyA']) expect((await get(`students/${id}`))!.teacherId).toBe('coA');
   });
 });

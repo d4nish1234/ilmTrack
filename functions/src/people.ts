@@ -141,9 +141,11 @@ async function taughtStudent(uid: string, studentId: unknown) {
       ? await db().collection('students').doc(studentId).get()
       : null;
   const data = snap?.data();
-  if (!snap || !data || !(data.teacherId === uid || ((data.invitedTeacherIds as string[] | undefined) ?? []).includes(uid))) {
-    throw new HttpsError('permission-denied', 'Not authorized for this student.');
-  }
+  // classId too, for a student whose classIds hasn't been worked out yet.
+  const classIds = data ? idsIn([data.classId, ...((data.classIds as string[] | undefined) ?? [])]) : [];
+  const classes = classIds.length > 0 ? await db().getAll(...classIds.map((id) => db().collection('classes').doc(id))) : [];
+  const teaches = classes.some((c) => c.exists && teacherIdsOf(c.data() as Parameters<typeof teacherIdsOf>[0]).includes(uid));
+  if (!snap || !data || !teaches) throw new HttpsError('permission-denied', 'Not authorized for this student.');
   return { ref: snap.ref, data };
 }
 

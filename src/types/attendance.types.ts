@@ -8,7 +8,6 @@ export interface Attendance {
   classId: string;
   teacherId: string;
   parentUserIds?: string[];
-  invitedTeacherIds?: string[];
   date: Timestamp;
   status: AttendanceStatus;
   notes?: string;

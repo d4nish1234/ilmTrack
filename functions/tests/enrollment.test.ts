@@ -29,7 +29,7 @@ const mum = { firstName: 'Mariam', lastName: 'Khan', email: MUM, inviteStatus: '
 
 async function student(id: string, firstName: string, classIds: string[], parents: object[] = [mum], extra = {}) {
   await db.doc(`students/${id}`).set({
-    firstName, lastName: 'Khan', classId: classIds[0], classIds, teacherId: 'x', parents, parentUserIds: [], invitedTeacherIds: [], ...extra,
+    firstName, lastName: 'Khan', classId: classIds[0], classIds, teacherId: 'x', parents, parentUserIds: [], ...extra,
   });
   for (const classId of classIds) {
     await db.doc(`enrollments/${id}_${classId}`).set({ studentId: id, classId, active: true });
@@ -138,7 +138,6 @@ describe('enrollStudent', () => {
     const s = (await get('students/inX'))!;
     expect(s.classIds.sort()).toEqual(['x1', 'x2']);
     expect(s.classId).toBe('x1');
-    expect(s.invitedTeacherIds.sort()).toEqual(['aisha', 'bilal', 'cara']);
     expect((await get('classes/x2'))!.studentCount).toBe(1);
   });
 
@@ -149,7 +148,6 @@ describe('enrollStudent', () => {
     const appeared = (await db.doc('enrollments/inX_x2').get()).createTime!;
     const then = await db.runTransaction((t) => t.get(db.doc('students/inX')), { readOnly: true, readTime: appeared });
     expect(then.data()!.classIds).toContain('x2');
-    expect(then.data()!.invitedTeacherIds).toEqual(expect.arrayContaining(['bilal', 'cara']));
   });
 
   it('is safe to repeat', async () => {
@@ -172,7 +170,7 @@ describe('addStudent', () => {
     const r = await call('addStudent', 'cara', form('Maryam'));
     expect(r.status).toBe('added');
     expect(await get(`students/${r.studentId}`)).toMatchObject({
-      firstName: 'Maryam', classId: 'x2', classIds: ['x2'], teacherId: 'bilal', invitedTeacherIds: ['bilal', 'cara'],
+      firstName: 'Maryam', classId: 'x2', classIds: ['x2'], teacherId: 'bilal',
       parentUserIds: [], parents: [{ email: MUM, inviteStatus: 'pending' }],
     });
     expect(await get(`enrollments/${r.studentId}_x2`)).toMatchObject({ active: true });

@@ -194,7 +194,7 @@ export const enrollStudent = onCall(
     if (!child) throw new HttpsError('not-found', 'Student not found.');
 
     // On a repeat too: it finishes an earlier call that stopped part-way.
-    if (!(await enrollInClass(studentId, classId, cls))) throw new HttpsError('not-found', 'Student not found.');
+    if (!(await enrollInClass(studentId, classId))) throw new HttpsError('not-found', 'Student not found.');
     await setStudentCount(classId);
     return { status: child.inClass ? 'already-in-class' : 'enrolled' };
   }
@@ -246,10 +246,6 @@ export const addStudent = onCall({ region: REGION }, async (request): Promise<Ad
       teacherId: cls.teacherId,
       parents: student.parents.map((p) => ({ ...p, inviteStatus: 'pending' })),
       parentUserIds: [],
-      invitedTeacherIds: [
-        cls.teacherId,
-        ...(cls.admins ?? []).filter((a) => a.userId && a.inviteStatus === 'accepted').map((a) => a.userId as string),
-      ],
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });

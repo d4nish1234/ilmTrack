@@ -102,7 +102,6 @@ beforeEach(async () => {
       classId: CLASS_ID,
       teacherId: TEACHER_UID,
       parentUserIds: [PARENT_UID],
-      invitedTeacherIds: [INVITED_TEACHER_UID],
       parents: [
         { email: 'parent@test.com', userId: PARENT_UID, inviteStatus: 'accepted', firstName: 'Test', lastName: 'Parent' },
       ],
@@ -114,7 +113,6 @@ beforeEach(async () => {
       classId: CLASS_ID,
       teacherId: TEACHER_UID,
       parentUserIds: [PARENT_UID],
-      invitedTeacherIds: [INVITED_TEACHER_UID],
       title: 'Test Homework',
       status: 'assigned',
     });
@@ -125,7 +123,6 @@ beforeEach(async () => {
       classId: CLASS_ID,
       teacherId: TEACHER_UID,
       parentUserIds: [PARENT_UID],
-      invitedTeacherIds: [INVITED_TEACHER_UID],
       status: 'present',
     });
   });
@@ -154,7 +151,7 @@ describe('Students collection', () => {
     await assertFails(getDoc(doc(db, 'students', STUDENT_ID)));
   });
 
-  it('invited teacher can read students via invitedTeacherIds', async () => {
+  it('invited teacher can read students of the class', async () => {
     const db = testEnv.authenticatedContext(INVITED_TEACHER_UID).firestore();
     await assertSucceeds(getDoc(doc(db, 'students', STUDENT_ID)));
   });
@@ -168,34 +165,17 @@ describe('Students collection', () => {
         classId: CLASS_ID,
         teacherId: OTHER_TEACHER_UID,
         parentUserIds: [],
-        invitedTeacherIds: [],
         parents: [],
       })
     );
   });
 
-  it('teacher can update their own student', async () => {
-    const db = testEnv.authenticatedContext(TEACHER_UID).firestore();
-    await assertSucceeds(
-      updateDoc(doc(db, 'students', STUDENT_ID), { firstName: 'Updated' })
-    );
-  });
-
-  it('teacher can delete their own student', async () => {
-    const db = testEnv.authenticatedContext(TEACHER_UID).firestore();
-    await assertSucceeds(deleteDoc(doc(db, 'students', STUDENT_ID)));
-  });
-
-  it('invited teacher can update student in shared class', async () => {
-    const db = testEnv.authenticatedContext(INVITED_TEACHER_UID).firestore();
-    await assertSucceeds(
-      updateDoc(doc(db, 'students', STUDENT_ID), { firstName: 'AdminEdited' })
-    );
-  });
-
-  it('invited teacher can delete student in shared class', async () => {
-    const db = testEnv.authenticatedContext(INVITED_TEACHER_UID).firestore();
-    await assertSucceeds(deleteDoc(doc(db, 'students', STUDENT_ID)));
+  it('nobody writes a student from the app, not even their teachers', async () => {
+    for (const uid of [TEACHER_UID, INVITED_TEACHER_UID]) {
+      const student = doc(testEnv.authenticatedContext(uid).firestore(), 'students', STUDENT_ID);
+      await assertFails(updateDoc(student, { firstName: 'Updated' }));
+      await assertFails(deleteDoc(student));
+    }
   });
 
   it('parent CANNOT update students', async () => {
@@ -236,7 +216,6 @@ describe('Students collection', () => {
         classId: CLASS_ID,
         teacherId: TEACHER_UID,
         parentUserIds: [],
-        invitedTeacherIds: [],
         parents: [],
       })
     );
@@ -266,7 +245,7 @@ describe('Homework collection', () => {
     await assertFails(getDoc(doc(db, 'homework', 'hw1')));
   });
 
-  it('invited teacher can read homework via invitedTeacherIds', async () => {
+  it('invited teacher can read homework of the class', async () => {
     const db = testEnv.authenticatedContext(INVITED_TEACHER_UID).firestore();
     await assertSucceeds(getDoc(doc(db, 'homework', 'hw1')));
   });
@@ -302,7 +281,6 @@ describe('Homework collection', () => {
         classId: CLASS_ID,
         teacherId: TEACHER_UID,
         parentUserIds: [PARENT_UID],
-        invitedTeacherIds: [],
         title: 'New HW',
         status: 'assigned',
       })
@@ -327,9 +305,8 @@ describe('Homework collection', () => {
       setDoc(doc(db, 'homework', 'hw3'), {
         studentId: STUDENT_ID,
         classId: CLASS_ID,
-        teacherId: TEACHER_UID,
+        teacherId: INVITED_TEACHER_UID,
         parentUserIds: [PARENT_UID],
-        invitedTeacherIds: [INVITED_TEACHER_UID],
         title: 'Admin HW',
         status: 'assigned',
       })
@@ -410,7 +387,7 @@ describe('Attendance collection', () => {
     );
   });
 
-  it('invited teacher can read attendance via invitedTeacherIds', async () => {
+  it('invited teacher can read attendance of the class', async () => {
     const db = testEnv.authenticatedContext(INVITED_TEACHER_UID).firestore();
     await assertSucceeds(getDoc(doc(db, 'attendance', 'att1')));
   });
@@ -423,7 +400,6 @@ describe('Attendance collection', () => {
         classId: CLASS_ID,
         teacherId: TEACHER_UID,
         parentUserIds: [PARENT_UID],
-        invitedTeacherIds: [INVITED_TEACHER_UID],
         status: 'present',
       })
     );
@@ -447,9 +423,8 @@ describe('Attendance collection', () => {
       setDoc(doc(db, 'attendance', 'att3'), {
         studentId: STUDENT_ID,
         classId: CLASS_ID,
-        teacherId: TEACHER_UID,
+        teacherId: INVITED_TEACHER_UID,
         parentUserIds: [PARENT_UID],
-        invitedTeacherIds: [INVITED_TEACHER_UID],
         status: 'late',
       })
     );
@@ -508,30 +483,12 @@ describe('Invites collection', () => {
     ...extra,
   });
 
-  it("the student's teacher can create invites", async () => {
-    const db = testEnv.authenticatedContext(TEACHER_UID).firestore();
-    await assertSucceeds(addDoc(collection(db, 'invites'), invite()));
-  });
-
-  it('a co-teacher of the student can create invites', async () => {
-    // The transfer flow copies the owner's id onto the invite even when a
-    // co-teacher runs it, so this must pass with teacherId != the caller.
-    const db = testEnv.authenticatedContext(INVITED_TEACHER_UID).firestore();
-    await assertSucceeds(addDoc(collection(db, 'invites'), invite()));
-  });
-
-  it('a teacher with no relationship to the student CANNOT create an invite', async () => {
+  it("nobody creates one from the app, not even the student's teacher", async () => {
     // The forge: an invite carrying your own address and someone else's
     // studentId is all acceptParentInvites needs to link you to that child.
-    const db = testEnv.authenticatedContext(OTHER_TEACHER_UID).firestore();
-    await assertFails(
-      addDoc(collection(db, 'invites'), invite({ email: 'other@test.com', teacherId: OTHER_TEACHER_UID }))
-    );
-  });
-
-  it('CANNOT create an invite naming a student that does not exist', async () => {
-    const db = testEnv.authenticatedContext(TEACHER_UID).firestore();
-    await assertFails(addDoc(collection(db, 'invites'), invite({ studentId: 'no-such-student' })));
+    for (const uid of [TEACHER_UID, INVITED_TEACHER_UID, OTHER_TEACHER_UID]) {
+      await assertFails(addDoc(collection(testEnv.authenticatedContext(uid).firestore(), 'invites'), invite()));
+    }
   });
 
   it('nobody can flip an invite to accepted — not even the student\'s teacher', async () => {
@@ -1285,18 +1242,15 @@ describe('AdminInvites collection', () => {
 // ─── Derived access, phase 2 of the student-identity migration ────────
 //
 // A record is readable if the caller is on its class, read from the class
-// document rather than from an array copied onto the record. Both paths are
-// live at once: installed builds still rely on invitedTeacherIds, which goes
-// in phase 4.
+// document. Records used to carry their own list of teachers
+// (invitedTeacherIds); one left on a record grants nothing.
 
 describe('Derived class access', () => {
-  /** A co-teacher who is on the class but on NO record's array. */
   const DERIVED_ONLY = 'derived-teacher';
 
   beforeEach(async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const db = context.firestore();
-      // On the class, and deliberately absent from every record's array.
       await setDoc(doc(db, 'classes', CLASS_ID), {
         name: 'Test Class',
         teacherId: TEACHER_UID,
@@ -1315,7 +1269,7 @@ describe('Derived class access', () => {
     });
   });
 
-  it('a class member reads a student whose array does NOT name them', async () => {
+  it('a class member reads a student', async () => {
     const db = testEnv.authenticatedContext(DERIVED_ONLY).firestore();
     await assertSucceeds(getDoc(doc(db, 'students', STUDENT_ID)));
   });
@@ -1332,10 +1286,28 @@ describe('Derived class access', () => {
     await assertFails(getDoc(doc(db, 'homework', 'hw1')));
   });
 
-  it('the old array path still works, so installed builds keep running', async () => {
-    // INVITED_TEACHER_UID is in invitedTeacherIds on every seeded record.
+  it('CLOSED: a list of teachers left on a record lets nobody in', async () => {
+    const named = { invitedTeacherIds: [OTHER_TEACHER_UID] };
+    await testEnv.withSecurityRulesDisabled(async (c) => {
+      for (const path of [`students/${STUDENT_ID}`, 'homework/hw1', 'attendance/att1']) await updateDoc(doc(c.firestore(), path), named);
+    });
+    const db = testEnv.authenticatedContext(OTHER_TEACHER_UID).firestore();
+    await assertFails(getDoc(doc(db, 'students', STUDENT_ID)));
+    for (const path of ['homework/hw1', 'attendance/att1']) {
+      await assertFails(getDoc(doc(db, path)));
+      await assertFails(updateDoc(doc(db, path), { notes: 'x' }));
+      await assertFails(deleteDoc(doc(db, path)));
+    }
+    await assertFails(getDocs(query(collection(db, 'students'), where('invitedTeacherIds', 'array-contains', OTHER_TEACHER_UID))));
+  });
+
+  it("CANNOT file a record under another teacher's name", async () => {
     const db = testEnv.authenticatedContext(INVITED_TEACHER_UID).firestore();
-    await assertSucceeds(getDoc(doc(db, 'students', STUDENT_ID)));
+    for (const col of ['homework', 'attendance']) {
+      const record = { studentId: STUDENT_ID, classId: CLASS_ID, parentUserIds: [] };
+      await assertFails(addDoc(collection(db, col), { ...record, teacherId: TEACHER_UID, invitedTeacherIds: [INVITED_TEACHER_UID] }));
+      await assertSucceeds(addDoc(collection(db, col), { ...record, teacherId: INVITED_TEACHER_UID }));
+    }
   });
 
   it('a class member reads an enrolment', async () => {
@@ -1420,9 +1392,6 @@ describe('Students in several classes', () => {
   it("CLOSED: a teacher CANNOT add a student to someone else's class", async () => {
     const db = testEnv.authenticatedContext(OTHER_TEACHER_UID).firestore();
     await assertFails(addDoc(collection(db, 'students'), newStudent({ classId: CLASS_ID, teacherId: OTHER_TEACHER_UID })));
-    await assertFails(
-      addDoc(collection(db, 'students'), newStudent({ classId: CLASS_ID, teacherId: TEACHER_UID, invitedTeacherIds: [OTHER_TEACHER_UID] }))
-    );
   });
 
   it('CANNOT create a student with no class, or one that does not exist', async () => {
@@ -1440,7 +1409,6 @@ describe('Students in several classes', () => {
     await assertFails(updateDoc(student, { classId: 'c2' }));
     await assertFails(updateDoc(student, { classIds: ['c2'] }));
     await assertFails(updateDoc(student, { classIds: deleteField() }));
-    await assertSucceeds(updateDoc(student, { firstName: 'Renamed' }));
   });
 });
 
@@ -1458,7 +1426,7 @@ describe('Escalation via self-written user profile is blocked', () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), 'students', 'victimStudent'), {
         firstName: 'Victim', lastName: 'Student', classId: CLASS_ID,
-        teacherId: TEACHER_UID, parents: [], parentUserIds: [], invitedTeacherIds: [TEACHER_UID],
+        teacherId: TEACHER_UID, parents: [], parentUserIds: [],
       });
     });
 
@@ -1474,11 +1442,11 @@ describe('Escalation via self-written user profile is blocked', () => {
       const db = context.firestore();
       await setDoc(doc(db, 'homework', 'victimHw'), {
         studentId: STUDENT_ID, classId: CLASS_ID, teacherId: TEACHER_UID,
-        title: 'Private', status: 'assigned', parentUserIds: [], invitedTeacherIds: [TEACHER_UID],
+        title: 'Private', status: 'assigned', parentUserIds: [],
       });
       await setDoc(doc(db, 'attendance', 'victimAtt'), {
         studentId: STUDENT_ID, classId: CLASS_ID, teacherId: TEACHER_UID,
-        status: 'present', parentUserIds: [], invitedTeacherIds: [TEACHER_UID],
+        status: 'present', parentUserIds: [],
       });
     });
 
@@ -1506,7 +1474,7 @@ describe('Escalation via self-written user profile is blocked', () => {
     }));
   });
 
-  it('a document missing invitedTeacherIds is unreadable by an outsider', async () => {
+  it('a document with no access arrays is unreadable by an outsider', async () => {
     // This used to assert that *nobody* could read such a document, because
     // the only other way in was the removed fallback, which read the caller's
     // own adminClassIds and so could be self-granted.
@@ -1520,7 +1488,7 @@ describe('Escalation via self-written user profile is blocked', () => {
       await setDoc(doc(context.firestore(), 'students', 'legacyStudent'), {
         firstName: 'Legacy', lastName: 'Student', classId: CLASS_ID,
         teacherId: TEACHER_UID, parents: [],
-        // no invitedTeacherIds, no parentUserIds
+        // no parentUserIds
       });
     });
 
@@ -1538,7 +1506,7 @@ describe('Legitimate access is unchanged', () => {
     await assertSucceeds(getDoc(doc(db, 'students', STUDENT_ID)));
   });
 
-  it('accepted co-teacher still reads via invitedTeacherIds', async () => {
+  it("accepted co-teacher still reads the class's students", async () => {
     const db = testEnv.authenticatedContext(INVITED_TEACHER_UID).firestore();
     await assertSucceeds(getDoc(doc(db, 'students', STUDENT_ID)));
   });
@@ -1595,12 +1563,6 @@ describe('List queries with where clauses', () => {
   it('parent can list students with where parentUserIds array-contains', async () => {
     const db = testEnv.authenticatedContext(PARENT_UID).firestore();
     const q = query(collection(db, 'students'), where('parentUserIds', 'array-contains', PARENT_UID));
-    await assertSucceeds(getDocs(q));
-  });
-
-  it('invited teacher can list students with where invitedTeacherIds array-contains', async () => {
-    const db = testEnv.authenticatedContext(INVITED_TEACHER_UID).firestore();
-    const q = query(collection(db, 'students'), where('invitedTeacherIds', 'array-contains', INVITED_TEACHER_UID));
     await assertSucceeds(getDocs(q));
   });
 
@@ -1830,7 +1792,7 @@ describe('Records and profiles belong where they say', () => {
   const as = (uid: string, token = {}) => testEnv.authenticatedContext(uid, token).firestore();
   const record = (extra: object = {}) => ({
     studentId: STUDENT_ID, classId: CLASS_ID, teacherId: TEACHER_UID, parentUserIds: [PARENT_UID],
-    invitedTeacherIds: [INVITED_TEACHER_UID], ...extra,
+    ...extra,
   });
   const seed = (path: string, data: object) =>
     testEnv.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), path), data));

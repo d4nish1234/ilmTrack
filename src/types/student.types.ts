@@ -22,7 +22,6 @@ export interface Student {
   teacherId: string;
   parents: Parent[];
   parentUserIds?: string[];
-  invitedTeacherIds?: string[];
   surahAyahMode?: boolean;
   createdAt: Timestamp;
   updatedAt: Timestamp;

@@ -390,7 +390,6 @@ async function main() {
         firstName: child.firstName, lastName: f.lastName,
         classId: cls.id, teacherId: cls.owner.uid,
         parents, parentUserIds,
-        invitedTeacherIds: classMembers.get(cls.id),
         // Add Homework opens in Quran Mode for them, as if switched on before.
         ...(cls.quranMode ? { surahAyahMode: true } : {}),
         createdAt: createdTs, updatedAt: createdTs,
@@ -465,7 +464,7 @@ async function main() {
         ]);
         w.set(`attendance/a-${c.id}-${daysAgo}-${s.id}`, {
           studentId: s.id, classId: c.id, teacherId: teacher.uid,
-          parentUserIds: s.parentUserIds, invitedTeacherIds: classMembers.get(c.id),
+          parentUserIds: s.parentUserIds,
           date: Timestamp.fromDate(day), status,
           ...(status === 'excused' ? { notes: 'Family travel' } : {}),
           createdAt: at(day, 17), updatedAt: at(day, 17),
@@ -488,7 +487,7 @@ async function main() {
             : status === 'late' ? pick([[3, 50], [2, 35], [4, 15]]) : undefined;
           w.set(`homework/h-${c.id}-${daysAgo}-${s.id}`, {
             studentId: s.id, classId: c.id, teacherId: teacher.uid,
-            parentUserIds: s.parentUserIds, invitedTeacherIds: classMembers.get(c.id),
+            parentUserIds: s.parentUserIds,
             title, dueDate: Timestamp.fromDate(due), status,
             ...(evaluation ? { evaluation } : {}),
             ...(status === 'completed' || status === 'late'

@@ -70,21 +70,19 @@ beforeEach(async () => {
   await db.doc('classes/c2').set({ name: 'Arabic', teacherId: 'bilal', orgId: 'X', admins: [], adminUserIds: ['bilal'], studentCount: 0 });
   await db.doc('classes/solo').set({ name: 'Solo', teacherId: 'dan', admins: [], adminUserIds: ['dan'], studentCount: 0 });
   await db.doc('students/s1').set({
-    firstName: 'A', lastName: 'K', classId: 'c1', classIds: ['c1'], teacherId: 'omar', invitedTeacherIds: ['omar', 'cara'],
+    firstName: 'A', lastName: 'K', classId: 'c1', classIds: ['c1'], teacherId: 'omar',
     parents: [{ email: 'mum@x.co', userId: 'mum', inviteStatus: 'accepted' }, { email: 'dad@x.co', inviteStatus: 'pending' }], parentUserIds: ['mum'],
   });
   await db.doc('enrollments/s1_c1').set({ studentId: 's1', classId: 'c1', active: true });
   await db.doc('users/mum').set({ role: 'parent', firstName: 'Mariam', lastName: 'K', email: 'mum@x.co', studentIds: ['s1', 'other'] });
-  await db.doc('homework/byOmar').set({ classId: 'c1', studentId: 's1', teacherId: 'omar', invitedTeacherIds: ['omar', 'cara'] });
-  await db.doc('attendance/byCara').set({ classId: 'c1', studentId: 's1', teacherId: 'cara', invitedTeacherIds: ['omar', 'cara'] });
+  await db.doc('homework/byOmar').set({ classId: 'c1', studentId: 's1', teacherId: 'omar' });
+  await db.doc('attendance/byCara').set({ classId: 'c1', studentId: 's1', teacherId: 'cara' });
 });
 
 describe('addCoTeacher', () => {
-  it('gives a teacher with an account the class and its records', async () => {
+  it('gives a teacher with an account the class', async () => {
     expect(await call('addCoTeacher', 'omar', { classId: 'c1', email: ' New@x.co ' })).toEqual({ status: 'accepted' });
     expect((await get('classes/c1'))!.adminUserIds).toEqual(['omar', 'cara', 'new']);
-    expect((await get('homework/byOmar'))!.invitedTeacherIds).toContain('new');
-    expect((await get('students/s1'))!.invitedTeacherIds).toContain('new');
     expect((await get('users/new'))!.adminClassIds).toEqual(['c1']);
     expect((await db.collection('adminInvites').get()).docs.map((d) => d.data())).toMatchObject([{ email: 'new@x.co', status: 'accepted', userId: 'new' }]);
   });
@@ -116,14 +114,13 @@ describe('addCoTeacher', () => {
 });
 
 describe('removeCoTeacher', () => {
-  it('takes them off the class, its records and their invite', async () => {
+  it('takes them off the class and their invite, and gives what they wrote to the owner', async () => {
     await db.collection('adminInvites').add({ email: 'cara@x.co', classId: 'c1', status: 'accepted', userId: 'cara' });
     const before = (await get('classes/c1'))!;
     expect(await call('removeCoTeacher', 'omar', { classId: 'c1', email: 'cara@x.co' })).toEqual({ removed: true });
     await trigger(before);
     expect((await get('classes/c1'))!.adminUserIds).toEqual(['omar']);
-    expect((await get('homework/byOmar'))!.invitedTeacherIds).toEqual(['omar']);
-    expect((await get('students/s1'))!.invitedTeacherIds).toEqual(['omar']);
+    for (const path of ['homework/byOmar', 'attendance/byCara']) expect((await get(path))!.teacherId).toBe('omar');
     expect((await get('users/cara'))!.adminClassIds).toEqual([]);
     expect((await db.collection('adminInvites').get()).size).toBe(0);
     expect(await code(call('removeCoTeacher', 'cara', { classId: 'c1', email: 'omar@x.co' }))).toBe('permission-denied');
@@ -140,9 +137,6 @@ describe('transferClass', () => {
     expect(cls.admins).toMatchObject([{ email: 'omar@x.co', userId: 'omar', inviteStatus: 'accepted' }]);
     expect(cls.adminUserIds.sort()).toEqual(['cara', 'omar']);
     expect((await get('students/s1'))).toMatchObject({ teacherId: 'cara', classIds: ['c1'] });
-    for (const path of ['homework/byOmar', 'attendance/byCara']) {
-      expect((await get(path))!.invitedTeacherIds.sort()).toEqual(['cara', 'omar']);
-    }
     expect((await get('homework/byOmar'))!.teacherId).toBe('omar');
     expect((await get('users/omar'))).toMatchObject({ classIds: [], adminClassIds: ['c1'] });
     expect((await get('users/cara'))).toMatchObject({ classIds: ['c1'], adminClassIds: [] });
@@ -156,9 +150,8 @@ describe('transferClass', () => {
     await call('removeCoTeacher', 'head', { classId: 'c1', email: 'omar@x.co' });
     await trigger(before);
     expect((await get('classes/c1'))!.adminUserIds.sort()).toEqual(['bilal', 'cara']);
-    expect(await get('homework/byOmar')).toMatchObject({ teacherId: 'bilal', invitedTeacherIds: ['cara', 'bilal'] });
+    expect(await get('homework/byOmar')).toMatchObject({ teacherId: 'bilal' });
     expect((await get('attendance/byCara'))!.teacherId).toBe('cara');
-    expect((await get('students/s1'))!.invitedTeacherIds.sort()).toEqual(['bilal', 'cara']);
   });
 
   it("is only for the school's admins, their classes, and people at the school", async () => {
@@ -181,7 +174,7 @@ describe('closeTeacherAccount', () => {
     await call('closeTeacherAccount', 'omar');
     await trigger(before);
     expect(await get('classes/c1')).toMatchObject({ teacherId: 'head', orgId: 'X', adminUserIds: ['head', 'cara'] });
-    expect(await get('homework/byOmar')).toMatchObject({ teacherId: 'head', invitedTeacherIds: ['cara', 'head'] });
+    expect(await get('homework/byOmar')).toMatchObject({ teacherId: 'head' });
     expect((await get('students/s1'))!.teacherId).toBe('head');
     expect((await get('users/mum'))!.studentIds).toContain('s1');
     expect(await get('classes/own')).toBeUndefined();
@@ -293,6 +286,11 @@ describe('parents of a student', () => {
   it("shows the student's teachers the names parents signed up with", async () => {
     expect(await call('getParentNames', 'cara', { studentId: 's1' })).toEqual({ names: { mum: { firstName: 'Mariam', lastName: 'K' } } });
     for (const uid of ['bilal', 'mum']) expect(await code(call('getParentNames', uid, { studentId: 's1' }))).toBe('permission-denied');
+    // A list left over on the student grants nothing; teaching any class they're in does.
+    await db.doc('students/s1').update({ invitedTeacherIds: ['bilal'] });
+    expect(await code(call('getParentNames', 'bilal', { studentId: 's1' }))).toBe('permission-denied');
+    await db.doc('students/s1').update({ classIds: ['c1', 'c2'] });
+    expect((await call('getParentNames', 'bilal', { studentId: 's1' })).names.mum.firstName).toBe('Mariam');
   });
 
   it('unlinks only the parents named, and withdraws their invites', async () => {

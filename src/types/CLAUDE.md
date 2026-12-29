@@ -24,13 +24,13 @@ TypeScript interfaces. Exported via `index.ts` barrel file.
 - `Shift` — `date` ('yyyy-MM-dd'), `start`/`end` ('HH:mm'), `locationId`, `locationName`
 
 ## student.types.ts
-- `Student` — `id`, `firstName`, `lastName`, `classId`, `classIds?: string[]` (every class; server-set), `teacherId`, `parents: Parent[]`, `parentUserIds?: string[]`, `invitedTeacherIds?: string[]`
+- `Student` — `id`, `firstName`, `lastName`, `classId`, `classIds?: string[]` (every class; server-set), `teacherId`, `parents: Parent[]`, `parentUserIds?: string[]`
 - `Parent` — `firstName`, `lastName`, `email`, `userId?`, `inviteStatus` (`'pending' | 'sent' | 'accepted'`)
 - `CreateStudentData` — `firstName`, `lastName`, `parents[]` (without userId/inviteStatus)
 
 ## homework.types.ts
-- `Homework` — `id`, `studentId`, `classId`, `teacherId`, `title`, `description?`, `dueDate?`, `status`, `evaluation?`, `parentUserIds?: string[]`, `invitedTeacherIds?: string[]`
+- `Homework` — `id`, `studentId`, `classId`, `teacherId`, `title`, `description?`, `dueDate?`, `status`, `evaluation?`, `parentUserIds?: string[]`
 - `HomeworkEvaluation` — enum of evaluation levels
 
 ## attendance.types.ts
-- `Attendance` — `id`, `studentId`, `classId`, `teacherId`, `date`, `status` (`'present' | 'absent' | 'late' | 'excused'`), `notes?`, `parentUserIds?: string[]`, `invitedTeacherIds?: string[]`
+- `Attendance` — `id`, `studentId`, `classId`, `teacherId`, `date`, `status` (`'present' | 'absent' | 'late' | 'excused'`), `notes?`, `parentUserIds?: string[]`

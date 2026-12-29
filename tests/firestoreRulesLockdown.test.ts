@@ -26,7 +26,7 @@ beforeEach(async () => {
     const cls = { name: 'Hifz', teacherId: 'owner', admins: [{ email: 'co@x.co', userId: 'co', inviteStatus: 'accepted' }], adminUserIds: ['owner', 'co'], studentCount: 1 };
     await setDoc(doc(db, 'classes/school'), { ...cls, orgId: 'X' });
     await setDoc(doc(db, 'classes/own'), cls);
-    await setDoc(doc(db, 'students/s1'), { classId: 'school', classIds: ['school'], teacherId: 'owner', parents: [], parentUserIds: ['mum'], invitedTeacherIds: ['owner', 'co'] });
+    await setDoc(doc(db, 'students/s1'), { classId: 'school', classIds: ['school'], teacherId: 'owner', parents: [], parentUserIds: ['mum'] });
     await setDoc(doc(db, 'invites/i1'), { email: 'mum@x.co', studentId: 's1', status: 'pending' });
     await setDoc(doc(db, 'adminInvites/a1'), { email: 'co@x.co', classId: 'school', status: 'pending' });
   });
@@ -90,9 +90,9 @@ describe('classes', () => {
 });
 
 describe('invites', () => {
-  it('to parents are created by the teacher and read by no one', async () => {
-    await assertSucceeds(addDoc(collection(as('co'), 'invites'), { email: 'dad@x.co', studentId: 's1', status: 'pending' }));
-    for (const uid of ['owner', 'mum', 'stranger']) {
+  it('to parents are created, read and withdrawn only by functions', async () => {
+    for (const uid of ['owner', 'co', 'mum', 'stranger']) {
+      await assertFails(addDoc(collection(as(uid), 'invites'), { email: 'dad@x.co', studentId: 's1', status: 'pending' }));
       await assertFails(getDoc(doc(as(uid), 'invites/i1')));
       await assertFails(deleteDoc(doc(as(uid), 'invites/i1')));
     }
@@ -111,7 +111,7 @@ describe('invites', () => {
 
 describe('students', () => {
   it('are added only by a function', async () => {
-    await assertFails(setDoc(doc(as('owner'), 'students/s2'), { classId: 'own', teacherId: 'owner', parents: [], invitedTeacherIds: ['owner'] }));
+    await assertFails(setDoc(doc(as('owner'), 'students/s2'), { classId: 'own', teacherId: 'owner', parents: [] }));
     await assertSucceeds(getDoc(doc(as('mum'), 'students/s1')));
   });
 });
@@ -125,7 +125,7 @@ describe("a school's admin and its students' records", () => {
       const db = ctx.firestore() as unknown as Firestore;
       for (const name of ['homework', 'attendance']) {
         for (const classId of ['school', 'own']) {
-          await setDoc(doc(db, name, classId), { studentId: 's1', classId, teacherId: 'owner', invitedTeacherIds: ['owner', 'co'], parentUserIds: ['mum'] });
+          await setDoc(doc(db, name, classId), { studentId: 's1', classId, teacherId: 'owner', parentUserIds: ['mum'] });
         }
       }
       await setDoc(doc(db, 'organizations/Y'), { memberUserIds: ['stranger'] });
@@ -145,7 +145,7 @@ describe("a school's admin and its students' records", () => {
     for (const name of ['homework', 'attendance']) {
       await assertFails(updateDoc(doc(as('head'), name, 'school'), { status: 'late' }));
       await assertFails(deleteDoc(doc(as('head'), name, 'school')));
-      await assertFails(addDoc(collection(as('head'), name), { studentId: 's1', classId: 'school', teacherId: 'head', invitedTeacherIds: ['head'] }));
+      await assertFails(addDoc(collection(as('head'), name), { studentId: 's1', classId: 'school', teacherId: 'head' }));
     }
     await assertFails(updateDoc(doc(as('head'), 'students/s1'), { firstName: 'X' }));
   });

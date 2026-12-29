@@ -10,7 +10,7 @@ Expo React Native app for Islamic school teachers to manage classes, students, h
 
 ## Roles
 - **Teacher** (class owner): Creates classes, adds students, assigns homework, marks attendance, invites parents, invites co-teachers. Only the class owner can invite co-teachers — invited teachers cannot invite others.
-- **Invited Teacher**: Another teacher given shared access to a class via admin invite. Can manage students, homework, and attendance but cannot invite other co-teachers or delete the class. Tracked via `invitedTeacherIds[]` on docs and `adminClassIds[]` on user profile
+- **Invited Teacher**: Another teacher given shared access to a class via admin invite. Can manage students, homework, and attendance but cannot invite other co-teachers or delete the class. Tracked via `admins[]` / `adminUserIds[]` on the class; `adminClassIds[]` on the user profile is only a hint
 - **Parent**: Views linked children's homework/attendance. Linked via invite email. Tracked via `parentUserIds[]` on docs and `studentIds[]` on user profile
 
 ## The web console mirrors this app
@@ -26,15 +26,15 @@ Pairs to keep in step: `addStudent` (`functions/src/enrollment.ts`) ↔ `functio
 All list queries MUST include a `where` clause that satisfies the security rule statically:
 - **Teacher queries**: `where('teacherId', '==', uid)`
 - **Parent queries**: `where('parentUserIds', 'array-contains', uid)`
-- **A class's teachers** (owner or co-teacher) and its school's admins: `where('classId', '==', classId)`. Never by
-  `invitedTeacherIds`: nothing asks by it after 1.19.0, and phase 4 deletes it. New records still
-  carry it, because 1.19.0 and older do ask by it.
+- **A class's teachers** (owner or co-teacher) and its school's admins: `where('classId', '==', classId)`.
+- `invitedTeacherIds` is gone from the code: never read or write it. Old records, and new ones made by 1.19.1, still
+  carry it until phase 4 deletes it from the data (`todo.md`); the rules ignore it.
 
 ### `get()` in rules DOES work for list queries
 
 This file used to say `get()`-based helpers only work for single-document
 reads. That is **wrong**, and it matters: it is the stated justification for
-denormalizing `parentUserIds` / `invitedTeacherIds` onto every record.
+denormalizing `parentUserIds` (and once `invitedTeacherIds`) onto every record.
 
 Measured against the emulator (2026-09-26), a list query authorized purely by
 `get()` on another document succeeds:
@@ -73,10 +73,10 @@ not because of any list-query limitation. See `todo.md` #1.
 | `users` | `role`, `classIds`, `studentIds`, `adminClassIds`, `emailVerified` | Own profile only, see "Who can read what" |
 | `classes` | `teacherId`, `orgId?`, `admins[]`, `adminUserIds[]`, `studentCount` | Owner + invited teachers; read: the school's admins too. `admins`/`teacherId` change only in Cloud Functions |
 | `enrollments` | doc id = `{studentId}_{classId}`; `studentId`, `classId`, `active`, `surahAyahMode?` | Who is in which class. Read: that class's teachers + parents. Write: Admin SDK only, except Quran Mode (`surahAyahMode`) by the class's teachers |
-| `students` | `teacherId`, `classId`, `classIds[]`, `parents[]`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
-| `homework` | `teacherId`, `classId`, `studentId`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
-| `attendance` | `teacherId`, `classId`, `studentId`, `parentUserIds[]`, `invitedTeacherIds[]` | Owner + parents + invited teachers |
-| `invites` | `email`, `studentId`, `teacherId`, `status` | Create: the student's teachers. Read and delete: Cloud Functions only |
+| `students` | `teacherId`, `classId`, `classIds[]`, `parents[]`, `parentUserIds[]` | Read: teachers of any of their classes + parents. Write: Cloud Functions only |
+| `homework` | `teacherId`, `classId`, `studentId`, `parentUserIds[]` | The class's teachers + parents |
+| `attendance` | `teacherId`, `classId`, `studentId`, `parentUserIds[]` | The class's teachers + parents |
+| `invites` | `email`, `studentId`, `teacherId`, `status` | Cloud Functions only |
 | `adminInvites` | `email`, `classId`, `status` | Read and accept: whoever has that verified email. The rest: Cloud Functions only |
 | `organizations` | `name`, `members[]`, `memberUserIds[]` | Read: its admins (`memberUserIds`). Write: ilmtrack-admin only |
 | `timekeeping` | doc id = `orgId`; `enabled`, `timezone`, `locations[]` | Org admins (`isOrgAdmin`) |
@@ -92,8 +92,7 @@ relationships:
   these teachers see the Organization tab.
 - **Teaches in** an org: owner or co-teacher (`adminUserIds`) of a class whose
   `orgId` points at it. Grants no read of the org document. Derived by
-  `orgTeacherIds()` in `organization.service.ts`, never from `adminClassIds` or
-  `invitedTeacherIds`.
+  `orgTeacherIds()` in `organization.service.ts`, never from `adminClassIds`.
 
 ## Timekeeping
 
@@ -425,13 +424,12 @@ never from the caller's own user profile. `users/{uid}.adminClassIds` and
   maintained by the `syncClassAdminUserIds` trigger. Never write it from the
   app; the trigger derives it from `admins[]` on every class write, which is
   why older app builds keep working.
-- **Records** — `invitedTeacherIds` / `parentUserIds` on each document.
+- **Records** — teachers through the class; parents through `parentUserIds` on each document.
 - **A student can be in several classes.** `enrollments` decides it.
-  `students.classIds`, `classId`, `teacherId` and `invitedTeacherIds` are worked
+  `students.classIds`, `classId` and `teacherId` are worked
   out from it by `syncStudentClasses` (`functions/src/studentClasses.ts`) on
-  every enrolment write and whenever a class's teachers change. Clients can't
-  write `classId` or `classIds`, can create a student only in a class they
-  teach, and can file homework or attendance only for a student of one.
+  every enrolment write and whenever a class's owner changes. Clients can't
+  write students at all, and can file homework or attendance only for a student of one.
 - **One child, one record inside a school.** Adding a student goes through
   Cloud Functions (`functions/src/enrollment.ts`): look up by a parent's email,
   enrol the child who is already there, and ask "same child?" when a new name
@@ -678,7 +676,7 @@ Always build through `scripts/build-store.sh` (what those run), never a bare
 - A text field with a floating `label` goes through `Input` (`components/common`). If it has to be Paper's `TextInput` directly and also has a `placeholder`, spread `usePlaceholderAfterLabel(placeholder)` into it, as `ShiftSheet` does. Paper shows the placeholder 50ms after focus, while the label is still moving up, so the hint appears before the animation finishes. Use a placeholder only for a real hint (`e.g., Math 101`), never to repeat the label.
 - A screen whose form is centred vertically (sign in, sign up, reset password) scrolls in `KeyboardAwareScrollView` (react-native-keyboard-controller), not `KeyboardAvoidingView`. The avoiding view shrinks the screen when the keyboard opens, so the centred form jumps up while the field's label is still animating; the aware scroll view leaves the layout alone and only scrolls, in step with the keyboard, if the field would be covered.
 - `orderBy` removed from Firestore queries to avoid composite indexes; sorting is done client-side
-- When creating student/homework/attendance docs, always include `parentUserIds` and `invitedTeacherIds`
+- When creating student/homework/attendance docs, always include `parentUserIds`
 - `homework`/`attendance` store `teacherId` = **the creator**, but `students` store the **class owner** (`add.tsx` fetches it deliberately). Any backfill that filters on `teacherId == classOwner` therefore silently misses everything a co-teacher authored — this caused 243 unreachable records; see `todo.md` #6. Filter on `classId` alone.
 - Cloud Functions handle invite acceptance (student doc updates, backfilling access arrays)
 - `emailVerified` field on user doc is stamped by client on first verified login; Cloud Function watches for this transition

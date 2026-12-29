@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Switch, Text } from 'react-native-paper';
 import { useAuth } from '../../contexts/AuthContext';
 import { createHomework, getHomeworkAssignedToday } from '../../services/homework.service';
-import { getStudent, getInvitedTeacherIds, getQuranMode, setQuranMode as saveQuranMode } from '../../services/student.service';
+import { getStudent, getQuranMode, setQuranMode as saveQuranMode } from '../../services/student.service';
 import { AppSnackbar, Button, Input, SheetFooter, Tappable, useFinish, useUnsavedChanges } from '../common';
 import { SurahAyahInput, SurahAyahSelection } from './SurahAyahInput';
 import { surahAyahRangeProblem } from '../../data/quranSurahs';
@@ -120,12 +120,11 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
     setError(null);
 
     try {
-      const freshTeacherIds = await getInvitedTeacherIds(classId);
       await createHomework(studentId, classId, user.uid, {
         title: data.title,
         description: data.description,
         notes: data.notes,
-      }, student?.parentUserIds || [], freshTeacherIds);
+      }, student?.parentUserIds || []);
       logEvent('form_saved', { form: 'add_homework', classId });
       finish();
     } catch (err: any) {

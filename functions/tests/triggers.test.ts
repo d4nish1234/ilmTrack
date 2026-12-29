@@ -40,7 +40,7 @@ async function clear() {
 }
 
 /** A class with `count` students plus one homework and one attendance doc. */
-async function seed(count = 3, invited: string[] = [OWNER]) {
+async function seed(count = 3) {
   await db.collection('classes').doc(CLASS_ID).set({
     name: 'Hifz A',
     teacherId: OWNER,
@@ -54,21 +54,21 @@ async function seed(count = 3, invited: string[] = [OWNER]) {
   for (let i = 0; i < count; i++) {
     await db.collection('students').doc(`s${i}`).set({
       firstName: 'S', lastName: `${i}`, classId: CLASS_ID, teacherId: OWNER,
-      parents: [], parentUserIds: [], invitedTeacherIds: [...invited],
+      parents: [], parentUserIds: [],
     });
   }
   await db.collection('homework').doc('hw1').set({
     studentId: 's0', classId: CLASS_ID, teacherId: OWNER,
-    title: 'T', status: 'assigned', parentUserIds: [], invitedTeacherIds: [...invited],
+    title: 'T', status: 'assigned', parentUserIds: [],
   });
   await db.collection('attendance').doc('att1').set({
     studentId: 's0', classId: CLASS_ID, teacherId: OWNER,
-    status: 'present', parentUserIds: [], invitedTeacherIds: [...invited],
+    status: 'present', parentUserIds: [],
   });
 }
 
-const invitedOn = async (col: string, id: string): Promise<string[]> =>
-  ((await db.collection(col).doc(id).get()).data()?.invitedTeacherIds ?? []) as string[];
+const coTeacher = async () => (await db.collection('classes').doc(CLASS_ID).get()).data()!.admins[0];
+const writtenBy = async (path: string) => (await db.doc(path).get()).data()!.teacherId;
 
 beforeAll(async () => {
   admin = await import('firebase-admin');
@@ -92,15 +92,13 @@ describe('onTeacherInviteAccepted', () => {
     email: 'new@example.com', classId: CLASS_ID, status, userId,
   });
 
-  it('backfills every record in the class when an invite is accepted', async () => {
+  it('marks the co-teacher accepted, under their account', async () => {
     await seed();
+    await db.collection('classes').doc(CLASS_ID).update({ admins: [{ email: 'New@example.com', inviteStatus: 'pending' }] });
     const wrapped = test.wrap(fns.onTeacherInviteAccepted);
     await wrapped({ data: change(invite('pending', NEW_TEACHER), invite('accepted', NEW_TEACHER)) });
 
-    expect(await invitedOn('students', 's0')).toContain(NEW_TEACHER);
-    expect(await invitedOn('students', 's2')).toContain(NEW_TEACHER);
-    expect(await invitedOn('homework', 'hw1')).toContain(NEW_TEACHER);
-    expect(await invitedOn('attendance', 'att1')).toContain(NEW_TEACHER);
+    expect(await coTeacher()).toMatchObject({ userId: NEW_TEACHER, inviteStatus: 'accepted' });
   });
 
   it('repairs an already-accepted invite that is re-pointed at a new uid', async () => {
@@ -108,13 +106,11 @@ describe('onTeacherInviteAccepted', () => {
     // invite still names the dead one. The old guard returned early on
     // before.status === 'accepted', so this could never fire again and one
     // co-teacher stayed invisible for four months.
-    await seed(3, [OWNER, OLD_UID]);
+    await seed();
     const wrapped = test.wrap(fns.onTeacherInviteAccepted);
     await wrapped({ data: change(invite('accepted', OLD_UID), invite('accepted', NEW_TEACHER)) });
 
-    expect(await invitedOn('students', 's0')).toContain(NEW_TEACHER);
-    const cls = (await db.collection('classes').doc(CLASS_ID).get()).data()!;
-    expect(cls.admins[0].userId).toBe(NEW_TEACHER);
+    expect((await coTeacher()).userId).toBe(NEW_TEACHER);
   });
 
   it('does nothing when an accepted invite is written unchanged', async () => {
@@ -122,7 +118,7 @@ describe('onTeacherInviteAccepted', () => {
     const wrapped = test.wrap(fns.onTeacherInviteAccepted);
     await wrapped({ data: change(invite('accepted', NEW_TEACHER), invite('accepted', NEW_TEACHER)) });
 
-    expect(await invitedOn('students', 's0')).not.toContain(NEW_TEACHER);
+    expect((await coTeacher()).userId).toBe(OLD_UID);
   });
 
   it('does nothing while the invite is still pending', async () => {
@@ -130,7 +126,7 @@ describe('onTeacherInviteAccepted', () => {
     const wrapped = test.wrap(fns.onTeacherInviteAccepted);
     await wrapped({ data: change(invite('pending', NEW_TEACHER), invite('pending', NEW_TEACHER)) });
 
-    expect(await invitedOn('students', 's0')).not.toContain(NEW_TEACHER);
+    expect((await coTeacher()).userId).toBe(OLD_UID);
   });
 });
 
@@ -145,46 +141,36 @@ describe('onTeacherRemoved', () => {
       )
     );
 
-  it('strips the removed teacher from every record in the class', async () => {
-    await seed(3, [OWNER, NEW_TEACHER]);
-    const wrapped = test.wrap(fns.onTeacherRemoved);
-    await wrapped({
-      data: classChange(
-        [{ email: 'new@example.com', userId: NEW_TEACHER, inviteStatus: 'accepted' }],
-        []
-      ),
-      params: { classId: CLASS_ID },
-    });
+  const NEW = { email: 'new@example.com', userId: NEW_TEACHER, inviteStatus: 'accepted' };
+  const removed = (before: unknown[], after: unknown[]) =>
+    test.wrap(fns.onTeacherRemoved)({ data: classChange(before, after), params: { classId: CLASS_ID } });
 
-    expect(await invitedOn('students', 's0')).toEqual([OWNER]);
-    expect(await invitedOn('students', 's2')).toEqual([OWNER]);
-    expect(await invitedOn('homework', 'hw1')).toEqual([OWNER]);
-    expect(await invitedOn('attendance', 'att1')).toEqual([OWNER]);
+  it('gives what the removed teacher wrote in the class to the owner, and nothing else', async () => {
+    await seed();
+    await db.doc('homework/hw1').update({ teacherId: NEW_TEACHER });
+    await db.doc('attendance/att1').update({ teacherId: 'other-uid' });
+    await db.doc('homework/elsewhere').set({ classId: 'another', teacherId: NEW_TEACHER });
+    await removed([NEW], []);
+
+    expect(await writtenBy('homework/hw1')).toBe(OWNER);
+    expect(await writtenBy('attendance/att1')).toBe('other-uid');
+    expect(await writtenBy('homework/elsewhere')).toBe(NEW_TEACHER);
   });
 
-  it('leaves everyone else alone', async () => {
-    await seed(2, [OWNER, NEW_TEACHER, 'other-uid']);
-    const wrapped = test.wrap(fns.onTeacherRemoved);
-    await wrapped({
-      data: classChange(
-        [{ email: 'new@example.com', userId: NEW_TEACHER, inviteStatus: 'accepted' }],
-        []
-      ),
-      params: { classId: CLASS_ID },
-    });
-
-    const ids = await invitedOn('students', 's0');
-    expect(ids).toContain('other-uid');
-    expect(ids).not.toContain(NEW_TEACHER);
+  it('handles more records than one batch', async () => {
+    await seed(1);
+    const writer = db.bulkWriter();
+    for (let i = 0; i < 460; i++) writer.set(db.doc(`homework/big${i}`), { classId: CLASS_ID, teacherId: NEW_TEACHER });
+    await writer.close();
+    await removed([NEW], []);
+    expect((await db.collection('homework').where('teacherId', '==', NEW_TEACHER).get()).size).toBe(0);
   });
 
   it('does nothing when the admins array is unchanged', async () => {
-    await seed(2, [OWNER, NEW_TEACHER]);
-    const admins = [{ email: 'new@example.com', userId: NEW_TEACHER, inviteStatus: 'accepted' }];
-    const wrapped = test.wrap(fns.onTeacherRemoved);
-    await wrapped({ data: classChange(admins, admins), params: { classId: CLASS_ID } });
-
-    expect(await invitedOn('students', 's0')).toContain(NEW_TEACHER);
+    await seed();
+    await db.doc('homework/hw1').update({ teacherId: NEW_TEACHER });
+    await removed([NEW], [NEW]);
+    expect(await writtenBy('homework/hw1')).toBe(NEW_TEACHER);
   });
 });
 

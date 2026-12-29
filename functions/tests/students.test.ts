@@ -48,7 +48,7 @@ beforeEach(async () => {
   await db.doc('classes/c2').set({ name: 'Arabic', teacherId: 'bilal', orgId: 'X', admins: [], studentCount: 1 });
   await db.doc('classes/own').set({ name: 'Private', teacherId: 'dan', admins: [], studentCount: 1 });
   await db.doc('students/s1').set({
-    firstName: 'A', lastName: 'K', classId: 'c1', classIds: ['c1', 'c2', 'own'], teacherId: 'omar', invitedTeacherIds: ['omar', 'cara', 'bilal', 'dan'],
+    firstName: 'A', lastName: 'K', classId: 'c1', classIds: ['c1', 'c2', 'own'], teacherId: 'omar',
     parents: [
       { firstName: 'Mum', lastName: 'K', email: 'mum@x.co', userId: 'mum', inviteStatus: 'accepted' },
       { firstName: 'Dad', lastName: 'K', email: 'dad@x.co', inviteStatus: 'pending' },

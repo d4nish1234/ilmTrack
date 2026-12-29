@@ -20,7 +20,6 @@ export interface Homework {
   classId: string;
   teacherId: string;
   parentUserIds?: string[];
-  invitedTeacherIds?: string[];
   title: string;
   description?: string;
   dueDate?: Timestamp;

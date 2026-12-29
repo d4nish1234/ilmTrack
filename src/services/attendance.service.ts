@@ -23,15 +23,13 @@ export async function createAttendance(
   classId: string,
   teacherId: string,
   data: CreateAttendanceData,
-  parentUserIds: string[] = [],
-  invitedTeacherIds: string[] = []
+  parentUserIds: string[] = []
 ): Promise<string> {
   const docRef = await addDoc(attendanceRef, {
     studentId,
     classId,
     teacherId,
     parentUserIds,
-    invitedTeacherIds,
     date: Timestamp.fromDate(data.date),
     status: data.status,
     notes: data.notes || null,
@@ -104,8 +102,7 @@ export async function setAttendanceForDate(
   teacherId: string,
   date: Date,
   status: AttendanceStatus,
-  parentUserIds: string[] = [],
-  invitedTeacherIds: string[] = []
+  parentUserIds: string[] = []
 ): Promise<void> {
   const existing = await getStudentAttendanceForDate(studentId, classId, date);
 
@@ -119,7 +116,7 @@ export async function setAttendanceForDate(
   await createAttendance(studentId, classId, teacherId, {
     date,
     status,
-  }, parentUserIds, invitedTeacherIds);
+  }, parentUserIds);
 }
 
 /**

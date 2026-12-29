@@ -3,9 +3,8 @@
  *
  * `enrollments` is the source of truth. The student document carries copies,
  * because security rules can't query enrollments: `classIds` (every class),
- * `classId` (the first of them, which older builds and the console read),
- * `teacherId` (that class's owner) and `invitedTeacherIds` (every teacher of
- * every class). syncStudentClasses() works all four out from the enrolments
+ * `classId` (the first of them, which the console reads) and `teacherId` (that
+ * class's owner). syncStudentClasses() works all three out from the enrolments
  * and the class documents and sets them outright, so running it again, or
  * twice at once, always ends in the same place. Never patch one by hand.
  */
@@ -23,17 +22,6 @@ interface ParentEntry {
   email?: string;
   userId?: string;
   inviteStatus?: string;
-}
-
-interface ClassData {
-  teacherId: string;
-  admins?: { userId?: string; inviteStatus?: string }[];
-}
-
-/** The class's owner and accepted co-teachers. */
-function teachersOf(cls: ClassData): string[] {
-  const accepted = (cls.admins ?? []).filter((a) => a.userId && a.inviteStatus === 'accepted');
-  return [cls.teacherId, ...accepted.map((a) => a.userId as string)];
 }
 
 const unique = (ids: (string | undefined)[]) => [...new Set(ids.filter((id): id is string => !!id))];
@@ -84,7 +72,6 @@ export async function syncStudentClasses(studentId: string): Promise<void> {
       classId: classes[0].id,
       classIds: classes.map((c) => c.id),
       teacherId: classes[0].data()!.teacherId,
-      invitedTeacherIds: unique(classes.flatMap((c) => teachersOf(c.data() as ClassData))),
     });
   });
 }
@@ -92,22 +79,19 @@ export async function syncStudentClasses(studentId: string): Promise<void> {
 /**
  * Put a student who already has a record in one more class. Safe to repeat.
  *
- * Their class and teacher lists are extended in the same write as the
+ * Their list of classes is extended in the same write as the
  * enrolment: the app's roster reads each student the moment an enrolment
  * appears, and leaves out one the rules don't let it read yet.
  * Returns false if the student is gone.
  */
-export async function enrollInClass(studentId: string, classId: string, cls: ClassData): Promise<boolean> {
+export async function enrollInClass(studentId: string, classId: string): Promise<boolean> {
   const studentRef = db().collection('students').doc(studentId);
   const enrollmentRef = db().collection('enrollments').doc(`${studentId}_${classId}`);
   const found = await db().runTransaction(async (t) => {
     const [student, enrollment] = await t.getAll(studentRef, enrollmentRef);
     if (!student.exists) return false;
     if (enrollment.data()?.active === true) return true;
-    t.update(studentRef, {
-      classIds: FieldValue.arrayUnion(classId),
-      invitedTeacherIds: FieldValue.arrayUnion(...teachersOf(cls)),
-    });
+    t.update(studentRef, { classIds: FieldValue.arrayUnion(classId) });
     t.set(enrollmentRef, {
       studentId,
       classId,
@@ -130,7 +114,7 @@ export const syncStudentClassesOnEnrollment = onDocumentWritten(
   }
 );
 
-/** After a class's teachers change: everyone enrolled in it. */
+/** After a class's owner changes: everyone enrolled in it. */
 export async function syncStudentsInClass(classId: string): Promise<void> {
   const enrolled = await db()
     .collection('enrollments')

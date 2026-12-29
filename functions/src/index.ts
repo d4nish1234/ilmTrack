@@ -13,7 +13,7 @@ import {
   welcomeEmail,
 } from './email';
 import { recordPushResult } from './systemStatus';
-import { deleteClassAndRecords, isOrgAdmin } from './classTeachers';
+import { deleteClassAndRecords, isOrgAdmin, reassignRecords } from './classTeachers';
 import { setStudentCount } from './enrollment';
 import { parentsWithAccounts } from './people';
 import {
@@ -64,40 +64,6 @@ interface HomeworkData {
  * field exists — already-installed app versions keep writing only `admins` and
  * continue to work.
  */
-/** Firestore allows 500 writes per batch; leave headroom. */
-const BATCH_LIMIT = 450;
-
-/**
- * Apply one update to many documents, in batches.
- *
- * These backfills span students + homework + attendance for a whole class and
- * exceed 500 writes on a busy class. A single batch is all-or-nothing, so it
- * threw and the log-only catch swallowed it — leaving a removed teacher with
- * full access, or a new one with none. Chunking trades atomicity for
- * completeness, which is the right way round here: every write is an
- * arrayUnion/arrayRemove, so a partial run is fixed by running it again.
- */
-async function updateInChunks(
-  refs: FirebaseFirestore.DocumentReference[],
-  data: FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>
-): Promise<void> {
-  for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
-    const batch = db.batch();
-    for (const ref of refs.slice(i, i + BATCH_LIMIT)) batch.update(ref, data);
-    await batch.commit();
-  }
-}
-
-/** Every student/homework/attendance document belonging to a class. */
-async function classRecordRefs(classId: string): Promise<FirebaseFirestore.DocumentReference[]> {
-  const snaps = await Promise.all(
-    ['students', 'homework', 'attendance'].map((name) =>
-      db.collection(name).where('classId', '==', classId).get()
-    )
-  );
-  return snaps.flatMap((snap) => snap.docs.map((d) => d.ref));
-}
-
 /**
  * Give every new student an enrolment.
  *
@@ -500,9 +466,9 @@ export const onInviteAccepted = onDocumentUpdated(
 );
 
 /**
- * When a teacher invite is accepted (status changes to 'accepted'):
- * 1. Update the class doc's admin entry with inviteStatus: 'accepted' and userId
- * 2. Backfill invitedTeacherIds on all student/homework/attendance docs in that class
+ * When a teacher invite is accepted (status changes to 'accepted'): mark the
+ * class's admin entry accepted, with their userId. syncClassAdminUserIds then
+ * puts them on adminUserIds, which is what gives them the class and its records.
  */
 export const onTeacherInviteAccepted = onDocumentUpdated(
   { document: 'adminInvites/{inviteId}', region: 'us-central1' },
@@ -515,7 +481,7 @@ export const onTeacherInviteAccepted = onDocumentUpdated(
     // invite is re-pointed at a different uid. The second case is how a teacher
     // who deleted and recreated their account gets repaired: their next sign-in
     // writes the new uid here (AuthContext.acceptPendingAdminInvites) and the
-    // class document and records are rewritten below. Without it a stale
+    // class document is rewritten below. Without it a stale
     // 'accepted' invite can never fire this trigger again — which is exactly
     // how one co-teacher stayed invisible for four months.
     if (after.status !== 'accepted') return;
@@ -533,7 +499,6 @@ export const onTeacherInviteAccepted = onDocumentUpdated(
     }
 
     try {
-      // 1. Update class doc: set admin's inviteStatus and userId
       const classRef = db.collection('classes').doc(classId);
       const classDoc = await classRef.get();
       if (!classDoc.exists) {
@@ -552,13 +517,7 @@ export const onTeacherInviteAccepted = onDocumentUpdated(
 
       await classRef.update({ admins: updatedAdmins });
 
-      // 2. Backfill invitedTeacherIds across every record in the class
-      const refs = await classRecordRefs(classId);
-      await updateInChunks(refs, {
-        invitedTeacherIds: FieldValue.arrayUnion(teacherUserId),
-      });
-
-      console.log(`Teacher invite accepted: teacher ${teacherUserId} linked to class ${classId}, backfilled ${refs.length} records`);
+      console.log(`Teacher invite accepted: teacher ${teacherUserId} linked to class ${classId}`);
     } catch (error) {
       console.error('Error in onTeacherInviteAccepted:', error);
     }
@@ -567,10 +526,9 @@ export const onTeacherInviteAccepted = onDocumentUpdated(
 
 /**
  * When a class's teachers change (its owner or admins array):
- * - removed: take their userId off invitedTeacherIds on all student/homework/attendance docs in that class
- * - added or removed: work out again who teaches each enrolled student. A student
- *   in two classes may be filed under the other one, which the query by classId
- *   misses, and a teacher removed from this class may still teach them in that one
+ * - someone left: what they wrote belongs to the class, and the rules let a
+ *   record's teacherId read it, so it goes to the owner
+ * - the owner changed: each student filed under the class carries its owner's id
  */
 export const onTeacherRemoved = onDocumentUpdated(
   { document: 'classes/{classId}', region: 'us-central1' },
@@ -594,36 +552,12 @@ export const onTeacherRemoved = onDocumentUpdated(
     const afterAdminUserIds = teachers(after);
     const removedUserIds = [...beforeAdminUserIds].filter((uid) => !afterAdminUserIds.has(uid));
 
-    const added = [...afterAdminUserIds].some((uid) => !beforeAdminUserIds.has(uid));
-    if (removedUserIds.length === 0 && !added) return;
+    const ownerChanged = before.teacherId !== after.teacherId;
+    if (removedUserIds.length === 0 && !ownerChanged) return;
 
     try {
-      if (removedUserIds.length === 0) {
-        await syncStudentsInClass(classId);
-        return;
-      }
-
-      // Queried once, not once per removed teacher: the old loop re-read all
-      // three collections for each uid and accumulated every write into one
-      // batch, which made the 500-write cliff easier to hit, not harder.
-      const refs = await classRecordRefs(classId);
-
-      for (const removedUserId of removedUserIds) {
-        await updateInChunks(refs, {
-          invitedTeacherIds: FieldValue.arrayRemove(removedUserId),
-        });
-        // What they wrote belongs to the class: the rules let a record's
-        // teacherId read it, so it goes to the owner.
-        const written = await Promise.all(
-          ['homework', 'attendance'].map((name) =>
-            db.collection(name).where('classId', '==', classId).where('teacherId', '==', removedUserId).get()
-          )
-        );
-        await updateInChunks(written.flatMap((snap) => snap.docs.map((d) => d.ref)), { teacherId: after.teacherId });
-      }
-      await syncStudentsInClass(classId);
-
-      console.log(`Removed teachers ${removedUserIds.join(', ')} from ${refs.length} records in class ${classId}`);
+      for (const uid of removedUserIds) await reassignRecords(classId, uid, after.teacherId);
+      if (ownerChanged) await syncStudentsInClass(classId);
     } catch (error) {
       console.error('Error in onTeacherRemoved:', error);
     }

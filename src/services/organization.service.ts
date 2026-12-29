@@ -6,8 +6,7 @@
  *   organization document. Only these people see the Organization tab.
  * - Teaching in one: being the owner or a co-teacher of a class whose `orgId`
  *   points at it. Read from each class's `adminUserIds`, never from
- *   `users/{uid}.adminClassIds` (a UI hint known to drift) and never from
- *   `invitedTeacherIds` on records (being removed in phase 4).
+ *   `users/{uid}.adminClassIds` (a UI hint known to drift).
  */
 import {
   collection,

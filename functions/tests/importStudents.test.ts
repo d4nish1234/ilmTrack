@@ -108,7 +108,6 @@ describe('importStudents', () => {
       classId: 'c1',
       teacherId: OWNER,
       parentUserIds: [],
-      invitedTeacherIds: [OWNER, CO],
     });
     expect(student.parents.map((p: { inviteStatus: string }) => p.inviteStatus)).toEqual(['pending', 'pending']);
 
@@ -203,7 +202,7 @@ describe('importStudents and children the school already has', () => {
   const child = async (id: string, classId: string, firstName: string) => {
     await db.doc(`students/${id}`).set({
       firstName, lastName: 'Ali', classId, teacherId: 'other', parents: [{ ...parent('zainab@x.co'), inviteStatus: 'accepted', userId: 'z' }],
-      parentUserIds: ['z'], invitedTeacherIds: ['other'],
+      parentUserIds: ['z'],
     });
     await db.doc(`enrollments/${id}_${classId}`).set({ studentId: id, classId, active: true });
     await db.collection('invites').add({ email: 'zainab@x.co', studentId: id, status: 'accepted' });
