@@ -1,125 +1,19 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, View, FlatList, RefreshControl, ScrollView } from 'react-native';
 import { Text, Card, Chip, IconButton } from 'react-native-paper';
 import { useNavigation } from 'expo-router';
-import { useAuth } from '../../src/contexts/AuthContext';
-import { useChildFilter } from '../../src/contexts/ChildFilterContext';
+import { useParentRecords } from '../../src/hooks/useParentRecords';
 import { Button, LoadingSpinner, StatusLabel, headerButtons } from '../../src/components/common';
-import { Student, Attendance } from '../../src/types';
-import { firestore } from '../../src/config/firebase';
-import { doc, getDoc, QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
+import { Attendance } from '../../src/types';
 import { getAttendancePaginatedForParent } from '../../src/services/attendance.service';
 import { format } from 'date-fns';
 import { colors, spacing, typography, headerButtonColor } from '../../src/constants/theme';
 
-// Deduplicate students by name (same child in multiple classes)
-function deduplicateStudentsByName(students: Student[]): Student[] {
-  const seen = new Map<string, Student>();
-  for (const student of students) {
-    const key = `${student.firstName.toLowerCase()}-${student.lastName.toLowerCase()}`;
-    if (!seen.has(key)) {
-      seen.set(key, student);
-    }
-  }
-  return Array.from(seen.values());
-}
-
-// Get all student IDs for a given unique child (handles same child in multiple classes)
-function getStudentIdsForChild(students: Student[], childId: string): string[] {
-  const targetStudent = students.find(s => s.id === childId);
-  if (!targetStudent) return [childId];
-
-  return students
-    .filter(s =>
-      s.firstName.toLowerCase() === targetStudent.firstName.toLowerCase() &&
-      s.lastName.toLowerCase() === targetStudent.lastName.toLowerCase()
-    )
-    .map(s => s.id);
-}
-
 export default function ParentAttendanceScreen() {
-  const { user, checkForNewInvites } = useAuth();
-  const { selectedChildId, setSelectedChildId } = useChildFilter();
-  const [students, setStudents] = useState<Student[]>([]);
-  const [attendance, setAttendance] = useState<Attendance[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const PAGE_SIZE = 10;
-
-  // Get unique children (deduplicated by name)
-  const uniqueChildren = useMemo(() => deduplicateStudentsByName(students), [students]);
-  const showFilter = uniqueChildren.length > 1;
-
-  // Filter attendance based on selected child
-  const filteredAttendance = useMemo(() => {
-    if (!selectedChildId) return attendance; // Show all
-    const childStudentIds = getStudentIdsForChild(students, selectedChildId);
-    return attendance.filter(a => childStudentIds.includes(a.studentId));
-  }, [attendance, selectedChildId, students]);
-
-  const fetchStudents = useCallback(async () => {
-    if (!user?.studentIds?.length) return [];
-
-    const studentDocs = await Promise.all(
-      user.studentIds!.map((id) =>
-        getDoc(doc(firestore, 'students', id)).catch(() => null)
-      )
-    );
-
-    return studentDocs
-      .filter((docSnap) => docSnap?.exists())
-      .map((docSnap) => ({ id: docSnap!.id, ...docSnap!.data() })) as Student[];
-  }, [user?.studentIds]);
-
-  const fetchAttendance = useCallback(async (isLoadMore = false) => {
-    if (!user?.uid) return;
-
-    if (isLoadMore) {
-      setLoadingMore(true);
-    }
-
-    try {
-      const result = await getAttendancePaginatedForParent(
-        user.uid,
-        PAGE_SIZE,
-        isLoadMore ? lastDoc : null
-      );
-
-      if (isLoadMore) {
-        setAttendance((prev) => [...prev, ...result.data]);
-      } else {
-        setAttendance(result.data);
-      }
-      setLastDoc(result.lastDoc);
-      setHasMore(result.hasMore);
-    } catch (error) {
-      console.error('Error fetching attendance:', error);
-    } finally {
-      setLoadingMore(false);
-    }
-  }, [lastDoc, user?.uid]);
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      // Check for new invites (auto-links new students if found)
-      await checkForNewInvites();
-      const studentList = await fetchStudents();
-      setStudents(studentList);
-      // Reset pagination and refetch
-      setLastDoc(null);
-      setHasMore(false);
-      await fetchAttendance(false);
-    } catch (error) {
-      console.error('Error refreshing:', error);
-    } finally {
-      setRefreshing(false);
-    }
-  }, [fetchStudents, checkForNewInvites, fetchAttendance]);
+  const {
+    children, selectedChildId, setSelectedChildId, hasStudents, records, loading, switching, failed,
+    hasMore, loadMore, loadingMore, refresh, refreshing, studentName,
+  } = useParentRecords(getAttendancePaginatedForParent);
 
   const navigation = useNavigation();
   useEffect(() => {
@@ -130,65 +24,13 @@ export default function ParentAttendanceScreen() {
             icon="refresh"
             iconColor={headerButtonColor}
             size={24}
-            onPress={onRefresh}
+            onPress={refresh}
             disabled={refreshing}
           />
         ),
       }),
     });
-  }, [navigation, onRefresh, refreshing]);
-
-  useEffect(() => {
-    if (!user?.studentIds?.length) {
-      setLoading(false);
-      setStudents([]);
-      setAttendance([]);
-      return;
-    }
-
-    let isMounted = true;
-
-    const fetchData = async () => {
-      try {
-        // Fetch students
-        const studentList = await fetchStudents();
-        if (!isMounted) return;
-        setStudents(studentList);
-
-        // Fetch attendance with pagination (using parentUserIds array-contains)
-        if (user?.uid) {
-          const result = await getAttendancePaginatedForParent(user.uid, PAGE_SIZE, null);
-          if (!isMounted) return;
-          setAttendance(result.data);
-          setLastDoc(result.lastDoc);
-          setHasMore(result.hasMore);
-        }
-        setLoading(false);
-      } catch (error) {
-        if (!isMounted) return;
-        console.error('Error:', error);
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [user?.studentIds, user?.uid, fetchStudents]);
-
-  const handleLoadMore = useCallback(() => {
-    if (!loadingMore && hasMore) {
-      fetchAttendance(true);
-    }
-  }, [loadingMore, hasMore, fetchAttendance]);
-
-  const getStudentName = (studentId: string) => {
-    const student = students.find((s) => s.id === studentId);
-    return student ? `${student.firstName} ${student.lastName}` : 'Unknown';
-  };
-
+  }, [navigation, refresh, refreshing]);
 
   const renderAttendance = ({ item }: { item: Attendance }) => (
     <Card style={styles.card}>
@@ -199,7 +41,7 @@ export default function ParentAttendanceScreen() {
               {item.date ? format(item.date.toDate(), 'EEEE, MMMM d, yyyy') : 'Today'}
             </Text>
             <Text variant={typography.caption} style={styles.studentName}>
-              {getStudentName(item.studentId)}
+              {studentName(item.studentId)}
             </Text>
             {item.notes && (
               <Text variant={typography.caption} style={styles.notes}>
@@ -217,7 +59,10 @@ export default function ParentAttendanceScreen() {
     return <LoadingSpinner message="Loading attendance..." />;
   }
 
-  const emptyMessage = !user?.studentIds?.length
+  const failedMessage = `Couldn't load attendance. Pull down to try again.`;
+  const emptyMessage = failed
+    ? failedMessage
+    : !hasStudents
     ? 'No students linked to your account yet.'
     : selectedChildId
       ? 'No attendance records for this child yet.'
@@ -225,7 +70,7 @@ export default function ParentAttendanceScreen() {
 
   return (
     <View style={styles.container}>
-      {showFilter && (
+      {children.length > 1 && (
         <View style={styles.filterContainer}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
             <Chip
@@ -236,7 +81,7 @@ export default function ParentAttendanceScreen() {
             >
               All Children
             </Chip>
-            {uniqueChildren.map((child) => (
+            {children.map((child) => (
               <Chip
                 key={child.id}
                 selected={selectedChildId === child.id}
@@ -251,32 +96,41 @@ export default function ParentAttendanceScreen() {
         </View>
       )}
       <FlatList
-        data={filteredAttendance}
+        data={records}
         renderItem={renderAttendance}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={filteredAttendance.length > 0 ? styles.listContent : styles.emptyListContent}
+        contentContainerStyle={records.length > 0 ? styles.listContent : styles.emptyListContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} />
         }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Text variant={typography.body} style={styles.emptyText}>
-              {emptyMessage}
-            </Text>
+            {switching ? (
+              <LoadingSpinner />
+            ) : (
+              <Text variant={typography.body} style={styles.emptyText}>
+                {emptyMessage}
+              </Text>
+            )}
           </View>
         }
         ListFooterComponent={
-          hasMore ? (
-            <Button
-              mode="outlined"
-              onPress={handleLoadMore}
-              loading={loadingMore}
-              disabled={loadingMore}
-              style={styles.loadMoreButton}
-            >
-              Load More
-            </Button>
-          ) : undefined
+          <>
+            {failed && records.length > 0 && (
+              <Text variant={typography.caption} style={styles.failedText}>{failedMessage}</Text>
+            )}
+            {hasMore && (
+              <Button
+                mode="outlined"
+                onPress={loadMore}
+                loading={loadingMore}
+                disabled={loadingMore}
+                style={styles.loadMoreButton}
+              >
+                Load More
+              </Button>
+            )}
+          </>
         }
       />
     </View>
@@ -337,6 +191,11 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     color: colors.textSecondary,
+  },
+  failedText: {
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: spacing.sm,
   },
   loadMoreButton: {
     marginTop: spacing.sm,

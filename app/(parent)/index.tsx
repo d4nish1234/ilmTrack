@@ -11,23 +11,12 @@ import { firestore } from '../../src/config/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { getHomeworkPaginatedForParent } from '../../src/services/homework.service';
 import { getAttendancePaginatedForParent } from '../../src/services/attendance.service';
+import { uniqueChildrenOf } from '../../src/utils/children';
 import { format } from 'date-fns';
 import { colors, fontSize, fontWeight, radius, spacing, typography, headerButtonColor } from '../../src/constants/theme';
 
 // The newest homework and attendance shown here; each tab has the rest.
 const RECENT_COUNT = 5;
-
-// Deduplicate students by name (same child in multiple classes)
-function deduplicateStudentsByName(students: Student[]): Student[] {
-  const seen = new Map<string, Student>();
-  for (const student of students) {
-    const key = `${student.firstName.toLowerCase()}-${student.lastName.toLowerCase()}`;
-    if (!seen.has(key)) {
-      seen.set(key, student);
-    }
-  }
-  return Array.from(seen.values());
-}
 
 export default function ParentHomeScreen() {
   const { user, checkForNewInvites } = useAuth();
@@ -241,7 +230,7 @@ export default function ParentHomeScreen() {
       <Card style={styles.card}>
         <Card.Title title="Your Children" />
         <Card.Content>
-          {deduplicateStudentsByName(students).map((student) => (
+          {uniqueChildrenOf(students).map((student) => (
             <View key={student.id} style={styles.studentItem}>
               <Text variant={typography.h4}>
                 {student.firstName} {student.lastName}

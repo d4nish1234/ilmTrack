@@ -2,12 +2,11 @@
 
 Parent screens. Bottom tab layout: Home, Homework, Attendance, Settings.
 
-All data queries use `where('parentUserIds', 'array-contains', user.uid)` — NOT `where('studentId', 'in', ...)`.
+All data queries use `where('parentUserIds', 'array-contains', user.uid)` — never `where('studentId', 'in', ...)` alone, which the rules refuse.
 
 ## Screens
 - **index.tsx** — Dashboard. Fetches students by individual `getDoc` calls using `user.studentIds[]`. Shows recent homework and attendance summaries. The newest five of each come from the same paged queries as the two tabs (`getHomeworkPaginatedForParent`, `getAttendancePaginatedForParent`).
-- **homework.tsx** — Full homework list with pagination. Uses `getHomeworkPaginatedForParent(user.uid, pageSize, lastDoc)`. Supports child filter. Pull-to-refresh calls `checkForNewInvites()`.
-- **attendance.tsx** — Full attendance list with pagination. Uses `getAttendancePaginatedForParent(user.uid, pageSize, lastDoc)`. Same child filter and refresh pattern.
+- **homework.tsx**, **attendance.tsx** — The full lists, ten at a time, both on `useParentRecords` (`src/hooks`): children, child filter, Load More, refresh (which also calls `checkForNewInvites()`). Choosing a child asks the database for that child's records (`studentId in`, on top of `parentUserIds`); never filter the loaded pages instead, they may hold none of that child's. One child can have a record per class (`src/utils/children.ts`).
 - **settings/index.tsx** — The shared `SettingsScreen` (`components/settings`): profile and edit name, change password, notifications, help, sign out, delete account. This route only loads what deleting the account would remove (the children it can see) and passes its role's wording.
 - **settings/help.tsx** — The shared `HelpAndSupportScreen` (`components/settings`) with this role's getting-started steps and FAQs, pushed from Settings. Not a hidden tab: since expo-router 58, focusing a tab hidden with `href: null` redirects to the first tab.
 

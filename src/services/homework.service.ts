@@ -210,16 +210,18 @@ export function getHomeworkPaginatedAsTeacher(
   );
 }
 
-// Parent-specific: query by parentUserIds array-contains
+/** A parent's records, newest first: every child's, or only `studentIds` (one child's records). */
 export function getHomeworkPaginatedForParent(
   parentUserId: string,
   pageSize: number = 10,
-  lastDoc?: QueryDocumentSnapshot<DocumentData> | null
+  lastDoc?: QueryDocumentSnapshot<DocumentData> | null,
+  studentIds?: string[] | null
 ): Promise<PaginatedResult<Homework>> {
   return getPage(
     query(
       homeworkRef,
       where('parentUserIds', 'array-contains', parentUserId),
+      ...(studentIds ? [where('studentId', 'in', studentIds)] : []),
       orderBy('createdAt', 'desc')
     ),
     pageSize,

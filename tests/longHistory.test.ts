@@ -93,6 +93,34 @@ describe.each(asks)('%s', (_name, ask) => {
   });
 });
 
+describe.each([
+  ['homework', (size: number, last: any, of: string[] | null) => homework.getHomeworkPaginatedForParent(ME, size, last, of)],
+  ['attendance', (size: number, last: any, of: string[] | null) => attendance.getAttendancePaginatedForParent(ME, size, last, of)],
+] as const)('one child of several: %s', (name, ask) => {
+  // Older than all of s1's, so the newest page of every child has none of them.
+  beforeEach(() =>
+    testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const add = (id: string, studentId: string, n: number, parentUserIds = [ME]) => {
+        const at = Timestamp.fromDate(dayOf(n));
+        return setDoc(doc(ctx.firestore(), name, id), { studentId, classId: 'a', teacherId: 'other', parentUserIds, createdAt: at, date: at });
+      };
+      await Promise.all([
+        add('x1', 's2', -1), add('x2', 's2-other-class', -2), add('x3', 's2', -3), add('x4', 's3', -4), add('not-mine', 's2', -1, []),
+      ]);
+    })
+  );
+
+  it('has that child, in both their classes, a page at a time', async () => {
+    expect(ids((await ask(10, null, null)).data)).toEqual(newest(10));
+    const one = await ask(2, null, ['s2', 's2-other-class']);
+    expect(ids(one.data)).toEqual(['x1', 'x2']);
+    expect(one.hasMore).toBe(true);
+    const two = await ask(2, one.lastDoc, ['s2', 's2-other-class']);
+    expect(ids(two.data)).toEqual(['x3']);
+    expect(two.hasMore).toBe(false);
+  });
+});
+
 describe("a student's page", () => {
   it('loads only the newest few, and a new one takes its place', async () => {
     let hw: string[] = [];
