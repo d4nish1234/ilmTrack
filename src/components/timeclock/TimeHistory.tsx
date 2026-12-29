@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Divider, IconButton, Text } from 'react-native-paper';
-import { Button, LoadingSpinner, SectionCard } from '../common';
+import { Button, LoadingSpinner } from '../common';
 import { getMyWeek, subscribeToMyEntries } from '../../services/timeclock.service';
 import { shiftViews, weekRangeLabel, weekTotals } from '../../utils/timeclock';
 import { formatDuration, shiftWeek } from '../../utils/timekeeping';
@@ -109,18 +109,18 @@ export function TimeHistory({ teacherId, orgIds, thisWeek, now, onBack }: TimeHi
           No shifts this week.
         </Text>
       ) : (
-        <SectionCard
-          title={`Worked ${formatDuration(totals!.workedMinutes)}${
-            totals!.scheduledMinutes > 0 ? ` of ${formatDuration(totals!.scheduledMinutes)}` : ''
-          }`}
-        >
-          {views.map((s) => (
+        <>
+          <Text variant={typography.bodyLarge} style={styles.total}>
+            Worked {formatDuration(totals!.workedMinutes)}
+            {totals!.scheduledMinutes > 0 ? ` of ${formatDuration(totals!.scheduledMinutes)}` : ''}
+          </Text>
+          {views.map((s, i) => (
             <View key={s.entryId}>
-              <Divider />
+              {i > 0 && <Divider />}
               <WeekRow shift={s} now={now} showOrg={showOrgs} />
             </View>
           ))}
-        </SectionCard>
+        </>
       )}
 
       <Button mode="outlined" icon="arrow-left" onPress={onBack} style={styles.back}>
@@ -139,6 +139,11 @@ const styles = StyleSheet.create({
   range: {
     fontWeight: fontWeight.semibold,
   },
+  total: {
+    fontWeight: fontWeight.bold,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+  },
   muted: {
     color: colors.textSecondary,
   },
@@ -151,7 +156,6 @@ const styles = StyleSheet.create({
     height: 120,
   },
   back: {
-    marginTop: spacing.md,
-    backgroundColor: colors.card,
+    marginTop: spacing.xl,
   },
 });

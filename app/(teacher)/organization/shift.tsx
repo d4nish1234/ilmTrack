@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
@@ -14,12 +15,12 @@ import {
   subscribeToTeacherWeek,
   subscribeToTimekeeping,
 } from '../../../src/services/timekeeping.service';
-import { Button, CardNote, LoadingSpinner, SectionCard } from '../../../src/components/common';
+import { Button, LoadingSpinner } from '../../../src/components/common';
 import { ShiftSheet } from '../../../src/components/timekeeping/ShiftSheet';
 import type { Shift, TimeEntry, TimekeepingLocation } from '../../../src/types';
 import { timesheetRows } from '../../../src/utils/timesheet';
 import { templateTitle } from '../../../src/utils/scheduleTemplates';
-import { colors, spacing } from '../../../src/constants/theme';
+import { colors, spacing, typography } from '../../../src/constants/theme';
 
 function deviceTimezone(): string {
   try {
@@ -157,15 +158,15 @@ export default function ShiftScreen() {
   if (draft === 'missing' && !row) {
     // Gone, and never worked: nothing left to show.
     return (
-      <SafeAreaView style={styles.container} edges={[]}>
+      <SafeAreaView style={styles.container} edges={['bottom']}>
         <Stack.Screen options={{ title }} />
         <View style={styles.content}>
-          <SectionCard title="This shift no longer exists">
-            <CardNote>Someone may have just removed it.</CardNote>
-            <Button mode="outlined" onPress={() => router.back()}>
-              Close
-            </Button>
-          </SectionCard>
+          <Text variant={typography.bodyLarge} style={styles.missingText}>
+            This shift no longer exists. Someone may have just removed it.
+          </Text>
+          <Button mode="outlined" onPress={() => router.back()} style={styles.close}>
+            Close
+          </Button>
         </View>
       </SafeAreaView>
     );
@@ -196,9 +197,15 @@ export default function ShiftScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   content: {
     padding: spacing.lg,
+  },
+  missingText: {
+    color: colors.textSecondary,
+  },
+  close: {
+    marginTop: spacing.xl,
   },
 });

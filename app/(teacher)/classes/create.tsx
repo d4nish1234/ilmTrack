@@ -9,15 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { createClass } from '../../../src/services/class.service';
 import { useSelectedClass } from '../../../src/hooks/useSelectedClass';
-import {
-  Button,
-  Input,
-  AppSnackbar,
-  SectionCard,
-  SheetFooter,
-  useFinish,
-  useUnsavedChanges,
-} from '../../../src/components/common';
+import { Button, Input, AppSnackbar, SheetFooter, useFinish, useUnsavedChanges } from '../../../src/components/common';
 import { colors, spacing } from '../../../src/constants/theme';
 import { logEvent } from '../../../src/services/event.service';
 
@@ -91,17 +83,21 @@ export default function CreateClassScreen() {
           contentContainerStyle={styles.form}
           keyboardShouldPersistTaps="handled"
         >
-          <SectionCard title="Class Details">
-            <Input
-              control={control}
-              name="name"
-              label="Class Name *"
-              placeholder="e.g., Math 101, Grade 5"
-              autoCapitalize="words"
-            />
+          <Input
+            control={control}
+            name="name"
+            label="Class Name *"
+            placeholder="e.g., Math 101, Grade 5"
+            autoCapitalize="words"
+          />
 
-            <Input control={control} name="description" label="Description (Optional)" multiline numberOfLines={3} />
-          </SectionCard>
+          <Input
+            control={control}
+            name="description"
+            label="Description (Optional)"
+            multiline
+            numberOfLines={3}
+          />
         </ScrollView>
 
         <SheetFooter>
@@ -119,7 +115,7 @@ export default function CreateClassScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   keyboardView: {
     flex: 1,

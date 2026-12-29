@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, ScrollView, RefreshControl, View, Pressable, type ScrollViewInstance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, router, useFocusEffect } from 'expo-router';
-import { Dialog, IconButton, List, Menu, Portal, Text } from 'react-native-paper';
+import { Dialog, Divider, IconButton, List, Menu, Portal, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
@@ -13,17 +13,7 @@ import {
   subscribeToOrgWeekEntries,
   subscribeToTimekeeping,
 } from '../../../src/services/timekeeping.service';
-import {
-  AppSnackbar,
-  Button,
-  CardNote,
-  CardRow,
-  HelpLink,
-  LoadingSpinner,
-  SectionCard,
-  SegmentedToggle,
-  headerButtons,
-} from '../../../src/components/common';
+import { AppSnackbar, Button, HelpLink, LoadingSpinner, SegmentedToggle, headerButtons } from '../../../src/components/common';
 import { hasSeenHelp } from '../../../src/utils/storage';
 import { logEvent } from '../../../src/services/event.service';
 import { WeekGrid, WeekGridHeader, useGridColumn } from '../../../src/components/timekeeping/WeekGrid';
@@ -31,7 +21,7 @@ import type { OrgTeacher, TimeEntry, TimekeepingSettings, WeekSchedule } from '.
 import { currentWeekStart, formatTime, shiftWeek, todayIn, weekDates } from '../../../src/utils/timekeeping';
 import { clockedInNow, timesheetRows, workedOfScheduled } from '../../../src/utils/timesheet';
 import { gridDates, weekRangeLabel, type GridCell } from '../../../src/utils/weekGrid';
-import { colors, spacing, typography, headerButtonColor } from '../../../src/constants/theme';
+import { colors, fontWeight, spacing, typography, headerButtonColor } from '../../../src/constants/theme';
 
 function deviceTimezone(): string {
   try {
@@ -226,10 +216,7 @@ export default function TimekeepingScreen() {
     if (cell.rows.length === 0 && cell.date < today) {
       openTeacher(uid);
     } else if (cell.rows.length === 0) {
-      router.push({
-        pathname: '/(teacher)/organization/shift',
-        params: { teacherId: uid, weekStart: viewWeek, date: cell.date },
-      });
+      router.push({ pathname: '/(teacher)/organization/shift', params: { teacherId: uid, weekStart: viewWeek, date: cell.date } });
     } else if (cell.rows.length === 1 && !cell.rows[0].removed) {
       router.push({
         pathname: '/(teacher)/organization/shift',
@@ -289,9 +276,7 @@ export default function TimekeepingScreen() {
     missing.forEach((uid) => known.add(uid));
     getPeople(orgId, missing)
       .then((more) =>
-        setTeachers((current) =>
-          [...current, ...more.filter((m) => !current.some((t) => t.uid === m.uid))].sort(byName)
-        )
+        setTeachers((current) => [...current, ...more.filter((m) => !current.some((t) => t.uid === m.uid))].sort(byName))
       )
       .catch((err) => {
         console.error('Error loading people:', err);
@@ -362,10 +347,7 @@ export default function TimekeepingScreen() {
                 <Menu.Item
                   onPress={() => {
                     closeMenu();
-                    router.push({
-                      pathname: '/(teacher)/organization/timekeeping-reports',
-                      params: { weekStart: viewWeek },
-                    });
+                    router.push({ pathname: '/(teacher)/organization/timekeeping-reports', params: { weekStart: viewWeek } });
                   }}
                   title="Reports"
                   leadingIcon="chart-bar"
@@ -375,10 +357,7 @@ export default function TimekeepingScreen() {
                 <Menu.Item
                   onPress={() => {
                     closeMenu();
-                    router.push({
-                      pathname: '/(teacher)/organization/timesheet-export',
-                      params: { weekStart: viewWeek },
-                    });
+                    router.push({ pathname: '/(teacher)/organization/timesheet-export', params: { weekStart: viewWeek } });
                   }}
                   title="Export timesheet"
                   leadingIcon="file-pdf-box"
@@ -405,18 +384,19 @@ export default function TimekeepingScreen() {
 
   if (!enabled) {
     return (
-      <SafeAreaView style={styles.container} edges={[]}>
+      <SafeAreaView style={styles.container} edges={['bottom']}>
         {header}
         <View style={styles.off}>
-          <SectionCard title="Timekeeping is off">
-            <CardNote>
-              Turn it on to set weekly shifts for your teachers and let them start them at your school. You can turn it
-              off again from Settings; nothing is lost.
-            </CardNote>
-            <Button onPress={turnOn} loading={turningOn} disabled={turningOn}>
-              Turn on timekeeping
-            </Button>
-          </SectionCard>
+          <Text variant={typography.h4} style={styles.offTitle}>
+            Timekeeping is off
+          </Text>
+          <Text variant={typography.body} style={styles.muted}>
+            Turn it on to set weekly shifts for your teachers and let them start them at your school. You can turn it off
+            again from Settings; nothing is lost.
+          </Text>
+          <Button onPress={turnOn} loading={turningOn} disabled={turningOn} style={styles.offButton}>
+            Turn on timekeeping
+          </Button>
         </View>
         <AppSnackbar message={message} onDismiss={() => setMessage(null)} />
       </SafeAreaView>
@@ -424,7 +404,7 @@ export default function TimekeepingScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={[]}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       {header}
       {/* Children are always the same four, so the grid's day header is
           always child 2 for stickyHeaderIndices (the ScrollView drops null
@@ -459,19 +439,13 @@ export default function TimekeepingScreen() {
 
         <View>
           {locations.length === 0 ? (
-            <View style={styles.section}>
-              <SectionCard>
-                <CardRow
-                  alone
-                  wrap
-                  icon="map-marker-plus"
-                  color={colors.primary}
-                  title="Add your school's location"
-                  detail="Teachers have to be there to start a shift"
-                  onPress={() => router.push('/(teacher)/organization/location')}
-                />
-              </SectionCard>
-            </View>
+            <List.Item
+              title="Add your school's location"
+              description="Teachers have to be there to start a shift"
+              left={(props) => <List.Icon {...props} icon="map-marker-plus" color={colors.primary} />}
+              right={(props) => <List.Icon {...props} icon="chevron-right" />}
+              onPress={() => router.push('/(teacher)/organization/location')}
+            />
           ) : (
             <>
               <SegmentedToggle
@@ -484,23 +458,20 @@ export default function TimekeepingScreen() {
                 style={styles.toggle}
               />
               {onShift.length > 0 && (
-                <View style={styles.section}>
-                  <SectionCard>
-                    <CardRow
-                      alone
-                      wrap
-                      icon="account-clock"
-                      color={colors.success}
-                      title={`${onShift.length} on shift`}
-                      detail={stripNames(onShift.map((e) => nameOf(e.teacherId)))}
-                      onPress={() => setOnShiftOpen(true)}
-                    />
-                  </SectionCard>
-                </View>
+                <List.Item
+                  title={`${onShift.length} on shift`}
+                  description={stripNames(onShift.map((e) => nameOf(e.teacherId)))}
+                  descriptionNumberOfLines={1}
+                  left={(props) => <List.Icon {...props} icon="account-clock" color={colors.success} />}
+                  right={(props) => <List.Icon {...props} icon="chevron-right" />}
+                  onPress={() => setOnShiftOpen(true)}
+                  style={styles.strip}
+                />
               )}
             </>
           )}
           <HelpLink label="How timekeeping works" onPress={openHelp} />
+          {locations.length > 0 && <Divider />}
         </View>
 
         <View>
@@ -515,24 +486,23 @@ export default function TimekeepingScreen() {
           ) : !weekReady ? (
             <LoadingSpinner />
           ) : view === 'list' ? (
-            <View style={styles.section}>
-              <SectionCard title="Worked / scheduled">
-                {teachers.map((t) => (
-                  <CardRow
-                    key={t.uid}
-                    wrap
-                    icon="account"
-                    title={`${t.firstName} ${t.lastName}`}
-                    detail={
-                      rowsFor(t.uid).length === 0
-                        ? 'No shifts'
-                        : `${workedOfScheduled(rowsFor(t.uid))}${onShift.some((e) => e.teacherId === t.uid) ? ' · ● on shift' : ''}`
-                    }
-                    onPress={() => openTeacher(t.uid)}
-                  />
-                ))}
-              </SectionCard>
-            </View>
+            <List.Section>
+              <List.Subheader>Worked / scheduled</List.Subheader>
+              {teachers.map((t) => (
+                <List.Item
+                  key={t.uid}
+                  title={`${t.firstName} ${t.lastName}`}
+                  description={
+                    rowsFor(t.uid).length === 0
+                      ? 'No shifts'
+                      : `${workedOfScheduled(rowsFor(t.uid))}${onShift.some((e) => e.teacherId === t.uid) ? ' · ● on shift' : ''}`
+                  }
+                  left={(props) => <List.Icon {...props} icon="account" />}
+                  right={(props) => <List.Icon {...props} icon="chevron-right" />}
+                  onPress={() => openTeacher(t.uid)}
+                />
+              ))}
+            </List.Section>
           ) : (
             <View style={styles.grid}>
               <WeekGrid
@@ -548,6 +518,7 @@ export default function TimekeepingScreen() {
             </View>
           )}
         </View>
+
       </ScrollView>
 
       <Portal>
@@ -605,7 +576,7 @@ function stripNames(names: string[]): string {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   pager: {
     flexDirection: 'row',
@@ -623,13 +594,10 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginBottom: spacing.sm,
   },
-  section: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+  strip: {
+    backgroundColor: colors.successSoft,
   },
-  // Edge to edge, to fit as many days as it can.
   grid: {
-    backgroundColor: colors.card,
     paddingTop: spacing.sm,
     paddingBottom: spacing.lg,
   },
@@ -642,7 +610,14 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   off: {
-    padding: spacing.lg,
+    padding: spacing.xl,
+  },
+  offTitle: {
+    fontWeight: fontWeight.semibold,
+    marginBottom: spacing.sm,
+  },
+  offButton: {
+    marginTop: spacing.xl,
   },
   dialogList: {
     maxHeight: 360,

@@ -179,6 +179,7 @@ export function EvaluateHomeworkForm({ classId, studentId, onDone }: EvaluateHom
                 homework={hw}
                 showStatus={false}
                 showDetails={false}
+                style={styles.homeworkCard}
               >
                 {renderStars(hw.id)}
 
@@ -224,7 +225,7 @@ export function EvaluateHomeworkForm({ classId, studentId, onDone }: EvaluateHom
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   content: {
     padding: spacing.lg,
@@ -243,6 +244,9 @@ const styles = StyleSheet.create({
   },
   homeworkList: {
     gap: spacing.md,
+  },
+  homeworkCard: {
+    backgroundColor: colors.surface,
   },
   starsContainer: {
     flexDirection: 'row',

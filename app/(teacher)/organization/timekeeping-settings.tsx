@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { Switch } from 'react-native-paper';
+import { Divider, List, Switch, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
@@ -10,11 +10,11 @@ import {
   subscribeToScheduleTemplates,
   subscribeToTimekeeping,
 } from '../../../src/services/timekeeping.service';
-import { AppSnackbar, CardAddRow, CardNote, CardRow, LoadingSpinner, SectionCard } from '../../../src/components/common';
+import { AppSnackbar, LoadingSpinner } from '../../../src/components/common';
 import type { ScheduleTemplate, TimekeepingSettings } from '../../../src/types';
 import { hasEnded } from '../../../src/utils/scheduleTemplates';
 import { todayIn } from '../../../src/utils/timekeeping';
-import { colors, spacing } from '../../../src/constants/theme';
+import { colors, fontSize, fontWeight, spacing, typography } from '../../../src/constants/theme';
 
 /**
  * Timekeeping's setup, set up once and changed now and then: the on/off
@@ -90,53 +90,69 @@ export default function TimekeepingSettingsScreen() {
   const activeTemplates = templates.filter((t) => !hasEnded(t, todayIn(settings?.timezone))).length;
 
   return (
-    <SafeAreaView style={styles.container} edges={[]}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <SectionCard>
-          <CardRow
-            alone
-            wrap
-            title="Timekeeping"
-            detail={enabled ? 'Teachers with shifts can start them' : 'Off — teachers see nothing'}
-            right={<Switch value={enabled} onValueChange={toggle} disabled={toggling} accessibilityLabel="Timekeeping" />}
-          />
-        </SectionCard>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
+      <ScrollView>
+        <List.Item
+          title="Timekeeping"
+          titleStyle={styles.switchTitle}
+          description={enabled ? 'Teachers with shifts can start them' : 'Off — teachers see nothing'}
+          right={() => <Switch value={enabled} onValueChange={toggle} disabled={toggling} />}
+          style={styles.switchRow}
+        />
 
         {enabled && (
-          <SectionCard title="Locations">
-            <CardNote>
-              Where teachers work. They can only start a shift when they&apos;re within range of one of these, so hours
-              are recorded on site.
-            </CardNote>
-            {locations.map((l) => (
-              <CardRow
-                key={l.id}
-                wrap
-                icon="map-marker"
-                title={l.name}
-                detail={[l.address, `within ${l.radiusM} m`].filter(Boolean).join(' · ')}
-                onPress={() =>
-                  router.push({ pathname: '/(teacher)/organization/location', params: { locationId: l.id } })
-                }
+          <>
+            <Divider />
+            <List.Section>
+              <List.Subheader>Locations</List.Subheader>
+              <Text variant={typography.caption} style={styles.blurb}>
+                Where teachers work. They can only start a shift when they&apos;re within range of one of these, so
+                hours are recorded on site.
+              </Text>
+              {locations.map((l) => (
+                <List.Item
+                  key={l.id}
+                  title={l.name}
+                  description={[l.address, `within ${l.radiusM} m`].filter(Boolean).join(' · ')}
+                  descriptionNumberOfLines={2}
+                  left={(props) => <List.Icon {...props} icon="map-marker" />}
+                  right={(props) => <List.Icon {...props} icon="chevron-right" />}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(teacher)/organization/location',
+                      params: { locationId: l.id },
+                    })
+                  }
+                />
+              ))}
+              <List.Item
+                title="Add location"
+                titleStyle={styles.addText}
+                left={(props) => <List.Icon {...props} icon="plus" color={colors.primary} />}
+                onPress={() => router.push('/(teacher)/organization/location')}
               />
-            ))}
-            <CardAddRow label="Add Location" onPress={() => router.push('/(teacher)/organization/location')} />
-          </SectionCard>
-        )}
+            </List.Section>
 
-        {enabled && locations.length > 0 && (
-          <SectionCard title="Schedules">
-            <CardNote>
-              The same shifts for many people at once, for a term or any dates. Saving one adds the shifts to
-              everyone&apos;s weeks, from today on.
-            </CardNote>
-            <CardRow
-              icon="calendar-sync"
-              title="Schedules"
-              detail={activeTemplates === 0 ? 'None yet' : `${activeTemplates} active`}
-              onPress={() => router.push('/(teacher)/organization/schedules')}
-            />
-          </SectionCard>
+            {locations.length > 0 && (
+              <>
+                <Divider />
+                <List.Section>
+                  <List.Subheader>Schedules</List.Subheader>
+                  <Text variant={typography.caption} style={styles.blurb}>
+                    The same shifts for many people at once, for a term or any dates. Saving one adds the shifts to
+                    everyone&apos;s weeks, from today on.
+                  </Text>
+                  <List.Item
+                    title="Schedules"
+                    description={activeTemplates === 0 ? 'None yet' : `${activeTemplates} active`}
+                    left={(props) => <List.Icon {...props} icon="calendar-sync" />}
+                    right={(props) => <List.Icon {...props} icon="chevron-right" />}
+                    onPress={() => router.push('/(teacher)/organization/schedules')}
+                  />
+                </List.Section>
+              </>
+            )}
+          </>
         )}
       </ScrollView>
 
@@ -148,10 +164,22 @@ export default function TimekeepingSettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
-  content: {
-    padding: spacing.lg,
-    gap: spacing.md,
+  switchRow: {
+    backgroundColor: colors.surface,
+    paddingVertical: spacing.md,
+  },
+  switchTitle: {
+    fontWeight: fontWeight.semibold,
+    fontSize: fontSize.xl,
+  },
+  addText: {
+    color: colors.primary,
+  },
+  blurb: {
+    color: colors.textSecondary,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xs,
   },
 });

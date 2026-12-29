@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Chip, Text } from 'react-native-paper';
+import { Card, Chip, List, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { addWeeks, format, parseISO } from 'date-fns';
 import { useAuth } from '../../../src/contexts/AuthContext';
@@ -15,17 +15,7 @@ import {
   subscribeToTimekeeping,
   type TemplateDraft,
 } from '../../../src/services/timekeeping.service';
-import {
-  Button,
-  CardAddRow,
-  CardNote,
-  CardRow,
-  LoadingSpinner,
-  SectionCard,
-  SheetFooter,
-  useUnsavedChanges,
-  headerButtons,
-} from '../../../src/components/common';
+import { Button, LoadingSpinner, useUnsavedChanges, headerButtons } from '../../../src/components/common';
 import { DateField } from '../../../src/components/timekeeping/DateField';
 import { TimeField } from '../../../src/components/timekeeping/TimeField';
 import { openPeoplePicker } from '../../../src/components/timekeeping/peoplePicker';
@@ -48,7 +38,7 @@ import {
   templateName,
   templateProblem,
 } from '../../../src/utils/scheduleTemplates';
-import { colors, spacing, typography } from '../../../src/constants/theme';
+import { colors, fontWeight, spacing, typography } from '../../../src/constants/theme';
 /** People listed in the preview's "Not added" part. */
 const PREVIEW_PEOPLE_MAX = 5;
 
@@ -247,15 +237,15 @@ export default function ScheduleTemplateScreen() {
 
   if (missing) {
     return (
-      <SafeAreaView style={styles.container} edges={[]}>
+      <SafeAreaView style={styles.container} edges={['bottom']}>
         <Stack.Screen options={{ title }} />
         <View style={styles.content}>
-          <SectionCard title="This schedule no longer exists">
-            <CardNote>Someone may have just deleted it.</CardNote>
-            <Button mode="outlined" onPress={() => router.back()}>
-              Back
-            </Button>
-          </SectionCard>
+          <Text variant={typography.bodyLarge} style={styles.muted}>
+            This schedule no longer exists. Someone may have just deleted it.
+          </Text>
+          <Button mode="outlined" onPress={() => router.back()} style={styles.gap}>
+            Back
+          </Button>
         </View>
       </SafeAreaView>
     );
@@ -323,35 +313,35 @@ export default function ScheduleTemplateScreen() {
     }, "Couldn't check the schedule. Check your connection and try again.");
 
   return (
-    <SafeAreaView style={styles.container} edges={[]}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       <Stack.Screen options={{ title, ...headerButtons({ left: unsaved.headerLeft }) }} />
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-        <SectionCard title="Dates">
-          <View style={styles.row}>
-            <Text variant={typography.bodyLarge}>Starts</Text>
-            <DateField
-              value={draft.startDate}
-              onChange={(startDate) =>
-                update({
-                  startDate,
-                  endDate: endAfterStartMoves(draft.startDate, startDate, draft.endDate),
-                })
-              }
-            />
-          </View>
-          <View style={styles.row}>
-            <Text variant={typography.bodyLarge}>Ends</Text>
-            <DateField
-              value={draft.endDate}
-              onChange={(endDate) => update({ endDate })}
-              minimumDate={draft.startDate}
-            />
-          </View>
-        </SectionCard>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text variant={typography.h4} style={[styles.heading, styles.first]}>
+          Dates
+        </Text>
+        <View style={styles.row}>
+          <Text variant={typography.bodyLarge}>Starts</Text>
+          <DateField
+            value={draft.startDate}
+            onChange={(startDate) =>
+              update({
+                startDate,
+                endDate: endAfterStartMoves(draft.startDate, startDate, draft.endDate),
+              })
+            }
+          />
+        </View>
+        <View style={styles.row}>
+          <Text variant={typography.bodyLarge}>Ends</Text>
+          <DateField value={draft.endDate} onChange={(endDate) => update({ endDate })} minimumDate={draft.startDate} />
+        </View>
 
-        <SectionCard title="Times">
-          {draft.slots.map((slot) => (
-            <View key={slot.id} style={styles.slot}>
+        <Text variant={typography.h4} style={styles.heading}>
+          Times
+        </Text>
+        {draft.slots.map((slot) => (
+          <Card key={slot.id} mode="outlined" style={styles.slot}>
+            <Card.Content>
               <View style={styles.days}>
                 {WEEKDAYS.map((label, i) => {
                   const day = i + 1;
@@ -402,11 +392,12 @@ export default function ScheduleTemplateScreen() {
                   ))}
                 </View>
               )}
-              {draft.slots.length > 1 && (
+            </Card.Content>
+            {draft.slots.length > 1 && (
+              <Card.Actions>
                 <Button
                   mode="text"
                   textColor={colors.danger}
-                  style={styles.removeSlot}
                   onPress={() =>
                     update({
                       slots: draft.slots.filter((s) => s.id !== slot.id),
@@ -415,37 +406,43 @@ export default function ScheduleTemplateScreen() {
                 >
                   Remove time
                 </Button>
-              )}
-            </View>
-          ))}
-          {draft.slots.length < TEMPLATE_SLOTS_MAX && (
-            <CardAddRow
-              label="Add Another Time"
-              onPress={() =>
-                update({
-                  slots: [...draft.slots, newSlot(locations[0]?.id ?? '', draft.slots[draft.slots.length - 1])],
-                })
-              }
-            />
-          )}
-        </SectionCard>
+              </Card.Actions>
+            )}
+          </Card>
+        ))}
+        {draft.slots.length < TEMPLATE_SLOTS_MAX && (
+          <Button
+            mode="text"
+            icon="plus"
+            onPress={() =>
+              update({
+                slots: [...draft.slots, newSlot(locations[0]?.id ?? '', draft.slots[draft.slots.length - 1])],
+              })
+            }
+          >
+            Add another time
+          </Button>
+        )}
 
-        <SectionCard title="People">
-          <CardRow
-            icon="account-multiple-outline"
-            title={peopleSummary(draft.teacherIds.map(nameOf), people.length)}
-            detail={draft.teacherIds.length === 0 ? 'Who works these shifts' : undefined}
-            onPress={choosePeople}
-            disabled={people.length === 0}
-          />
-          {people.length === 0 && (
-            <CardNote>
-              No one to choose yet. People appear here once they teach one of the organization&apos;s classes.
-            </CardNote>
-          )}
-        </SectionCard>
+        <Text variant={typography.h4} style={styles.heading}>
+          People
+        </Text>
+        <List.Item
+          title={peopleSummary(draft.teacherIds.map(nameOf), people.length)}
+          description={draft.teacherIds.length === 0 ? 'Who works these shifts' : undefined}
+          left={(props) => <List.Icon {...props} icon="account-multiple-outline" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+          onPress={choosePeople}
+          disabled={people.length === 0}
+          style={styles.people}
+        />
+        {people.length === 0 && (
+          <Text variant={typography.body} style={styles.muted}>
+            No one to choose yet. People appear here once they teach one of the organization&apos;s classes.
+          </Text>
+        )}
 
-        <Text variant={typography.caption} style={styles.muted}>
+        <Text variant={typography.caption} style={[styles.muted, styles.gap]}>
           Applies from today. Shifts that have started or already happened, and days you change by hand in
           someone&apos;s week, stay as they are.
         </Text>
@@ -465,7 +462,7 @@ export default function ScheduleTemplateScreen() {
 
       {/* Always there, disabled until there's a change that can be saved. */}
       {!done && (
-        <SheetFooter>
+        <View style={styles.footer}>
           {changed && (problem || error) && (
             <Text variant={typography.body} style={styles.footerError}>
               {problem ?? error}
@@ -474,7 +471,7 @@ export default function ScheduleTemplateScreen() {
           <Button onPress={() => save?.()} loading={busy} disabled={!changed || !save}>
             {templateId ? 'Save and apply' : 'Apply schedule'}
           </Button>
-        </SheetFooter>
+        </View>
       )}
     </SafeAreaView>
   );
@@ -483,11 +480,15 @@ export default function ScheduleTemplateScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.md,
+  },
+  heading: {
+    fontWeight: fontWeight.semibold,
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
   },
   row: {
     flexDirection: 'row',
@@ -496,13 +497,8 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   slot: {
-    paddingVertical: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-  },
-  removeSlot: {
-    alignSelf: 'flex-end',
-    marginVertical: 0,
+    marginBottom: spacing.md,
+    backgroundColor: colors.card,
   },
   days: {
     flexDirection: 'row',
@@ -522,15 +518,30 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
     marginBottom: spacing.sm,
   },
+  first: {
+    marginTop: 0,
+  },
+  people: {
+    paddingLeft: 0,
+    marginLeft: -8,
+  },
   muted: {
     color: colors.textSecondary,
   },
+  gap: {
+    marginTop: spacing.lg,
+  },
   error: {
     color: colors.danger,
+    marginTop: spacing.md,
   },
   delete: {
-    backgroundColor: colors.card,
-    borderColor: colors.danger,
+    marginTop: spacing.xl,
+  },
+  footer: {
+    paddingHorizontal: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
   footerError: {
     color: colors.danger,

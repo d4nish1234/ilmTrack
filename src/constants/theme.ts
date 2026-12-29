@@ -55,14 +55,14 @@ export const colors = {
   disabled: '#c4c4c4',
 
   /**
-   * White pages: sign-in, bars and footers. Signed-in screens are `surface`
-   * with white cards (SectionCard). (Young Momins' cream is '#faf3ea', with
-   * surface '#f3e9dc', border '#e6dac8' and divider '#eee4d6' to match.)
+   * Screen background. Change it here to change every screen (Young Momins'
+   * cream is '#faf3ea', with surface '#f3e9dc', border '#e6dac8' and divider
+   * '#eee4d6' to match).
    */
   background: '#ffffff',
   /** Raised things on the background: cards, inputs, menus, pop-ups and sheets. */
   card: '#ffffff',
-  /** The page behind the cards on every signed-in screen; a grey panel on white. */
+  /** A grey panel on the background: section rows, read-only boxes. */
   surface: '#f5f5f5',
   /** Lines around inputs and cards. */
   border: '#e0e0e0',

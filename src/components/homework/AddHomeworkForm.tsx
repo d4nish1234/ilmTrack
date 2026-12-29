@@ -9,20 +9,11 @@ import { Switch, Text } from 'react-native-paper';
 import { useAuth } from '../../contexts/AuthContext';
 import { createHomework, getHomeworkAssignedToday } from '../../services/homework.service';
 import { getStudent, getQuranMode, setQuranMode as saveQuranMode } from '../../services/student.service';
-import {
-  AppSnackbar,
-  Button,
-  Input,
-  SectionCard,
-  SheetFooter,
-  Tappable,
-  useFinish,
-  useUnsavedChanges,
-} from '../common';
+import { AppSnackbar, Button, Input, SheetFooter, Tappable, useFinish, useUnsavedChanges } from '../common';
 import { SurahAyahInput, SurahAyahSelection } from './SurahAyahInput';
 import { surahAyahRangeProblem } from '../../data/quranSurahs';
 import { Student } from '../../types';
-import { colors, spacing, typography } from '../../constants/theme';
+import { colors, radius, spacing, typography } from '../../constants/theme';
 import { logEvent } from '../../services/event.service';
 
 const schema = yup.object({
@@ -70,12 +61,10 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
 
   useEffect(() => {
     if (!studentId || !classId) return;
-    getStudent(studentId)
-      .then(async (s) => {
-        setStudent(s);
-        if (await getQuranMode(studentId, classId, s)) setQuranMode(true);
-      })
-      .catch((err) => console.error('Failed to load student:', err));
+    getStudent(studentId).then(async (s) => {
+      setStudent(s);
+      if (await getQuranMode(studentId, classId, s)) setQuranMode(true);
+    }).catch((err) => console.error('Failed to load student:', err));
   }, [studentId, classId]);
 
   const {
@@ -131,17 +120,11 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
     setError(null);
 
     try {
-      await createHomework(
-        studentId,
-        classId,
-        user.uid,
-        {
-          title: data.title,
-          description: data.description,
-          notes: data.notes,
-        },
-        student?.parentUserIds || []
-      );
+      await createHomework(studentId, classId, user.uid, {
+        title: data.title,
+        description: data.description,
+        notes: data.notes,
+      }, student?.parentUserIds || []);
       logEvent('form_saved', { form: 'add_homework', classId });
       finish();
     } catch (err: any) {
@@ -212,55 +195,56 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
         // Keeps the field being typed in above the button, which rides on the keyboard.
         bottomOffset={96}
       >
-        <SectionCard>
-          <Tappable
-            style={styles.quranRow}
-            onPress={toggleQuranMode}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: quranMode }}
-          >
-            <View style={styles.quranText}>
-              <Text variant={typography.bodyLarge}>Quran Mode</Text>
-              <Text variant={typography.caption} style={styles.quranHint}>
-                Pick surahs and ayahs instead of typing a title
-              </Text>
-            </View>
-            <Switch value={quranMode} onValueChange={toggleQuranMode} />
-          </Tappable>
-        </SectionCard>
+        <Tappable
+          style={styles.quranRow}
+          onPress={toggleQuranMode}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: quranMode }}
+        >
+          <View style={styles.quranText}>
+            <Text variant={typography.bodyLarge}>Quran Mode</Text>
+            <Text variant={typography.caption} style={styles.quranHint}>
+              Pick surahs and ayahs instead of typing a title
+            </Text>
+          </View>
+          <Switch value={quranMode} onValueChange={toggleQuranMode} />
+        </Tappable>
 
-        <SectionCard title="Homework">
-          {quranMode ? (
-            <SurahAyahInput
-              value={surahAyah}
-              onChange={(range) => {
-                setSurahAyah(range);
-                setRangeError(null);
-              }}
-              onTitleChange={handleSurahTitleChange}
-              error={rangeError}
-            />
-          ) : (
-            <Input control={control} name="title" label="Title *" placeholder="e.g., Chapter 5 Exercises" />
-          )}
-
+        {quranMode ? (
+          <SurahAyahInput
+            value={surahAyah}
+            onChange={(range) => {
+              setSurahAyah(range);
+              setRangeError(null);
+            }}
+            onTitleChange={handleSurahTitleChange}
+            error={rangeError}
+          />
+        ) : (
           <Input
             control={control}
-            name="description"
-            label="Description (Optional)"
-            multiline
-            numberOfLines={4}
+            name="title"
+            label="Title *"
+            placeholder="e.g., Chapter 5 Exercises"
           />
+        )}
 
-          <Input
-            control={control}
-            name="notes"
-            label="Notes (Optional)"
-            placeholder="Any additional notes for the student"
-            multiline
-            numberOfLines={2}
-          />
-        </SectionCard>
+        <Input
+          control={control}
+          name="description"
+          label="Description (Optional)"
+          multiline
+          numberOfLines={4}
+        />
+
+        <Input
+          control={control}
+          name="notes"
+          label="Notes (Optional)"
+          placeholder="Any additional notes for the student"
+          multiline
+          numberOfLines={2}
+        />
       </KeyboardAwareScrollView>
 
       <KeyboardStickyView>
@@ -279,16 +263,19 @@ export function AddHomeworkForm({ classId, studentId, onDone }: AddHomeworkFormP
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   scrollContent: {
     padding: spacing.lg,
-    gap: spacing.md,
   },
   quranRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
     paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.md,
   },
   quranText: {
     flex: 1,

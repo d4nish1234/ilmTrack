@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Alert } from 'react-native';
+import { StyleSheet, View, Alert } from 'react-native';
+import { Text } from 'react-native-paper';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
@@ -12,20 +13,11 @@ import {
   updateAttendance,
 } from '../../services/attendance.service';
 import { getStudent } from '../../services/student.service';
-import {
-  Button,
-  Input,
-  AppSnackbar,
-  SectionCard,
-  SegmentedToggle,
-  SheetFooter,
-  useFinish,
-  useUnsavedChanges,
-} from '../common';
+import { Button, Input, AppSnackbar, SegmentedToggle, SheetFooter, useFinish, useUnsavedChanges } from '../common';
 import { useDatePicker } from '../timekeeping/DateField';
 import { AttendanceStatus, Student } from '../../types';
 import { format, addDays, isSameDay, parseISO } from 'date-fns';
-import { colors, spacing } from '../../constants/theme';
+import { colors, spacing, typography } from '../../constants/theme';
 import { statusText } from '../../utils/statusText';
 import { logEvent } from '../../services/event.service';
 
@@ -116,17 +108,11 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
         return;
       }
 
-      await createAttendance(
-        studentId,
-        classId,
-        user.uid,
-        {
-          date,
-          status,
-          notes: data.notes,
-        },
-        student?.parentUserIds || []
-      );
+      await createAttendance(studentId, classId, user.uid, {
+        date,
+        status,
+        notes: data.notes,
+      }, student?.parentUserIds || []);
       logEvent('form_saved', { form: 'add_attendance', classId });
       finish();
     } catch (err) {
@@ -168,7 +154,10 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
         // Keeps the field being typed in above the button, which rides on the keyboard.
         bottomOffset={96}
       >
-        <SectionCard title="Date">
+        <View style={styles.section}>
+          <Text variant={typography.h4} style={styles.label}>
+            Date
+          </Text>
           <SegmentedToggle
             value={dateChoice}
             onValueChange={(value) => {
@@ -184,17 +173,17 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
                 // Every tap opens the calendar, even when a date is already picked.
                 onPress: otherDate.show,
                 accessibilityLabel:
-                  dateChoice === 'other'
-                    ? `${format(date, 'EEEE, MMMM d')}. Change date`
-                    : 'Other date',
+                  dateChoice === 'other' ? `${format(date, 'EEEE, MMMM d')}. Change date` : 'Other date',
               },
             ]}
-            style={styles.toggle}
           />
           {otherDate.picker}
-        </SectionCard>
+        </View>
 
-        <SectionCard title="Attendance Status">
+        <View style={styles.section}>
+          <Text variant={typography.h4} style={styles.label}>
+            Attendance Status
+          </Text>
           <SegmentedToggle
             value={status}
             onValueChange={(value) => setStatus(value as AttendanceStatus)}
@@ -204,16 +193,17 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
               { value: 'late', label: 'Late' },
               { value: 'excused', label: 'Excused' },
             ]}
-            style={styles.toggle}
+            style={styles.segmentedButtons}
           />
-          <Input
-            control={control}
-            name="notes"
-            label="Notes (Optional)"
-            multiline
-            numberOfLines={3}
-          />
-        </SectionCard>
+        </View>
+
+        <Input
+          control={control}
+          name="notes"
+          label="Notes (Optional)"
+          multiline
+          numberOfLines={3}
+        />
       </KeyboardAwareScrollView>
 
       <KeyboardStickyView>
@@ -232,13 +222,18 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   scrollContent: {
     padding: spacing.lg,
-    gap: spacing.md,
   },
-  toggle: {
-    marginBottom: spacing.md,
+  section: {
+    marginBottom: spacing.lg,
+  },
+  label: {
+    marginBottom: spacing.sm,
+  },
+  segmentedButtons: {
+    marginBottom: spacing.sm,
   },
 });
