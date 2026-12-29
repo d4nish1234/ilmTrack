@@ -155,11 +155,8 @@ describe('keyboard', () => {
   });
 
   it('lifts a pinned footer above the keyboard on every screen with a text field', () => {
-    // Evaluate and the Time sheet only have Close in the footer, and save as you go.
-    const allowed = new Set([
-      'src/components/homework/EvaluateHomeworkForm.tsx',
-      'src/components/timeclock/TimeClockSheet.tsx',
-    ]);
+    // The Time sheet only has Close in the footer, and saves as you go.
+    const allowed = new Set(['src/components/timeclock/TimeClockSheet.tsx']);
     const bad = files.filter(
       ({ path, text }) =>
         !allowed.has(path) &&

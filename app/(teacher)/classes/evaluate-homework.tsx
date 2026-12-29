@@ -1,5 +1,5 @@
 import React from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { EvaluateHomeworkForm } from '../../../src/components/homework/EvaluateHomeworkForm';
 
 /**
@@ -9,5 +9,5 @@ import { EvaluateHomeworkForm } from '../../../src/components/homework/EvaluateH
  */
 export default function EvaluateHomeworkScreen() {
   const { classId, studentId } = useLocalSearchParams<{ classId: string; studentId: string }>();
-  return <EvaluateHomeworkForm classId={classId} studentId={studentId} onDone={() => router.back()} />;
+  return <EvaluateHomeworkForm classId={classId} studentId={studentId} />;
 }

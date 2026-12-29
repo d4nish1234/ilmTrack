@@ -7,7 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { getRecentPendingHomeworkAsTeacher, updateHomework } from '../../services/homework.service';
 import { getStudent } from '../../services/student.service';
 import { logEvent } from '../../services/event.service';
-import { AppSnackbar, Button, Tappable, SheetFooter } from '../common';
+import { AppSnackbar, Tappable } from '../common';
 import { HomeworkCard, starLabel } from './HomeworkCard';
 import type { Homework, HomeworkEvaluation, HomeworkStatus, Student } from '../../types';
 import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../constants/theme';
@@ -15,17 +15,16 @@ import { colors, fontSize, fontWeight, radius, spacing, typography } from '../..
 interface EvaluateHomeworkFormProps {
   classId: string | undefined;
   studentId: string | undefined;
-  /** Called on Close. */
-  onDone: () => void;
 }
 
 /**
  * Evaluate a student's pending homework: a star rating and optional comment
- * per item, saved together with Complete, Late or Incomplete. Rendered by the
+ * per item, saved together with Complete, Late or Incomplete. Nothing else to
+ * save, so no footer: the header's X closes it. Rendered by the
  * classes/evaluate-homework route, opened from the Evaluate button on a
  * Classes screen row.
  */
-export function EvaluateHomeworkForm({ classId, studentId, onDone }: EvaluateHomeworkFormProps) {
+export function EvaluateHomeworkForm({ classId, studentId }: EvaluateHomeworkFormProps) {
   const { user } = useAuth();
   const [student, setStudent] = useState<Student | null>(null);
   const [pendingHomework, setPendingHomework] = useState<Homework[]>([]);
@@ -149,7 +148,7 @@ export function EvaluateHomeworkForm({ classId, studentId, onDone }: EvaluateHom
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={[]}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       <KeyboardAwareScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
@@ -204,12 +203,6 @@ export function EvaluateHomeworkForm({ classId, studentId, onDone }: EvaluateHom
           </View>
         )}
       </KeyboardAwareScrollView>
-
-      <SheetFooter>
-        <Button mode="outlined" onPress={onDone}>
-          Close
-        </Button>
-      </SheetFooter>
 
       <AppSnackbar
         type="success"
