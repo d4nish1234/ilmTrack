@@ -54,7 +54,8 @@ export function HomeworkCard({
     <>
       <View style={styles.top}>
         <View style={styles.titleBlock}>
-          <Text variant={typography.h4} style={styles.title}>
+          {/* Under a section's title, regular like any Row's, so the section's stands out. */}
+          <Text variant={plain ? typography.bodyLarge : typography.h4} style={!plain && styles.title}>
             {homework.title}
           </Text>
           <Text variant={typography.caption} style={styles.meta}>

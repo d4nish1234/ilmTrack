@@ -21,7 +21,7 @@ interface ReportPreviewProps {
 
 /**
  * A report before it's exported, full screen: the app's blue header with the
- * report's title and whose it is, its dates, the report, then Close and Export PDF.
+ * report's title and whose it is, its dates, the report, then Export PDF. The X closes it.
  */
 export function ReportPreview({ visible, onClose, title, name, dateRange, onExportPdf, pdfLoading, empty, children }: ReportPreviewProps) {
   const insets = useSafeAreaInsets();
@@ -54,15 +54,11 @@ export function ReportPreview({ visible, onClose, title, name, dateRange, onExpo
         {children}
 
         <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
-          <Button mode="outlined" onPress={onClose} style={styles.bottomButton}>
-            Close
-          </Button>
           <Button
             mode="contained"
             onPress={onExportPdf}
             disabled={pdfLoading || empty}
             loading={pdfLoading}
-            style={styles.bottomButton}
             icon={pdfLoading ? undefined : 'file-pdf-box'}
           >
             {pdfLoading ? 'Generating...' : 'Export PDF'}
@@ -112,13 +108,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   bottomBar: {
-    flexDirection: 'row',
     padding: spacing.lg,
-    gap: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-  },
-  bottomButton: {
-    flex: 1,
   },
 });

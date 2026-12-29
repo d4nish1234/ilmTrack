@@ -232,9 +232,11 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   or `Rows` of `Row` and `AddRow`, with a `Note` to explain. A row that opens
   something, or has one button such as Evaluate, is still a row.
 - **One homework looks the same everywhere:** `HomeworkCard`; `plain` gives the
-  same layout as a row, on student details and a parent's Home.
+  same layout as a row, on student details and a parent's Home, with the title
+  in regular weight like any `Row`'s: under a section's title, only that is bold.
 - **A report's preview** is `ReportPreview`: the blue header with the report's
-  title, the class or school under it, and the X; the dates below.
+  title, the class or school under it, and the X (no Close button too); the dates
+  below, and Export PDF at the bottom.
 - **A tab always opens on its first screen** (`popToTopOnBlur` in both tab
   layouts), so nothing should count on a tab keeping its place.
 - **Settings and the timekeeping screens** keep their plain edge-to-edge rows
