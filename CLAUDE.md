@@ -214,18 +214,22 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   their own CSS and are exempt.
 
 ## Lists, forms and section titles
-- **A list of things to look at** (students, homework, classes, reports): white
-  `SectionCard`s on a grey page (`colors.surface`), the section's title
-  **inside** its card. Rows are `CardRow`, `CardAddRow`, `CardNote`.
-  Where each item is a card of its own (homework, attendance history), it is
-  Paper's `Card mode="outlined"`: the same thin border, never a shadow.
+- **Cards are for a list whose items have actions of their own:** a student on
+  the Classes tab (attendance, homework, evaluate), a homework or attendance
+  record with its ⋮ menu. One card per item, on a grey page
+  (`colors.surface`), with a thin border, never a shadow (`StudentRow`,
+  `HomeworkCard`, Paper's `Card mode="outlined"`).
 - **A long list to pick from** (people, classes, students): `SearchList`, not
   cards. See below.
-- **A form** (add, edit): a full white page (`colors.background`), no cards.
-  Sections are `FormSection`s, with the same rows.
+- **A form, or a page about one thing** (add, edit, student details, class and
+  timekeeping reports): a full white page (`colors.background`), no cards.
+  Sections are `FormSection`s; rows are `CardRow`, `CardAddRow`, `CardNote`. A
+  row that opens something, or has one button such as Evaluate, is still a row.
+- `SectionCard` (several rows in one card) is left only on the parent's Home
+  and Help & Support. Don't use it on a new screen.
 - **Settings and the timekeeping screens** keep their plain edge-to-edge rows
   on white, by choice; don't card them.
-- **Every section title is `SectionHeading`** (the two above use it; `inset`
+- **Every section title is `SectionHeading`** (`FormSection` uses it; `inset`
   above edge-to-edge rows). Something permanent goes in `DangerZone`, last.
 - No `edges={['bottom']}` on a tab's screen: the tab bar or `SheetFooter`
   already takes that space, and it leaves an empty strip above the bar.
@@ -251,7 +255,7 @@ them. Choose People is the model.
   teacher, a person's email). Words match in any order (`utils/search.ts`).
 - Used by Choose People, Class Owner, and the organization's Classes and a
   class's students. The Classes tab isn't one: its cards have buttons of their
-  own. Short lists, and lists to read, stay `SectionCard`s.
+  own. A short list on a page about one thing is a `FormSection`.
 
 ## Skeletons
 Rows whose data comes from a Cloud Function can wait a second or more, so hold

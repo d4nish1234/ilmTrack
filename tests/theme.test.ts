@@ -52,12 +52,11 @@ describe('the theme is the only place for the look', () => {
     expect(offenders(/<List\.Subheader|<Card\.Title/)).toEqual([]);
   });
 
-  it('keeps forms on a white page, without cards', () => {
-    const cards = files.filter((path) => {
-      const text = readFileSync(path, 'utf8');
-      return /<(Input|FormSection)\b/.test(text) && /<SectionCard\b/.test(text);
-    });
-    expect(cards).toEqual([]);
+  it('keeps forms, details and reports on a white page, without cards', () => {
+    // The two that still have SectionCards; a new screen uses FormSection.
+    const known = ['app/(parent)/index.tsx', 'src/components/settings/HelpAndSupportScreen.tsx'];
+    const cards = files.filter((path) => /<SectionCard\b/.test(readFileSync(path, 'utf8')));
+    expect(cards.sort()).toEqual(known);
   });
 
   it('shows a stored status only through StatusLabel or statusText', () => {

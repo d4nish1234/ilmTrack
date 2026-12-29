@@ -12,8 +12,8 @@ import {
   Button,
   CardNote,
   CardRow,
+  FormSection,
   PlainLabel,
-  SectionCard,
   Skeleton,
   StatusLabel,
   headerButtons,
@@ -179,7 +179,7 @@ function StudentDetails() {
         )}
 
         {(student ? student.classes : asOrgAdmin) && (
-          <SectionCard title="Classes">
+          <FormSection title="Classes">
             {!student && <CardRow title={null} detail={null} />}
             {student?.classes?.map((cls) => (
               <CardRow
@@ -190,10 +190,10 @@ function StudentDetails() {
                 onPress={cls.id === classId ? undefined : () => router.setParams({ classId: cls.id })}
               />
             ))}
-          </SectionCard>
+          </FormSection>
         )}
 
-        <SectionCard
+        <FormSection
           title="Homework"
           action={homework?.length ? { label: 'View All', onPress: () => router.push(`${studentPath}/homework`) } : undefined}
         >
@@ -232,9 +232,9 @@ function StudentDetails() {
               }
             />
           ))}
-        </SectionCard>
+        </FormSection>
 
-        <SectionCard
+        <FormSection
           title="Attendance"
           action={attendance?.length ? { label: 'View All', onPress: () => router.push(`${studentPath}/attendance`) } : undefined}
         >
@@ -271,9 +271,9 @@ function StudentDetails() {
               ))}
             </View>
           )}
-        </SectionCard>
+        </FormSection>
 
-        <SectionCard title="Parents">
+        <FormSection title="Parents">
           {!student && <CardRow title={null} detail={null} />}
           {student?.parents.map((parent) => (
             <CardRow
@@ -283,7 +283,7 @@ function StudentDetails() {
               right={<StatusLabel status={parent.inviteStatus} />}
             />
           ))}
-        </SectionCard>
+        </FormSection>
       </ScrollView>
     </>
   );
@@ -292,11 +292,11 @@ function StudentDetails() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   center: {
     flex: 1,

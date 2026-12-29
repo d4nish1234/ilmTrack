@@ -12,9 +12,10 @@ interface FormSectionProps {
 }
 
 /**
- * One section of a form. A form is a full white page (`colors.background`),
- * not cards: those are for lists of things to look at (SectionCard). Takes the
- * same rows (CardRow, CardAddRow, CardNote). Leave a gap of `spacing.lg`.
+ * One section of a form, or of a page about one thing laid out like one
+ * (student details, reports): a full white page (`colors.background`), not
+ * cards. Its rows are CardRow, CardAddRow and CardNote. Leave a gap of
+ * `spacing.lg`.
  */
 export function FormSection({ title, action, children }: FormSectionProps) {
   return (

@@ -12,7 +12,7 @@ import { getClass } from '../../../../src/services/class.service';
 import { getClassAttendanceBetween } from '../../../../src/services/attendance.service';
 import { getClassHomeworkBetween } from '../../../../src/services/homework.service';
 import { getStudentsInClass } from '../../../../src/services/enrollment.service';
-import { AppSnackbar, CardNote, CardRow, SectionCard } from '../../../../src/components/common';
+import { AppSnackbar, CardNote, CardRow, FormSection } from '../../../../src/components/common';
 import { DateField } from '../../../../src/components/timekeeping/DateField';
 import ReportModal, { ReportColumn, ReportRow } from '../../../../src/components/reports/ReportModal';
 import { format, parseISO, startOfMonth, startOfDay, endOfDay } from 'date-fns';
@@ -240,7 +240,7 @@ export default function ReportsScreen() {
       />
       <SafeAreaView style={styles.container} edges={[]}>
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.scrollContent}>
-          <SectionCard title="Dates">
+          <FormSection title="Dates">
             <View style={styles.dateRow}>
               <Text variant={typography.bodyLarge}>From</Text>
               <DateField value={day(startDate)} onChange={setStart} />
@@ -249,9 +249,9 @@ export default function ReportsScreen() {
               <Text variant={typography.bodyLarge}>To</Text>
               <DateField value={day(endDate)} onChange={(v) => setEndDate(parseISO(v))} minimumDate={day(startDate)} />
             </View>
-          </SectionCard>
+          </FormSection>
 
-          <SectionCard title="Reports">
+          <FormSection title="Reports">
             <CardNote>Preview a report for these dates, then export it as a PDF.</CardNote>
             <CardRow
               wrap
@@ -277,7 +277,7 @@ export default function ReportsScreen() {
               onPress={handleSummaryReport}
               disabled={exporting}
             />
-          </SectionCard>
+          </FormSection>
 
           {exporting && (
             <View style={styles.loadingContainer}>
@@ -309,11 +309,11 @@ export default function ReportsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   scrollContent: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   dateRow: {
     flexDirection: 'row',

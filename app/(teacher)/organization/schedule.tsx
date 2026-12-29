@@ -400,7 +400,7 @@ export default function ScheduleTemplateScreen() {
                     })
                   }
                 >
-                  Remove time
+                  Remove Time
                 </Button>
               </Card.Actions>
             )}

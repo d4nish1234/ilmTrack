@@ -5,7 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { sharePdf } from '../../../src/services/export.service';
-import { AppSnackbar, CardNote, CardRow, SectionCard, Tappable } from '../../../src/components/common';
+import { AppSnackbar, CardNote, CardRow, FormSection, Tappable } from '../../../src/components/common';
 import { ReportPreview } from '../../../src/components/reports/ReportPreview';
 import { DateRangeFields } from '../../../src/components/timekeeping/DateRangeFields';
 import { openPeoplePicker } from '../../../src/components/timekeeping/peoplePicker';
@@ -108,11 +108,11 @@ export default function TimekeepingReportsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <SectionCard title="Dates">
+        <FormSection title="Dates">
           <DateRangeFields range={range} onChange={setRange} />
-        </SectionCard>
+        </FormSection>
 
-        <SectionCard title="People">
+        <FormSection title="People">
           <CardRow
             title={peopleLoaded ? peopleSummary(chosenNames) : null}
             onPress={
@@ -121,9 +121,9 @@ export default function TimekeepingReportsScreen() {
                 : undefined
             }
           />
-        </SectionCard>
+        </FormSection>
 
-        <SectionCard title="Reports">
+        <FormSection title="Reports">
           <CardNote>Preview a report for these dates, then export it as a PDF.</CardNote>
           {REPORT_KINDS.map(({ key, label, detail }) => (
             <CardRow
@@ -136,7 +136,7 @@ export default function TimekeepingReportsScreen() {
               disabled={making || !ready || !!rangeProblem(range)}
             />
           ))}
-        </SectionCard>
+        </FormSection>
 
         {making && (
           <View style={styles.making}>
@@ -172,7 +172,7 @@ function ReportBody({ report }: { report: Report }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <SectionCard title={report.headline ?? 'No shifts to report in these dates'}>
+      <FormSection title={report.headline ?? 'No shifts to report in these dates'}>
         {report.headline !== null &&
           report.breakdown.map((text) => (
             <Text key={text} variant={typography.body} style={styles.breakdown}>
@@ -182,9 +182,9 @@ function ReportBody({ report }: { report: Report }) {
         {report.notes.map((note) => (
           <CardNote key={note}>{note}</CardNote>
         ))}
-      </SectionCard>
+      </FormSection>
       {report.people.length > 0 && (
-        <SectionCard title="By Person">
+        <FormSection title="By Person">
           {report.people.map((p) => (
             <PersonLines
               key={p.uid}
@@ -193,7 +193,7 @@ function ReportBody({ report }: { report: Report }) {
               onToggle={() => setOpen(open === p.uid ? null : p.uid)}
             />
           ))}
-        </SectionCard>
+        </FormSection>
       )}
     </ScrollView>
   );
@@ -236,11 +236,11 @@ function PersonLines({ person, open, onToggle }: { person: ReportPerson; open: b
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   breakdown: {
     fontWeight: fontWeight.medium,
