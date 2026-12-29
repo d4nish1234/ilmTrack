@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, View, ScrollView, RefreshControl, Linking, Platform, AppState } from 'react-native';
-import { Text, Card, IconButton } from 'react-native-paper';
+import { Text, IconButton } from 'react-native-paper';
 import { router, useNavigation } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { LoadingSpinner, StatusLabel, headerButtons } from '../../src/components/common';
-import { HomeworkCard } from '../../src/components/homework/HomeworkCard';
+import { CardNote, CardRow, LoadingSpinner, SectionCard, StatusLabel, headerButtons } from '../../src/components/common';
+import { QuranLinkButton } from '../../src/components/homework/HomeworkCard';
 import { Student, Homework, Attendance } from '../../src/types';
 import { firestore } from '../../src/config/firebase';
 import { doc, getDoc } from 'firebase/firestore';
@@ -13,7 +13,7 @@ import { getHomeworkPaginatedForParent } from '../../src/services/homework.servi
 import { getAttendancePaginatedForParent } from '../../src/services/attendance.service';
 import { uniqueChildrenOf } from '../../src/utils/children';
 import { format } from 'date-fns';
-import { colors, fontSize, fontWeight, radius, spacing, typography, headerButtonColor } from '../../src/constants/theme';
+import { colors, fontWeight, radius, spacing, typography, headerButtonColor } from '../../src/constants/theme';
 
 // The newest homework and attendance shown here; each tab has the rest.
 const RECENT_COUNT = 5;
@@ -226,63 +226,43 @@ export default function ParentHomeScreen() {
         </View>
       )}
 
-      {/* Students - deduplicated by name (same child in multiple classes shows once) */}
-      <Card style={styles.card}>
-        <Card.Title title="Your Children" />
-        <Card.Content>
+      <View style={styles.cards}>
+        {/* Deduplicated by name: a child in two classes shows once */}
+        <SectionCard title="Your Children">
           {uniqueChildrenOf(students).map((student) => (
-            <View key={student.id} style={styles.studentItem}>
-              <Text variant={typography.h4}>
-                {student.firstName} {student.lastName}
-              </Text>
-            </View>
+            <CardRow key={student.id} title={`${student.firstName} ${student.lastName}`} />
           ))}
-        </Card.Content>
-      </Card>
+        </SectionCard>
 
-      {/* Recent Homework */}
-      <Card style={styles.card}>
-        <Card.Title title="Recent Homework" />
-        <Card.Content>
-          {recentHomework.length > 0 ? (
-            recentHomework.map((hw) => (
-              <HomeworkCard
-                key={hw.id}
-                homework={hw}
-                studentName={getStudentName(hw.studentId)}
-                variant="row"
-                showDetails={false}
-              />
-            ))
-          ) : (
-            <Text style={styles.noData}>No homework assigned yet</Text>
-          )}
-        </Card.Content>
-      </Card>
+        <SectionCard title="Recent Homework">
+          {recentHomework.length === 0 && <CardNote>No homework assigned yet</CardNote>}
+          {recentHomework.map((hw) => (
+            <CardRow
+              key={hw.id}
+              title={hw.title}
+              detail={`${getStudentName(hw.studentId)} · ${hw.createdAt ? format(hw.createdAt.toDate(), 'MMM d, yyyy') : 'Just now'}`}
+              right={
+                <>
+                  <QuranLinkButton title={hw.title} />
+                  <StatusLabel status={hw.status} />
+                </>
+              }
+            />
+          ))}
+        </SectionCard>
 
-      {/* Recent Attendance */}
-      <Card style={styles.card}>
-        <Card.Title title="Recent Attendance" />
-        <Card.Content>
-          {recentAttendance.length > 0 ? (
-            recentAttendance.map((att) => (
-              <View key={att.id} style={styles.listItem}>
-                <View style={styles.itemInfo}>
-                  <Text variant={typography.h5}>
-                    {att.date ? format(att.date.toDate(), 'EEEE, MMM d') : 'Today'}
-                  </Text>
-                  <Text variant={typography.caption} style={styles.subtext}>
-                    {getStudentName(att.studentId)}
-                  </Text>
-                </View>
-                <StatusLabel status={att.status} />
-              </View>
-            ))
-          ) : (
-            <Text style={styles.noData}>No attendance records yet</Text>
-          )}
-        </Card.Content>
-      </Card>
+        <SectionCard title="Recent Attendance">
+          {recentAttendance.length === 0 && <CardNote>No attendance records yet</CardNote>}
+          {recentAttendance.map((att) => (
+            <CardRow
+              key={att.id}
+              title={att.date ? format(att.date.toDate(), 'EEEE, MMM d') : 'Today'}
+              detail={getStudentName(att.studentId)}
+              right={<StatusLabel status={att.status} />}
+            />
+          ))}
+        </SectionCard>
+      </View>
     </ScrollView>
   );
 }
@@ -305,35 +285,6 @@ const styles = StyleSheet.create({
   greeting: {
     fontWeight: fontWeight.semibold,
   },
-  card: {
-    margin: spacing.lg,
-    marginBottom: 0,
-    backgroundColor: colors.card,
-  },
-  studentItem: {
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-  },
-  listItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-  },
-  itemInfo: {
-    flex: 1,
-  },
-  subtext: {
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  noData: {
-    color: colors.textSecondary,
-    fontStyle: 'italic',
-  },
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -347,6 +298,11 @@ const styles = StyleSheet.create({
   emptyMessage: {
     color: colors.textSecondary,
     textAlign: 'center',
+  },
+  cards: {
+    padding: spacing.lg,
+    paddingBottom: 0,
+    gap: spacing.md,
   },
   notificationBanner: {
     flexDirection: 'row',

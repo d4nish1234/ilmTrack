@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, ScrollView, Modal } from 'react-native';
-import { Text, IconButton } from 'react-native-paper';
-import { Button, Tappable } from '../common';
+import { StyleSheet, View, ScrollView } from 'react-native';
+import { Text } from 'react-native-paper';
+import { Tappable } from '../common';
+import { ReportPreview } from './ReportPreview';
 import { colors, fontWeight, radius, spacing, typography } from '../../constants/theme';
 
 export interface ReportColumn {
@@ -57,25 +58,15 @@ export default function ReportModal({
     : rows;
 
   return (
-    <Modal
+    <ReportPreview
       visible={visible}
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title={title}
+      dateRange={dateRange}
+      onExportPdf={() => onExportPdf(displayedRows)}
+      pdfLoading={pdfLoading}
+      empty={displayedRows.length === 0}
     >
-      <View style={styles.container}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerText}>
-            <Text variant={typography.h4} style={styles.title}>
-              {title}
-            </Text>
-            <Text variant={typography.caption} style={styles.subtitle}>
-              {dateRange}
-            </Text>
-          </View>
-          <IconButton icon="close" size={24} onPress={onClose} />
-        </View>
-
         {/* Student filter */}
         {showFilter && (
           <ScrollView
@@ -160,57 +151,11 @@ export default function ReportModal({
             </ScrollView>
           </ScrollView>
         )}
-
-        {/* Bottom bar */}
-        <View style={styles.bottomBar}>
-          <Button
-            mode="outlined"
-            onPress={onClose}
-            style={styles.bottomButton}
-          >
-            Close
-          </Button>
-          <Button
-            mode="contained"
-            onPress={() => onExportPdf(displayedRows)}
-            disabled={pdfLoading || displayedRows.length === 0}
-            loading={pdfLoading}
-            style={styles.bottomButton}
-            icon={pdfLoading ? undefined : 'file-pdf-box'}
-          >
-            {pdfLoading ? 'Generating...' : 'Export PDF'}
-          </Button>
-        </View>
-      </View>
-    </Modal>
+    </ReportPreview>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingTop: 48,
-    paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  headerText: {
-    flex: 1,
-  },
-  title: {
-    fontWeight: fontWeight.semibold,
-  },
-  subtitle: {
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
   filterScroll: {
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
@@ -283,15 +228,5 @@ const styles = StyleSheet.create({
   leftAlignCell: {
     textAlign: 'left',
     fontWeight: fontWeight.medium,
-  },
-  bottomBar: {
-    flexDirection: 'row',
-    padding: spacing.lg,
-    gap: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  bottomButton: {
-    flex: 1,
   },
 });

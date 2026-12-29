@@ -15,7 +15,7 @@ import {
   CardNote,
   CardRow,
   Input,
-  SectionCard,
+  FormSection,
   SheetFooter,
   StatusLabel,
   useFinish,
@@ -83,7 +83,7 @@ function AddTeacher() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          <SectionCard title="Teacher">
+          <FormSection title="Teacher">
             <Input
               control={control}
               name="email"
@@ -96,7 +96,7 @@ function AddTeacher() {
             <CardNote>
               If they already use ilmTrack, they&apos;ll get access right away. If not, we&apos;ll email them an invitation.
             </CardNote>
-          </SectionCard>
+          </FormSection>
         </ScrollView>
         <SheetFooter>
           <Button onPress={submit} loading={adding} disabled={adding || done || !ready}>
@@ -147,10 +147,10 @@ function CoTeacher() {
     // Wrapped like Add Teacher: a scroll view directly in a short sheet shows blank on iOS.
     <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-        <SectionCard>
+        <FormSection>
           <CardRow alone title={who} detail={name ? email : undefined} right={<StatusLabel status={status} />} />
-        </SectionCard>
-        <SectionCard>
+        </FormSection>
+        <FormSection>
           <View style={styles.remove}>
             <CardNote>
               {signedUp
@@ -168,7 +168,7 @@ function CoTeacher() {
               Remove from Class
             </Button>
           </View>
-        </SectionCard>
+        </FormSection>
       </ScrollView>
       <AppSnackbar message={error} onDismiss={() => setError(null)} wrapInPortal={false} />
     </SafeAreaView>
@@ -178,11 +178,11 @@ function CoTeacher() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   remove: {
     paddingTop: spacing.sm,

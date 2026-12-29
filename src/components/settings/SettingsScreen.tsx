@@ -6,11 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useAuth } from '../../contexts/AuthContext';
-import { AppSnackbar, Button, FormPopup } from '../common';
+import { AppSnackbar, Button, DangerZone, FormPopup, SectionHeading } from '../common';
 import { firestore } from '../../config/firebase';
 import { removePushToken } from '../../services/notification.service';
 import { serverMessage } from '../../utils/serverError';
-import { colors, fontWeight, radius, spacing, typography } from '../../constants/theme';
+import { colors, fontWeight, spacing, typography } from '../../constants/theme';
 
 interface SettingsScreenProps {
   /** Under the email: 'Teacher' or 'Parent'. */
@@ -173,7 +173,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
   const initials = user ? `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() : '??';
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView>
         <View style={styles.profileSection}>
           <Avatar.Text size={80} label={initials} color={colors.onPrimary} style={styles.avatar} />
@@ -194,7 +194,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
         <Divider />
 
         <List.Section>
-          <List.Subheader>Account</List.Subheader>
+          <SectionHeading title="Account" inset />
           <List.Item
             title="Change Password"
             left={(props) => <List.Icon {...props} icon="lock" />}
@@ -206,7 +206,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
         <Divider />
 
         <List.Section>
-          <List.Subheader>App</List.Subheader>
+          <SectionHeading title="App" inset />
           <List.Item
             title="Notifications"
             description={notificationsEnabled ? 'Enabled' : 'Disabled'}
@@ -239,21 +239,17 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
         </List.Section>
 
         <View style={styles.dangerZone}>
-          <Text variant={typography.h4} style={styles.dangerTitle}>
-            Danger Zone
-          </Text>
-          <Text variant={typography.caption} style={styles.dangerNote}>
-            {deleteSummary}
-          </Text>
-          <Button
-            mode="outlined"
-            onPress={openDeleteConfirm}
-            textColor={colors.danger}
-            style={styles.deleteButton}
-            icon="delete"
-          >
-            Delete Account
-          </Button>
+          <DangerZone note={deleteSummary}>
+            <Button
+              mode="outlined"
+              onPress={openDeleteConfirm}
+              textColor={colors.danger}
+              style={styles.deleteButton}
+              icon="delete"
+            >
+              Delete Account
+            </Button>
+          </DangerZone>
         </View>
 
         <Text variant={typography.caption} style={styles.appVersion}>
@@ -416,25 +412,11 @@ const styles = StyleSheet.create({
   },
   dangerZone: {
     margin: spacing.lg,
-    padding: spacing.lg,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
   },
   appVersion: {
     color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: spacing.xl,
-  },
-  dangerTitle: {
-    fontWeight: fontWeight.semibold,
-    color: colors.danger,
-    marginBottom: spacing.sm,
-  },
-  dangerNote: {
-    color: colors.textSecondary,
-    marginBottom: spacing.lg,
   },
   deleteButton: {
     borderColor: colors.danger,

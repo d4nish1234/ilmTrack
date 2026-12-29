@@ -1,12 +1,12 @@
 import React from 'react';
 import { StyleSheet, View, ScrollView, Linking, Alert, Platform } from 'react-native';
 import { Stack } from 'expo-router';
-import { Text, List, Card, Divider } from 'react-native-paper';
+import { Text, List, Divider } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { colors, fontWeight, spacing, typography } from '../../constants/theme';
 import { SUPPORT_EMAIL } from '../../constants/contact';
-import { headerOptions } from '../common';
+import { CardNote, CardRow, SectionCard, headerOptions } from '../common';
 
 export interface GuideStep {
   title: string;
@@ -47,76 +47,52 @@ export function HelpAndSupportScreen({ guideTitle, steps, faqs, supportText }: H
   return (
     <>
       <Stack.Screen options={{ title: 'Help & Support', headerShown: true, ...headerOptions }} />
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          <Card style={styles.card}>
-            <Card.Content>
-              <Text variant={typography.h4} style={styles.cardTitle}>
-                {guideTitle}
-              </Text>
-              {steps.map((step, i) => (
-                <View key={step.title} style={styles.step}>
-                  <Text variant={typography.h5} style={styles.stepNumber}>
-                    {i + 1}
+          <SectionCard title={guideTitle}>
+            {steps.map((step, i) => (
+              <View key={step.title} style={styles.step}>
+                <Text variant={typography.h5} style={styles.stepNumber}>
+                  {i + 1}
+                </Text>
+                <View style={styles.stepContent}>
+                  <Text variant={typography.body} style={styles.stepTitle}>
+                    {step.title}
                   </Text>
-                  <View style={styles.stepContent}>
-                    <Text variant={typography.body} style={styles.stepTitle}>
-                      {step.title}
-                    </Text>
-                    <Text variant={typography.caption} style={styles.stepDescription}>
-                      {step.text}
-                    </Text>
-                  </View>
+                  <Text variant={typography.caption} style={styles.stepDescription}>
+                    {step.text}
+                  </Text>
                 </View>
-              ))}
-            </Card.Content>
-          </Card>
-
-          <Text variant={typography.h4} style={styles.sectionTitle}>
-            Frequently Asked Questions
-          </Text>
-          <List.AccordionGroup>
-            {faqs.map((item, index) => (
-              <View key={item.question}>
-                {index > 0 && <Divider />}
-                <List.Accordion
-                  id={String(index)}
-                  title={item.question}
-                  titleNumberOfLines={2}
-                  style={styles.accordion}
-                >
-                  {/* On the accordion's own background, so an open question and
-                      its answer read as one item; lined up with the question. */}
-                  <View style={styles.answerContainer}>
-                    <Text variant={typography.body} style={styles.answer}>
-                      {item.answer}
-                    </Text>
-                  </View>
-                </List.Accordion>
               </View>
             ))}
-          </List.AccordionGroup>
+          </SectionCard>
 
-          <Divider style={styles.divider} />
+          <SectionCard title="Frequently Asked Questions">
+            <List.AccordionGroup>
+              {faqs.map((item, index) => (
+                <View key={item.question}>
+                  <Divider />
+                  <List.Accordion
+                    id={String(index)}
+                    title={item.question}
+                    titleNumberOfLines={2}
+                    style={styles.accordion}
+                  >
+                    <View style={styles.answerContainer}>
+                      <Text variant={typography.body} style={styles.answer}>
+                        {item.answer}
+                      </Text>
+                    </View>
+                  </List.Accordion>
+                </View>
+              ))}
+            </List.AccordionGroup>
+          </SectionCard>
 
-          <Text variant={typography.h4} style={styles.sectionTitle}>
-            Need More Help?
-          </Text>
-          <Card style={styles.card}>
-            <Card.Content>
-              <Text variant={typography.body} style={styles.supportText}>
-                {supportText}
-              </Text>
-              <List.Item
-                title="Email Support"
-                description={SUPPORT_EMAIL}
-                left={(props) => <List.Icon {...props} icon="email" />}
-                right={(props) => <List.Icon {...props} icon="chevron-right" />}
-                onPress={handleEmailSupport}
-                style={styles.contactItem}
-              />
-            </Card.Content>
-          </Card>
+          <SectionCard title="Need More Help?">
+            <CardNote>{supportText}</CardNote>
+            <CardRow icon="email" title="Email Support" detail={SUPPORT_EMAIL} onPress={handleEmailSupport} />
+          </SectionCard>
         </ScrollView>
       </SafeAreaView>
     </>
@@ -132,14 +108,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: spacing.lg,
-  },
-  card: {
-    marginBottom: spacing.lg,
-    backgroundColor: colors.card,
-  },
-  cardTitle: {
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.lg,
+    gap: spacing.md,
   },
   step: {
     flexDirection: 'row',
@@ -168,18 +137,14 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 2,
   },
-  sectionTitle: {
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.md,
-    marginTop: spacing.sm,
-  },
+  // The question lines up with the card's title: Paper insets it by 16.
   accordion: {
     backgroundColor: colors.card,
+    marginHorizontal: -spacing.lg,
   },
   answerContainer: {
-    backgroundColor: colors.card,
-    // Paper indents accordion content by 40; the question's text starts at 16.
-    paddingLeft: spacing.lg,
+    // Paper indents an accordion's content; this keeps it under the question.
+    paddingLeft: 0,
     paddingRight: spacing.xl,
     paddingTop: spacing.xs,
     paddingBottom: spacing.lg,
@@ -187,15 +152,5 @@ const styles = StyleSheet.create({
   answer: {
     color: colors.textSecondary,
     lineHeight: 22,
-  },
-  divider: {
-    marginVertical: spacing.xl,
-  },
-  supportText: {
-    color: colors.textSecondary,
-    marginBottom: spacing.md,
-  },
-  contactItem: {
-    paddingLeft: 0,
   },
 });

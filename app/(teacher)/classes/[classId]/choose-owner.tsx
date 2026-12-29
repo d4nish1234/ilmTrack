@@ -70,7 +70,7 @@ export default function ChooseOwnerScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <SearchField
         placeholder="Filter by name or email"
         value={search}

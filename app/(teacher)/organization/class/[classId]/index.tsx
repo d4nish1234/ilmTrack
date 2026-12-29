@@ -1,12 +1,12 @@
 import React, { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { IconButton, Menu, Text } from 'react-native-paper';
-import { AppSnackbar, CardRow, SectionCard, headerButtons } from '../../../../../src/components/common';
+import { AppSnackbar, CardNote, CardRow, SectionCard, headerButtons } from '../../../../../src/components/common';
 import { getClass } from '../../../../../src/services/class.service';
 import { getClassRoster, type RosterStudent } from '../../../../../src/services/organization.service';
 import type { Class } from '../../../../../src/types';
-import { colors, fontWeight, headerButtonColor, spacing, typography } from '../../../../../src/constants/theme';
+import { colors, headerButtonColor, spacing, typography } from '../../../../../src/constants/theme';
 
 /**
  * One of the school's classes, for its admins: who is in it (tap someone for
@@ -81,51 +81,24 @@ export default function OrganizationClassScreen() {
           }),
         }}
       />
-      {!students ? (
-        <View style={[styles.container, styles.content]}>
-          <Text variant={typography.h4} style={styles.heading}>
-            Students
-          </Text>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <SectionCard key={i}>
-              <CardRow alone title={null} />
-            </SectionCard>
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <SectionCard title={students ? `Students (${students.length})` : 'Students'}>
+          {!students && [0, 1, 2, 3, 4].map((i) => <CardRow key={i} title={null} />)}
+          {students?.length === 0 && <CardNote>No students in this class yet</CardNote>}
+          {students?.map((s) => (
+            <CardRow
+              key={s.id}
+              title={`${s.lastName}, ${s.firstName}`}
+              right={
+                <Text variant={typography.caption} style={styles.muted}>
+                  {s.parentCount} parent{s.parentCount === 1 ? '' : 's'}
+                </Text>
+              }
+              onPress={() => router.push(`/(teacher)/organization/class/${classId}/students/${s.id}`)}
+            />
           ))}
-        </View>
-      ) : (
-        <FlatList
-          style={styles.container}
-          contentContainerStyle={styles.content}
-          data={students}
-          keyExtractor={(s) => s.id}
-          ListHeaderComponent={
-            <Text variant={typography.h4} style={styles.heading}>
-              Students ({students.length})
-            </Text>
-          }
-          renderItem={({ item }) => (
-            <SectionCard>
-              <CardRow
-                alone
-                title={`${item.lastName}, ${item.firstName}`}
-                right={
-                  <Text variant={typography.caption} style={styles.muted}>
-                    {item.parentCount} parent{item.parentCount === 1 ? '' : 's'}
-                  </Text>
-                }
-                onPress={() => router.push(`/(teacher)/organization/class/${classId}/students/${item.id}`)}
-              />
-            </SectionCard>
-          )}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text variant={typography.body} style={styles.muted}>
-                No students in this class yet
-              </Text>
-            </View>
-          }
-        />
-      )}
+        </SectionCard>
+      </ScrollView>
       <AppSnackbar message={error} onDismiss={() => setError(null)} />
     </>
   );
@@ -138,19 +111,11 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.md,
   },
   menuButton: {
     margin: 0,
   },
-  heading: {
-    fontWeight: fontWeight.semibold,
-  },
   muted: {
     color: colors.textSecondary,
-  },
-  empty: {
-    alignItems: 'center',
-    padding: spacing.xl,
   },
 });

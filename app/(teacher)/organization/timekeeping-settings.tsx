@@ -10,7 +10,7 @@ import {
   subscribeToScheduleTemplates,
   subscribeToTimekeeping,
 } from '../../../src/services/timekeeping.service';
-import { AppSnackbar, LoadingSpinner } from '../../../src/components/common';
+import { AppSnackbar, LoadingSpinner, SectionHeading } from '../../../src/components/common';
 import type { ScheduleTemplate, TimekeepingSettings } from '../../../src/types';
 import { hasEnded } from '../../../src/utils/scheduleTemplates';
 import { todayIn } from '../../../src/utils/timekeeping';
@@ -90,7 +90,7 @@ export default function TimekeepingSettingsScreen() {
   const activeTemplates = templates.filter((t) => !hasEnded(t, todayIn(settings?.timezone))).length;
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView>
         <List.Item
           title="Timekeeping"
@@ -104,7 +104,7 @@ export default function TimekeepingSettingsScreen() {
           <>
             <Divider />
             <List.Section>
-              <List.Subheader>Locations</List.Subheader>
+              <SectionHeading title="Locations" inset />
               <Text variant={typography.caption} style={styles.blurb}>
                 Where teachers work. They can only start a shift when they&apos;re within range of one of these, so
                 hours are recorded on site.
@@ -137,7 +137,7 @@ export default function TimekeepingSettingsScreen() {
               <>
                 <Divider />
                 <List.Section>
-                  <List.Subheader>Schedules</List.Subheader>
+                  <SectionHeading title="Schedules" inset />
                   <Text variant={typography.caption} style={styles.blurb}>
                     The same shifts for many people at once, for a term or any dates. Saving one adds the shifts to
                     everyone&apos;s weeks, from today on.

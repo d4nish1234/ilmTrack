@@ -24,7 +24,7 @@ import {
   CardNote,
   Input,
   LoadingSpinner,
-  SectionCard,
+  FormSection,
   SheetFooter,
   StatusLabel,
   useFinish,
@@ -211,7 +211,7 @@ export default function ParentSheet() {
         bottomOffset={96}
       >
         {parent && (
-          <SectionCard>
+          <FormSection>
             <View style={styles.status}>
               <Text variant={typography.body} style={styles.statusLine}>
                 {signedUp
@@ -220,10 +220,10 @@ export default function ParentSheet() {
               </Text>
               <StatusLabel status={parent.inviteStatus} />
             </View>
-          </SectionCard>
+          </FormSection>
         )}
 
-        <SectionCard title="Details">
+        <FormSection title="Details">
           <Input
             control={control}
             name="email"
@@ -246,10 +246,10 @@ export default function ParentSheet() {
                   ? `A new email removes ${parent.firstName}'s access and invites the new address.`
                   : 'A new email cancels the old invitation and sends a new one.'}
           </CardNote>
-        </SectionCard>
+        </FormSection>
 
         {parent && student.parents.length > 1 && (
-          <SectionCard>
+          <FormSection>
             <View style={styles.remove}>
               <CardNote>
                 {signedUp
@@ -267,7 +267,7 @@ export default function ParentSheet() {
                 Remove Parent
               </Button>
             </View>
-          </SectionCard>
+          </FormSection>
         )}
       </KeyboardAwareScrollView>
 
@@ -293,11 +293,11 @@ export default function ParentSheet() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   center: {
     flex: 1,

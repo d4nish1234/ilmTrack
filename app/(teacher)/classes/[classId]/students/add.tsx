@@ -20,7 +20,7 @@ import {
   HeaderBack,
   HelpLink,
   Input,
-  SectionCard,
+  FormSection,
   Tappable,
   SheetFooter,
   headerButtons,
@@ -321,7 +321,7 @@ export default function AddStudentScreen() {
               Enter a parent&apos;s email to check if their child is already here.
             </Text>
 
-            <SectionCard title="Parent">
+            <FormSection title="Parent">
               <Input
                 control={emailForm.control}
                 name="email"
@@ -332,7 +332,7 @@ export default function AddStudentScreen() {
                 autoComplete="email"
                 autoFocus
               />
-            </SectionCard>
+            </FormSection>
 
             <HelpLink
               label="Adding many students at once?"
@@ -488,12 +488,12 @@ export default function AddStudentScreen() {
       {header}
       <KeyboardAwareScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.scrollContent, styles.cards]}
+        contentContainerStyle={[styles.scrollContent, styles.sections]}
         keyboardShouldPersistTaps="handled"
         // Keeps the field being typed in above the pinned button.
         bottomOffset={96}
       >
-        <SectionCard title="Student">
+        <FormSection title="Student">
           <Input
             control={studentForm.control}
             name="firstName"
@@ -502,10 +502,10 @@ export default function AddStudentScreen() {
             autoFocus
           />
           <Input control={studentForm.control} name="lastName" label="Last Name *" autoCapitalize="words" />
-        </SectionCard>
+        </FormSection>
 
         {fields.map((field, index) => (
-          <SectionCard
+          <FormSection
             key={field.id}
             title={fields.length > 1 ? `Parent ${index + 1}` : 'Parent'}
             // The first parent is the one looked up.
@@ -539,7 +539,7 @@ export default function AddStudentScreen() {
               <CardNote>We&apos;ll check if they&apos;re already here.</CardNote>
             )}
             {fields.length < 2 && <CardAddRow label="Add Parent" onPress={addParent} />}
-          </SectionCard>
+          </FormSection>
         ))}
       </KeyboardAwareScrollView>
 
@@ -574,7 +574,7 @@ export default function AddStudentScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   keyboardView: {
     flex: 1,
@@ -582,8 +582,8 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.lg,
   },
-  cards: {
-    gap: spacing.md,
+  sections: {
+    gap: spacing.lg,
   },
   stepTitle: {
     fontWeight: fontWeight.semibold,

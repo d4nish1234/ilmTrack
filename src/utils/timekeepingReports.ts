@@ -17,10 +17,11 @@ export const LATE_AFTER_MINUTES = 5;
 
 export type ReportKind = 'on-time' | 'clock-out' | 'hours';
 
-export const REPORT_KINDS: { key: ReportKind; label: string }[] = [
-  { key: 'on-time', label: 'On time' },
-  { key: 'clock-out', label: 'Clock out' },
-  { key: 'hours', label: 'Hours' },
+/** The reports to choose from, as listed. `detail` says what each tells you. */
+export const REPORT_KINDS: { key: ReportKind; label: string; detail: string }[] = [
+  { key: 'on-time', label: 'On Time Report', detail: 'Who started on time, late or not at all' },
+  { key: 'clock-out', label: 'Clock Out Report', detail: 'Shifts that ended without pressing End' },
+  { key: 'hours', label: 'Hours Report', detail: 'Worked against scheduled, per person' },
 ];
 
 export type StartResult =

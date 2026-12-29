@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
-import { Button, CardNote, SectionCard } from '../common';
+import { Button, DangerZone } from '../common';
 import { deleteClass } from '../../services/class.service';
 import { serverMessage } from '../../utils/serverError';
-import { colors, spacing } from '../../constants/theme';
+import { colors } from '../../constants/theme';
 
 interface DeleteClassSectionProps {
   classId: string;
@@ -49,21 +49,16 @@ export function DeleteClassSection({ classId, className, onDeleted, onClose, onE
     );
 
   return (
-    <SectionCard title="Danger Zone" danger>
-      <CardNote>
-        Deleting this class permanently deletes its homework and attendance, and every student who isn&apos;t in another class.
-      </CardNote>
+    <DangerZone note="Deleting this class permanently deletes its homework and attendance, and every student who isn't in another class.">
       <Button mode="outlined" onPress={confirm} loading={deleting} disabled={deleting} textColor={colors.danger} style={styles.button}>
         Delete Class
       </Button>
-    </SectionCard>
+    </DangerZone>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
     borderColor: colors.danger,
-    marginTop: 0,
-    marginBottom: spacing.md,
   },
 });

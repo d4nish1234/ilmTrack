@@ -13,7 +13,7 @@ import {
   subscribeToOrgWeekEntries,
   subscribeToTimekeeping,
 } from '../../../src/services/timekeeping.service';
-import { AppSnackbar, Button, HelpLink, LoadingSpinner, SegmentedToggle, headerButtons } from '../../../src/components/common';
+import { AppSnackbar, Button, HelpLink, LoadingSpinner, SectionHeading, SegmentedToggle, headerButtons } from '../../../src/components/common';
 import { hasSeenHelp } from '../../../src/utils/storage';
 import { logEvent } from '../../../src/services/event.service';
 import { WeekGrid, WeekGridHeader, useGridColumn } from '../../../src/components/timekeeping/WeekGrid';
@@ -384,7 +384,7 @@ export default function TimekeepingScreen() {
 
   if (!enabled) {
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={[]}>
         {header}
         <View style={styles.off}>
           <Text variant={typography.h4} style={styles.offTitle}>
@@ -404,7 +404,7 @@ export default function TimekeepingScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       {header}
       {/* Children are always the same four, so the grid's day header is
           always child 2 for stickyHeaderIndices (the ScrollView drops null
@@ -487,7 +487,7 @@ export default function TimekeepingScreen() {
             <LoadingSpinner />
           ) : view === 'list' ? (
             <List.Section>
-              <List.Subheader>Worked / scheduled</List.Subheader>
+              <SectionHeading title="Worked / Scheduled" inset />
               {teachers.map((t) => (
                 <List.Item
                   key={t.uid}

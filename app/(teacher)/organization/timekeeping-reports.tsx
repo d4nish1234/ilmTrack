@@ -1,19 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Icon, Text } from 'react-native-paper';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Icon, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { sharePdf } from '../../../src/services/export.service';
-import {
-  AppSnackbar,
-  Button,
-  CardNote,
-  CardRow,
-  SectionCard,
-  SegmentedToggle,
-  Tappable,
-} from '../../../src/components/common';
+import { AppSnackbar, CardNote, CardRow, SectionCard, Tappable } from '../../../src/components/common';
+import { ReportPreview } from '../../../src/components/reports/ReportPreview';
 import { DateRangeFields } from '../../../src/components/timekeeping/DateRangeFields';
 import { openPeoplePicker } from '../../../src/components/timekeeping/peoplePicker';
 import { useTimesheets } from '../../../src/hooks/useTimesheets';
@@ -23,33 +16,43 @@ import {
   REPORT_KINDS,
   buildReport,
   reportHtml,
+  type Report,
   type ReportKind,
   type ReportPerson,
 } from '../../../src/utils/timekeepingReports';
 import {
   pdfFileName,
   presetRange,
+  rangeLabel,
   rangeProblem,
   weekRange,
   type DateRange,
-  type ExportPerson,
 } from '../../../src/utils/timesheetExport';
 import { colors, fontWeight, spacing, typography } from '../../../src/constants/theme';
 
 const WEEK_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-interface Loaded {
+const ICONS: Record<ReportKind, string> = {
+  'on-time': 'clock-check-outline',
+  'clock-out': 'clock-end',
+  hours: 'timer-sand',
+};
+
+const now = () => Date.now();
+
+/** A report as it was made: what the preview shows and the PDF says. */
+interface Made {
+  kind: ReportKind;
+  report: Report;
   range: DateRange;
-  people: ExportPerson[];
-  /** When it was read: what counts as over, or late, goes by this. */
-  now: number;
+  at: number;
 }
 
 /**
  * Timekeeping reports: who starts on time, whose shifts ended by themselves,
  * and hours. Opened from the Timekeeping screen's ⋮ menu, on the week that was
- * being looked at. The dates' weeks are read once for everyone, so changing
- * the report or the people reads nothing more; nothing is stored.
+ * being looked at. Laid out and used like a class's Reports: choose the dates
+ * and people, tap a report to preview it, then export it.
  */
 export default function TimekeepingReportsScreen() {
   const { weekStart } = useLocalSearchParams<{ weekStart?: string }>();
@@ -59,103 +62,59 @@ export default function TimekeepingReportsScreen() {
     weekStart && WEEK_RE.test(weekStart) ? weekRange(weekStart) : presetRange('this-week', todayIn(null))
   );
   const [chosen, setChosen] = useState<string[] | null>(null);
-  const [kind, setKind] = useState<ReportKind>('on-time');
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  // The dates that didn't load, so choosing others clears the message.
-  const [failed, setFailed] = useState<DateRange | null>(null);
-  const [refreshes, setRefreshes] = useState(0);
-  const [refreshing, setRefreshing] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const problem = rangeProblem(range);
-
-  useEffect(() => {
-    if (!ready || problem) return;
-    let cancelled = false;
-    const now = Date.now();
-    load(range, null, now)
-      .then((all) => {
-        if (cancelled) return;
-        setLoaded({ range, people: all, now });
-        setFailed(null);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.error('Error loading the report:', err);
-        setLoaded(null);
-        setFailed(range);
-      })
-      .finally(() => {
-        if (!cancelled) setRefreshing(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [ready, problem, range, load, refreshes]);
-
-  // Never another range's numbers under these dates.
-  const current = loaded?.range === range ? loaded : null;
-  const report = useMemo(
-    () =>
-      current &&
-      buildReport(
-        kind,
-        chosen ? current.people.filter((p) => chosen.includes(p.teacher.uid)) : current.people,
-        timezone,
-        current.now
-      ),
-    [current, kind, chosen, timezone]
-  );
+  const [making, setMaking] = useState(false);
+  // Kept once closed, so the preview slides away with its report still in it.
+  const [made, setMade] = useState<Made | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const chosenNames =
     chosen === null ? null : chosen.map((uid) => people.find((p) => p.uid === uid)?.name ?? 'Someone');
 
+  const make = async (kind: ReportKind) => {
+    setMaking(true);
+    try {
+      const at = now();
+      const report = buildReport(kind, await load(range, chosen, at), timezone, at);
+      setMade({ kind, report, range, at });
+      setPreviewing(true);
+    } catch (err) {
+      console.error('Error making the report:', err);
+      setMessage("Couldn't make the report. Please try again.");
+    } finally {
+      setMaking(false);
+    }
+  };
+
   const exportPdf = async () => {
-    if (!report || !current) return;
-    setBusy(true);
+    if (!made) return;
+    setExporting(true);
     try {
       const html = reportHtml({
         orgName,
-        range,
+        range: made.range,
         timezone,
-        report,
-        preparedAt: format(new Date(current.now), 'MMM d, yyyy, h:mm a'),
+        report: made.report,
+        preparedAt: format(new Date(made.at), 'MMM d, yyyy, h:mm a'),
       });
-      await sharePdf(pdfFileName(orgName, range, `${kind}-report`), html, 'Export report');
+      await sharePdf(pdfFileName(orgName, made.range, `${made.kind}-report`), html, 'Export report');
     } catch (err) {
       console.error('Error exporting the report:', err);
-      setMessage("Couldn't export the report. Please try again.");
+      // Not the snackbar: it would be behind the preview.
+      Alert.alert("Couldn't export the report", 'Please try again.');
     } finally {
-      setBusy(false);
+      setExporting(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              if (!ready || problem) return;
-              setRefreshing(true);
-              setRefreshes((n) => n + 1);
-            }}
-          />
-        }
-      >
-        <SegmentedToggle
-          value={kind}
-          onValueChange={(k) => {
-            setKind(k as ReportKind);
-            setOpen(null);
-          }}
-          buttons={REPORT_KINDS.map(({ key, label }) => ({ value: key, label }))}
-        />
+    <SafeAreaView style={styles.container} edges={[]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <SectionCard title="Dates">
+          <DateRangeFields range={range} onChange={setRange} today={today} />
+        </SectionCard>
 
-        <SectionCard>
+        <SectionCard title="People">
           <CardRow
-            alone
             title={peopleLoaded ? peopleSummary(chosenNames) : null}
             onPress={
               people.length > 0
@@ -163,58 +122,81 @@ export default function TimekeepingReportsScreen() {
                 : undefined
             }
           />
-          <View style={styles.dates}>
-            <DateRangeFields range={range} onChange={setRange} today={today} />
-          </View>
         </SectionCard>
 
-        {problem ? null : failed === range ? (
-          <SectionCard title="Couldn't load the report">
-            <CardNote>Pull down to try again.</CardNote>
-          </SectionCard>
-        ) : !report ? (
-          <SectionCard title="By person">
-            {[0, 1, 2].map((i) => (
-              <CardRow key={i} title={null} detail={null} />
-            ))}
-          </SectionCard>
-        ) : (
-          <>
-            <SectionCard title={report.headline ?? 'No shifts to report in these dates'}>
-              {report.headline !== null &&
-                report.breakdown.map((text) => (
-                  <Text key={text} variant={typography.body} style={styles.breakdown}>
-                    {text}
-                  </Text>
-                ))}
-              {report.notes.map((note) => (
-                <CardNote key={note}>{note}</CardNote>
-              ))}
-            </SectionCard>
-            {report.people.length > 0 && (
-              <SectionCard title="By person">
-                {report.people.map((p) => (
-                  <PersonLines
-                    key={p.uid}
-                    person={p}
-                    open={open === p.uid}
-                    onToggle={() => setOpen(open === p.uid ? null : p.uid)}
-                  />
-                ))}
-              </SectionCard>
-            )}
-          </>
+        <SectionCard title="Reports">
+          <CardNote>Preview a report for these dates, then export it as a PDF.</CardNote>
+          {REPORT_KINDS.map(({ key, label, detail }) => (
+            <CardRow
+              key={key}
+              wrap
+              icon={ICONS[key]}
+              title={label}
+              detail={detail}
+              onPress={() => make(key)}
+              disabled={making || !ready || !!rangeProblem(range)}
+            />
+          ))}
+        </SectionCard>
+
+        {making && (
+          <View style={styles.making}>
+            <ActivityIndicator size="small" />
+            <Text variant={typography.caption} style={styles.muted}>
+              Preparing report...
+            </Text>
+          </View>
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
-        <Button icon="file-pdf-box" onPress={exportPdf} loading={busy} disabled={busy || !report?.headline || !!problem}>
-          Export PDF
-        </Button>
-      </View>
-
       <AppSnackbar message={message} onDismiss={() => setMessage(null)} />
+
+      {made && (
+        <ReportPreview
+          visible={previewing}
+          onClose={() => setPreviewing(false)}
+          title={`${orgName} - ${made.report.title}`}
+          dateRange={rangeLabel(made.range)}
+          onExportPdf={exportPdf}
+          pdfLoading={exporting}
+          empty={!made.report.headline}
+        >
+          <ReportBody key={made.at} report={made.report} />
+        </ReportPreview>
+      )}
     </SafeAreaView>
+  );
+}
+
+/** The summary, how to read it, then everyone, with the shifts behind their numbers. */
+function ReportBody({ report }: { report: Report }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <SectionCard title={report.headline ?? 'No shifts to report in these dates'}>
+        {report.headline !== null &&
+          report.breakdown.map((text) => (
+            <Text key={text} variant={typography.body} style={styles.breakdown}>
+              {text}
+            </Text>
+          ))}
+        {report.notes.map((note) => (
+          <CardNote key={note}>{note}</CardNote>
+        ))}
+      </SectionCard>
+      {report.people.length > 0 && (
+        <SectionCard title="By Person">
+          {report.people.map((p) => (
+            <PersonLines
+              key={p.uid}
+              person={p}
+              open={open === p.uid}
+              onToggle={() => setOpen(open === p.uid ? null : p.uid)}
+            />
+          ))}
+        </SectionCard>
+      )}
+    </ScrollView>
   );
 }
 
@@ -261,11 +243,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
-  dates: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-    paddingTop: spacing.md,
-  },
   breakdown: {
     fontWeight: fontWeight.medium,
     paddingBottom: spacing.sm,
@@ -292,10 +269,10 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 2,
   },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.card,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+  making: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
   },
 });

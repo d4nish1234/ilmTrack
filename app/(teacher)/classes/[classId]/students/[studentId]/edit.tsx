@@ -24,11 +24,11 @@ import {
   AppSnackbar,
   Button,
   CardAddRow,
-  CardNote,
   CardRow,
+  DangerZone,
   Input,
   LoadingSpinner,
-  SectionCard,
+  FormSection,
   SheetFooter,
   StatusLabel,
   headerButtons,
@@ -197,12 +197,12 @@ export default function EditStudentScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
           >
-            <SectionCard title="Name">
+            <FormSection title="Name">
               <Input control={control} name="firstName" label="First Name *" autoCapitalize="words" />
               <Input control={control} name="lastName" label="Last Name *" autoCapitalize="words" />
-            </SectionCard>
+            </FormSection>
 
-            <SectionCard title="Parents">
+            <FormSection title="Parents">
               {student.parents.map((parent) => (
                 <CardRow
                   key={parent.email}
@@ -215,12 +215,11 @@ export default function EditStudentScreen() {
               {student.parents.length < 2 && (
                 <CardAddRow label="Add Parent" onPress={() => router.push(`${studentPath}/parent` as Href)} />
               )}
-            </SectionCard>
+            </FormSection>
 
-            <SectionCard title="Danger Zone" danger>
-              <CardNote>
-                Removing {student.firstName} permanently deletes their homework and attendance in this class.
-              </CardNote>
+            <DangerZone
+              note={`Removing ${student.firstName} permanently deletes their homework and attendance in this class.`}
+            >
               <Button
                 mode="outlined"
                 onPress={handleRemove}
@@ -231,7 +230,7 @@ export default function EditStudentScreen() {
               >
                 Remove from Class
               </Button>
-            </SectionCard>
+            </DangerZone>
           </ScrollView>
 
           {!done && !removed && (
@@ -256,14 +255,14 @@ export default function EditStudentScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   errorContainer: {
     flex: 1,
@@ -272,7 +271,5 @@ const styles = StyleSheet.create({
   },
   dangerButton: {
     borderColor: colors.danger,
-    marginTop: 0,
-    marginBottom: spacing.md,
   },
 });

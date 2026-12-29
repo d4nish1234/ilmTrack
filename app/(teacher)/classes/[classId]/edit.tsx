@@ -28,7 +28,7 @@ import {
   Input,
   LoadingSpinner,
   AppSnackbar,
-  SectionCard,
+  FormSection,
   SheetFooter,
   StatusLabel,
   headerButtons,
@@ -199,7 +199,7 @@ export default function EditClassScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
           >
-            <SectionCard title="Class Details">
+            <FormSection title="Class Details">
               <Input
                 control={control}
                 name="name"
@@ -208,10 +208,10 @@ export default function EditClassScreen() {
                 autoCapitalize="words"
               />
               <Input control={control} name="description" label="Description (Optional)" multiline numberOfLines={3} />
-            </SectionCard>
+            </FormSection>
 
             {isSchoolAdmin && (
-              <SectionCard title="Class Owner">
+              <FormSection title="Class Owner">
                 <CardRow
                   title={
                     ownerLoading
@@ -221,10 +221,10 @@ export default function EditClassScreen() {
                   detail={ownerLoading ? null : nameOf(owner) ? owner?.email : undefined}
                   onPress={() => router.push(`${classPath}/choose-owner` as Href)}
                 />
-              </SectionCard>
+              </FormSection>
             )}
 
-            <SectionCard title="Teacher Access">
+            <FormSection title="Teacher Access">
               <CardNote>These teachers can manage students, homework and attendance in this class.</CardNote>
               {(classData.admins ?? []).map((admin) => {
                 const person = teachers.find((t) => t.uid === admin.userId);
@@ -254,7 +254,7 @@ export default function EditClassScreen() {
               ) : (
                 !classData.admins?.length && <CardNote>No other teachers added yet</CardNote>
               )}
-            </SectionCard>
+            </FormSection>
 
             {canDelete && classId && (
               <DeleteClassSection
@@ -290,14 +290,14 @@ export default function EditClassScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   errorContainer: {
     flex: 1,

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, Alert } from 'react-native';
-import { Text } from 'react-native-paper';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
@@ -13,11 +12,11 @@ import {
   updateAttendance,
 } from '../../services/attendance.service';
 import { getStudent } from '../../services/student.service';
-import { Button, Input, AppSnackbar, SegmentedToggle, SheetFooter, useFinish, useUnsavedChanges } from '../common';
+import { Button, Input, AppSnackbar, SectionHeading, SegmentedToggle, SheetFooter, useFinish, useUnsavedChanges } from '../common';
 import { useDatePicker } from '../timekeeping/DateField';
 import { AttendanceStatus, Student } from '../../types';
 import { format, addDays, isSameDay, parseISO } from 'date-fns';
-import { colors, spacing, typography } from '../../constants/theme';
+import { colors, spacing } from '../../constants/theme';
 import { statusText } from '../../utils/statusText';
 import { logEvent } from '../../services/event.service';
 
@@ -155,9 +154,7 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
         bottomOffset={96}
       >
         <View style={styles.section}>
-          <Text variant={typography.h4} style={styles.label}>
-            Date
-          </Text>
+          <SectionHeading title="Date" />
           <SegmentedToggle
             value={dateChoice}
             onValueChange={(value) => {
@@ -181,9 +178,7 @@ export function AddAttendanceForm({ classId, studentId, onDone }: AddAttendanceF
         </View>
 
         <View style={styles.section}>
-          <Text variant={typography.h4} style={styles.label}>
-            Attendance Status
-          </Text>
+          <SectionHeading title="Attendance Status" />
           <SegmentedToggle
             value={status}
             onValueChange={(value) => setStatus(value as AttendanceStatus)}
@@ -229,9 +224,6 @@ const styles = StyleSheet.create({
   },
   section: {
     marginBottom: spacing.lg,
-  },
-  label: {
-    marginBottom: spacing.sm,
   },
   segmentedButtons: {
     marginBottom: spacing.sm,

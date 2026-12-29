@@ -1,21 +1,10 @@
 import React, { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Icon, Text } from 'react-native-paper';
-import { colors, fontWeight, radius, spacing, typography } from '../../constants/theme';
+import { colors, radius, spacing, typography } from '../../constants/theme';
+import { SectionHeading } from './SectionHeading';
 import { Skeleton } from './Skeleton';
 import { Tappable } from './Tappable';
-
-/**
- * The look of a white card on a grey page. SectionCard has it; use it directly
- * only for a long list, as a FlatList's contentContainerStyle.
- */
-export const cardSurface = {
-  backgroundColor: colors.card,
-  borderRadius: radius.lg,
-  borderWidth: 1,
-  borderColor: colors.border,
-  overflow: 'hidden',
-} as const;
 
 interface SectionCardProps {
   title?: string;
@@ -27,26 +16,14 @@ interface SectionCardProps {
 }
 
 /**
- * One section of a screen: a white card, on a grey page (`colors.surface`).
+ * One section of a list screen: a white card, on a grey page
+ * (`colors.surface`), its title inside. A form has FormSections instead.
  * Its rows are CardRows. Leave a gap of `spacing.md` between cards.
  */
 export function SectionCard({ title, action, danger, children }: SectionCardProps) {
   return (
     <View style={styles.card}>
-      {title && (
-        <View style={styles.header}>
-          <Text variant={typography.h4} style={[styles.title, danger && styles.danger]} accessibilityRole="header">
-            {title}
-          </Text>
-          {action && (
-            <Tappable onPress={action.onPress} style={styles.action} accessibilityLabel={`${action.label}: ${title}`}>
-              <Text variant={typography.label} style={styles.link}>
-                {action.label}
-              </Text>
-            </Tappable>
-          )}
-        </View>
-      )}
+      {title && <SectionHeading title={title} action={action} danger={danger} />}
       {children}
     </View>
   );
@@ -145,26 +122,12 @@ export function CardFixedName({ firstName, lastName }: { firstName: string; last
 
 const styles = StyleSheet.create({
   card: {
-    ...cardSurface,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
     paddingHorizontal: spacing.lg,
     paddingVertical: 6,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-  },
-  title: {
-    fontWeight: fontWeight.semibold,
-  },
-  danger: {
-    color: colors.danger,
-  },
-  action: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingLeft: spacing.lg,
   },
   link: {
     color: colors.primary,

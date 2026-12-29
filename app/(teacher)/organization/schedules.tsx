@@ -57,7 +57,7 @@ export default function SchedulesScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView>
         <Text variant={typography.body} style={styles.intro}>
           The same shifts for many people, for a term or any dates. Changes apply to everyone&apos;s weeks straight away.

@@ -158,7 +158,7 @@ export default function ShiftScreen() {
   if (draft === 'missing' && !row) {
     // Gone, and never worked: nothing left to show.
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <Stack.Screen options={{ title }} />
         <View style={styles.content}>
           <Text variant={typography.bodyLarge} style={styles.missingText}>

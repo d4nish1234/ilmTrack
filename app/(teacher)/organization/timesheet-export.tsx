@@ -5,7 +5,7 @@ import { Divider, List, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { sharePdf } from '../../../src/services/export.service';
-import { AppSnackbar, Button } from '../../../src/components/common';
+import { AppSnackbar, Button, SectionHeading, SheetFooter } from '../../../src/components/common';
 import { DateRangeFields } from '../../../src/components/timekeeping/DateRangeFields';
 import { openPeoplePicker } from '../../../src/components/timekeeping/peoplePicker';
 import { useTimesheets } from '../../../src/hooks/useTimesheets';
@@ -77,10 +77,10 @@ export default function TimesheetExportScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
+    <SafeAreaView style={styles.container} edges={[]}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
         <List.Section>
-          <List.Subheader>People</List.Subheader>
+          <SectionHeading title="People" inset />
           <List.Item
             title={peopleSummary(chosenNames)}
             description={
@@ -99,7 +99,7 @@ export default function TimesheetExportScreen() {
         <Divider />
 
         <List.Section>
-          <List.Subheader>Dates</List.Subheader>
+          <SectionHeading title="Dates" inset />
           <View style={styles.body}>
             <DateRangeFields range={range} onChange={setRange} today={today} />
           </View>
@@ -112,11 +112,11 @@ export default function TimesheetExportScreen() {
         </Text>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <SheetFooter>
         <Button icon="file-pdf-box" onPress={exportPdf} loading={busy} disabled={!!problem || !ready}>
           Export PDF
         </Button>
-      </View>
+      </SheetFooter>
 
       <AppSnackbar message={message} onDismiss={() => setMessage(null)} />
     </SafeAreaView>
@@ -138,10 +138,5 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
-  },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
   },
 });

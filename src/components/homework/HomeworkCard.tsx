@@ -20,8 +20,6 @@ interface HomeworkCardProps {
   showStatus?: boolean;
   /** Description, due date, notes and the evaluation. Off in short "recent" lists. */
   showDetails?: boolean;
-  /** 'card' is a card of its own; 'row' is one row of a section card. */
-  variant?: 'card' | 'row';
   style?: StyleProp<ViewStyle>;
   /** Anything below, such as Evaluate's stars and buttons. */
   children?: ReactNode;
@@ -39,7 +37,6 @@ export function HomeworkCard({
   menu,
   showStatus = true,
   showDetails = true,
-  variant = 'card',
   style,
   children,
 }: HomeworkCardProps) {
@@ -97,11 +94,8 @@ export function HomeworkCard({
     </>
   );
 
-  if (variant === 'row') {
-    return <View style={[styles.row, style]}>{body}</View>;
-  }
   return (
-    <Card style={[styles.card, style]}>
+    <Card mode="outlined" style={[styles.card, style]}>
       <Card.Content style={styles.content}>{body}</Card.Content>
     </Card>
   );
@@ -185,12 +179,6 @@ const styles = StyleSheet.create({
   },
   content: {
     gap: spacing.md,
-  },
-  row: {
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
   },
   top: {
     flexDirection: 'row',

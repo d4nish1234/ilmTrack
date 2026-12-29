@@ -5,7 +5,7 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboa
 import { Chip, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format, parseISO } from 'date-fns';
-import { Button, Tappable, SheetFooter, useUnsavedChanges, usePlaceholderAfterLabel } from '../common';
+import { Button, SectionHeading, Tappable, SheetFooter, useUnsavedChanges, usePlaceholderAfterLabel } from '../common';
 import { TimeField } from './TimeField';
 import type { Shift, TimekeepingLocation } from '../../types';
 import type { TimesheetRow } from '../../utils/timesheet';
@@ -178,9 +178,7 @@ export function ShiftSheet({
 
   const scheduledSection = plan && (
     <View style={styles.section}>
-      <Text variant={typography.labelMedium} style={styles.sectionTitle}>
-        SCHEDULED
-      </Text>
+      <SectionHeading title="Scheduled" />
       {!planOpen ? (
         <Tappable style={styles.summary} onPress={() => setPlanOpen(true)} accessibilityLabel="Change the scheduled time">
           <Text variant={typography.bodyLarge} style={styles.summaryText}>
@@ -232,9 +230,7 @@ export function ShiftSheet({
 
   const workedSection = row && happened && (
     <View style={styles.section}>
-      <Text variant={typography.labelMedium} style={styles.sectionTitle}>
-        WORKED
-      </Text>
+      <SectionHeading title="Worked" />
 
       {!editable && (
         <>
@@ -429,12 +425,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   section: {
-    marginTop: spacing.xl,
-  },
-  sectionTitle: {
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.xs,
+    marginTop: spacing.lg,
   },
   summary: {
     flexDirection: 'row',

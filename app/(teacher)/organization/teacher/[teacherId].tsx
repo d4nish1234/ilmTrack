@@ -241,7 +241,7 @@ export default function TeacherWeekScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <Stack.Screen options={{ title: name || 'Shifts' }} />
 
       <View style={styles.weekBar}>

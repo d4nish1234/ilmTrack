@@ -114,7 +114,7 @@ export default function AttendanceListScreen() {
 
 
   const renderAttendance = ({ item }: { item: Attendance }) => (
-    <Card style={styles.card}>
+    <Card mode="outlined" style={styles.card}>
       <Card.Content>
         <View style={styles.row}>
           <View style={styles.info}>

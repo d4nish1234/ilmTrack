@@ -15,7 +15,7 @@ import {
   subscribeToTimekeeping,
   type TemplateDraft,
 } from '../../../src/services/timekeeping.service';
-import { Button, LoadingSpinner, useUnsavedChanges, headerButtons } from '../../../src/components/common';
+import { Button, LoadingSpinner, SectionHeading, SheetFooter, useUnsavedChanges, headerButtons } from '../../../src/components/common';
 import { DateField } from '../../../src/components/timekeeping/DateField';
 import { TimeField } from '../../../src/components/timekeeping/TimeField';
 import { openPeoplePicker } from '../../../src/components/timekeeping/peoplePicker';
@@ -38,7 +38,7 @@ import {
   templateName,
   templateProblem,
 } from '../../../src/utils/scheduleTemplates';
-import { colors, fontWeight, spacing, typography } from '../../../src/constants/theme';
+import { colors, spacing, typography } from '../../../src/constants/theme';
 /** People listed in the preview's "Not added" part. */
 const PREVIEW_PEOPLE_MAX = 5;
 
@@ -237,7 +237,7 @@ export default function ScheduleTemplateScreen() {
 
   if (missing) {
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <Stack.Screen options={{ title }} />
         <View style={styles.content}>
           <Text variant={typography.bodyLarge} style={styles.muted}>
@@ -313,12 +313,10 @@ export default function ScheduleTemplateScreen() {
     }, "Couldn't check the schedule. Check your connection and try again.");
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <Stack.Screen options={{ title, ...headerButtons({ left: unsaved.headerLeft }) }} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text variant={typography.h4} style={[styles.heading, styles.first]}>
-          Dates
-        </Text>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        <SectionHeading title="Dates" />
         <View style={styles.row}>
           <Text variant={typography.bodyLarge}>Starts</Text>
           <DateField
@@ -336,12 +334,10 @@ export default function ScheduleTemplateScreen() {
           <DateField value={draft.endDate} onChange={(endDate) => update({ endDate })} minimumDate={draft.startDate} />
         </View>
 
-        <Text variant={typography.h4} style={styles.heading}>
-          Times
-        </Text>
+        <SectionHeading title="Times" style={styles.heading} />
         {draft.slots.map((slot) => (
           <Card key={slot.id} mode="outlined" style={styles.slot}>
-            <Card.Content>
+            <Card.Content style={styles.slotContent}>
               <View style={styles.days}>
                 {WEEKDAYS.map((label, i) => {
                   const day = i + 1;
@@ -424,9 +420,7 @@ export default function ScheduleTemplateScreen() {
           </Button>
         )}
 
-        <Text variant={typography.h4} style={styles.heading}>
-          People
-        </Text>
+        <SectionHeading title="People" style={styles.heading} />
         <List.Item
           title={peopleSummary(draft.teacherIds.map(nameOf), people.length)}
           description={draft.teacherIds.length === 0 ? 'Who works these shifts' : undefined}
@@ -462,7 +456,7 @@ export default function ScheduleTemplateScreen() {
 
       {/* Always there, disabled until there's a change that can be saved. */}
       {!done && (
-        <View style={styles.footer}>
+        <SheetFooter>
           {changed && (problem || error) && (
             <Text variant={typography.body} style={styles.footerError}>
               {problem ?? error}
@@ -471,7 +465,7 @@ export default function ScheduleTemplateScreen() {
           <Button onPress={() => save?.()} loading={busy} disabled={!changed || !save}>
             {templateId ? 'Save and apply' : 'Apply schedule'}
           </Button>
-        </View>
+        </SheetFooter>
       )}
     </SafeAreaView>
   );
@@ -486,9 +480,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   heading: {
-    fontWeight: fontWeight.semibold,
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
+    marginTop: spacing.lg,
   },
   row: {
     flexDirection: 'row',
@@ -499,6 +491,10 @@ const styles = StyleSheet.create({
   slot: {
     marginBottom: spacing.md,
     backgroundColor: colors.card,
+  },
+  // Paper leaves the bottom out: it counts the Remove button even when hidden.
+  slotContent: {
+    paddingBottom: spacing.lg,
   },
   days: {
     flexDirection: 'row',
@@ -518,9 +514,6 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
     marginBottom: spacing.sm,
   },
-  first: {
-    marginTop: 0,
-  },
   people: {
     paddingLeft: 0,
     marginLeft: -8,
@@ -537,11 +530,6 @@ const styles = StyleSheet.create({
   },
   delete: {
     marginTop: spacing.xl,
-  },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
   },
   footerError: {
     color: colors.danger,

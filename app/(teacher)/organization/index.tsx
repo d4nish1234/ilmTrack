@@ -22,7 +22,7 @@ export default function OrganizationScreen() {
 
   if (!selectedOrg) {
     return (
-      <SafeAreaView style={styles.empty} edges={['bottom']}>
+      <SafeAreaView style={styles.empty} edges={[]}>
         <Text variant={typography.bodyLarge} style={styles.emptyText}>
           You don’t manage any organization.
         </Text>
@@ -46,7 +46,7 @@ export default function OrganizationScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView>
         {canSwitch ? (
           <Menu

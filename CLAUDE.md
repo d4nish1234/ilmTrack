@@ -186,7 +186,7 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   `HomeworkCard` (`components/homework`) for every homework shown in a list,
   teacher or parent, so the layout and the Quran book icon sit in the same
   place on every screen (title and date left, book then ⋮ right, status chip
-  underneath; `variant="row"` inside a section card), `Button` (never Paper's directly), `AddButton` (the round floating +), `PersonRow` for everyone listed to be picked (name, email under it; build the people with `toPickable`), `SearchField` for every search box (never Paper's `Searchbar`; same size as the class dropdown, `control` in `constants/theme`), `Tappable` for anything tappable that
+  underneath), `Button` (never Paper's directly), `AddButton` (the round floating +), `PersonRow` for everyone listed to be picked (name, email under it; build the people with `toPickable`), `SearchField` for every search box (never Paper's `Searchbar`; same size as the class dropdown, `control` in `constants/theme`), `Tappable` for anything tappable that
   isn't a button, list row or chip (never `TouchableOpacity`), `DateField` and
   `TimeField` (`components/timekeeping`) for every date and time (on iOS a
   `PickerSheet`: the calendar or time wheel in a bottom sheet with Confirm /
@@ -212,6 +212,23 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
 - The PDF builders (`utils/reportUtils.ts`, `utils/timesheetExport.ts`,
   `utils/timekeepingReports.ts`) have
   their own CSS and are exempt.
+
+## Lists, forms and section titles
+- **A list of things to look at** (students, homework, classes, reports): white
+  `SectionCard`s on a grey page (`colors.surface`), the section's title
+  **inside** its card. Rows are `CardRow`, `CardAddRow`, `CardNote`.
+  Where each item is a card of its own (homework, attendance history), it is
+  Paper's `Card mode="outlined"`: the same thin border, never a shadow.
+- **A form** (add, edit): a full white page (`colors.background`), no cards.
+  Sections are `FormSection`s, with the same rows.
+- **Settings and the timekeeping screens** keep their plain edge-to-edge rows
+  on white, by choice; don't card them.
+- **Every section title is `SectionHeading`** (the two above use it; `inset`
+  above edge-to-edge rows). Something permanent goes in `DangerZone`, last.
+- No `edges={['bottom']}` on a tab's screen: the tab bar or `SheetFooter`
+  already takes that space, and it leaves an empty strip above the bar.
+
+`tests/theme.test.ts` checks the titles and the forms.
 
 ## Skeletons
 Rows whose data comes from a Cloud Function can wait a second or more, so hold

@@ -47,6 +47,19 @@ describe('the theme is the only place for the look', () => {
     expect(offenders(/<TouchableOpacity|import \{[^}]*\bButton\b[^}]*\} from 'react-native-paper'/)).toEqual([]);
   });
 
+  it('titles a section only with SectionHeading', () => {
+    // On its own, in a SectionCard (a list) or in a FormSection (a form).
+    expect(offenders(/<List\.Subheader|<Card\.Title/)).toEqual([]);
+  });
+
+  it('keeps forms on a white page, without cards', () => {
+    const cards = files.filter((path) => {
+      const text = readFileSync(path, 'utf8');
+      return /<(Input|FormSection)\b/.test(text) && /<SectionCard\b/.test(text);
+    });
+    expect(cards).toEqual([]);
+  });
+
   it('shows a stored status only through StatusLabel or statusText', () => {
     // Printed as stored, a parent is "accepted" and attendance is lower case.
     expect(offenders(/^\s*\{[\w.?]*\.(status|inviteStatus)\}\s*$/)).toEqual([]);
