@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Divider, List, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { sharePdf } from '../../../src/services/export.service';
-import { AppSnackbar, Button } from '../../../src/components/common';
+import { AppSnackbar, Button, CardRow, SectionCard, SheetFooter } from '../../../src/components/common';
 import { DateRangeFields } from '../../../src/components/timekeeping/DateRangeFields';
 import { openPeoplePicker } from '../../../src/components/timekeeping/peoplePicker';
 import { useTimesheets } from '../../../src/hooks/useTimesheets';
@@ -77,34 +77,30 @@ export default function TimesheetExportScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <List.Section>
-          <List.Subheader>People</List.Subheader>
-          <List.Item
-            title={peopleSummary(chosenNames)}
-            description={
+    <SafeAreaView style={styles.container} edges={[]}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        <SectionCard title="People">
+          <CardRow
+            icon="account-multiple-outline"
+            title={peopleLoaded ? peopleSummary(chosenNames) : null}
+            detail={
               !peopleLoaded
-                ? 'Loading…'
+                ? null
                 : chosen === null
                   ? 'Anyone with shifts in these dates'
                   : `${chosen.length} of ${people.length} chosen`
             }
-            left={(props) => <List.Icon {...props} icon="account-multiple-outline" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => openPeoplePicker({ people, chosen, everyoneOption: true, onDone: setChosen })}
-            disabled={!peopleLoaded || people.length === 0}
+            onPress={
+              people.length > 0
+                ? () => openPeoplePicker({ people, chosen, everyoneOption: true, onDone: setChosen })
+                : undefined
+            }
           />
-        </List.Section>
-        <Divider />
+        </SectionCard>
 
-        <List.Section>
-          <List.Subheader>Dates</List.Subheader>
-          <View style={styles.body}>
-            <DateRangeFields range={range} onChange={setRange} today={today} />
-          </View>
-        </List.Section>
-        <Divider />
+        <SectionCard title="Dates">
+          <DateRangeFields range={range} onChange={setRange} today={today} />
+        </SectionCard>
 
         <Text variant={typography.caption} style={styles.hint}>
           A PDF with everyone&apos;s hours at the top, then each person&apos;s shifts: scheduled and worked times, and
@@ -112,11 +108,11 @@ export default function TimesheetExportScreen() {
         </Text>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <SheetFooter>
         <Button icon="file-pdf-box" onPress={exportPdf} loading={busy} disabled={!!problem || !ready}>
           Export PDF
         </Button>
-      </View>
+      </SheetFooter>
 
       <AppSnackbar message={message} onDismiss={() => setMessage(null)} />
     </SafeAreaView>
@@ -126,22 +122,13 @@ export default function TimesheetExportScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   content: {
-    paddingBottom: spacing.xl,
-  },
-  body: {
-    paddingHorizontal: spacing.lg,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
   hint: {
     color: colors.textSecondary,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-  },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
   },
 });

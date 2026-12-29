@@ -1,10 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { StyleSheet, View, ScrollView, Alert } from 'react-native';
-import { Tappable } from '../../../../src/components/common';
 import {
   Text,
-  IconButton,
-  Divider,
   ActivityIndicator,
 } from 'react-native-paper';
 import { useLocalSearchParams, Stack } from 'expo-router';
@@ -15,7 +12,7 @@ import { getClass } from '../../../../src/services/class.service';
 import { getClassAttendanceBetween } from '../../../../src/services/attendance.service';
 import { getClassHomeworkBetween } from '../../../../src/services/homework.service';
 import { getStudentsInClass } from '../../../../src/services/enrollment.service';
-import { AppSnackbar } from '../../../../src/components/common';
+import { AppSnackbar, CardNote, CardRow, SectionCard } from '../../../../src/components/common';
 import { DateField } from '../../../../src/components/timekeeping/DateField';
 import ReportModal, { ReportColumn, ReportRow } from '../../../../src/components/reports/ReportModal';
 import { format, parseISO, startOfMonth, startOfDay, endOfDay } from 'date-fns';
@@ -33,7 +30,7 @@ import {
   buildHomeworkRows,
   generateHomeworkHtml,
 } from '../../../../src/utils/reportUtils';
-import { colors, fontWeight, radius, spacing, typography } from '../../../../src/constants/theme';
+import { colors, spacing, typography } from '../../../../src/constants/theme';
 
 const ATTENDANCE_COLUMNS: ReportColumn[] = [
   { key: 'date', label: 'Date', width: 100, align: 'left' },
@@ -241,76 +238,46 @@ export default function ReportsScreen() {
           title: 'Reports',
         }}
       />
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.scrollContent}>
-          <Text variant={typography.h4} style={styles.sectionTitle}>
-            Date Range
-          </Text>
-          <Text variant={typography.caption} style={styles.hint}>
-            Select the date range for your report
-          </Text>
+          <SectionCard title="Dates">
+            <View style={styles.dateRow}>
+              <Text variant={typography.bodyLarge}>From</Text>
+              <DateField value={day(startDate)} onChange={setStart} />
+            </View>
+            <View style={styles.dateRow}>
+              <Text variant={typography.bodyLarge}>To</Text>
+              <DateField value={day(endDate)} onChange={(v) => setEndDate(parseISO(v))} minimumDate={day(startDate)} />
+            </View>
+          </SectionCard>
 
-          <View style={styles.dateRow}>
-            <Text variant={typography.bodyLarge}>From</Text>
-            <DateField value={day(startDate)} onChange={setStart} />
-          </View>
-          <View style={styles.dateRow}>
-            <Text variant={typography.bodyLarge}>To</Text>
-            <DateField value={day(endDate)} onChange={(v) => setEndDate(parseISO(v))} minimumDate={day(startDate)} />
-          </View>
-
-          <Divider style={styles.divider} />
-
-          <Text variant={typography.h4} style={styles.sectionTitle}>
-            Export Data
-          </Text>
-          <Text variant={typography.caption} style={styles.hint}>
-            Preview a report, then export it as a PDF
-          </Text>
-
-          <View style={styles.exportButtons}>
-            <Tappable
-              style={styles.exportCard}
+          <SectionCard title="Reports">
+            <CardNote>Preview a report for these dates, then export it as a PDF.</CardNote>
+            <CardRow
+              wrap
+              icon="calendar-check"
+              title="Attendance Report"
+              detail="Every attendance record"
               onPress={handleAttendanceReport}
               disabled={exporting}
-            >
-              <IconButton icon="calendar-check" size={32} />
-              <Text variant={typography.h5} style={styles.exportTitle}>
-                Attendance Report
-              </Text>
-              <Text variant={typography.caption} style={styles.exportDescription}>
-                Export all attendance records for this class
-              </Text>
-            </Tappable>
-
-            <Tappable
-              style={styles.exportCard}
+            />
+            <CardRow
+              wrap
+              icon="book-open-variant"
+              title="Homework Report"
+              detail="Every homework, with evaluations"
               onPress={handleHomeworkReport}
               disabled={exporting}
-            >
-              <IconButton icon="book-open-variant" size={32} />
-              <Text variant={typography.h5} style={styles.exportTitle}>
-                Homework Report
-              </Text>
-              <Text variant={typography.caption} style={styles.exportDescription}>
-                Export all homework records with evaluations
-              </Text>
-            </Tappable>
-
-            <Tappable
-              style={styles.exportCard}
+            />
+            <CardRow
+              wrap
+              icon="clipboard-text-outline"
+              title="Class Summary"
+              detail="Per student: stars, attendance, homework"
               onPress={handleSummaryReport}
               disabled={exporting}
-            >
-              <IconButton icon="clipboard-text-outline" size={32} />
-              <Text variant={typography.h5} style={styles.exportTitle}>
-                Class Summary
-              </Text>
-              <Text variant={typography.caption} style={styles.exportDescription}>
-                Per-student stats: stars, attendance, homework
-              </Text>
-            </Tappable>
-          </View>
+            />
+          </SectionCard>
 
           {exporting && (
             <View style={styles.loadingContainer}>
@@ -342,18 +309,11 @@ export default function ReportsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   scrollContent: {
     padding: spacing.lg,
-  },
-  sectionTitle: {
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.xs,
-  },
-  hint: {
-    color: colors.textSecondary,
-    marginBottom: spacing.lg,
+    gap: spacing.md,
   },
   dateRow: {
     flexDirection: 'row',
@@ -361,32 +321,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 48,
   },
-  divider: {
-    marginVertical: spacing.xl,
-  },
-  exportButtons: {
-    gap: spacing.md,
-  },
-  exportCard: {
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    alignItems: 'center',
-  },
-  exportTitle: {
-    fontWeight: fontWeight.semibold,
-    marginTop: spacing.xs,
-  },
-  exportDescription: {
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: spacing.xs,
-  },
   loadingContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: spacing.lg,
     gap: spacing.sm,
   },
   loadingText: {

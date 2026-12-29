@@ -5,6 +5,18 @@ import { colors, fontWeight, radius, spacing, typography } from '../../constants
 import { Skeleton } from './Skeleton';
 import { Tappable } from './Tappable';
 
+/**
+ * The look of a white card on a grey page. SectionCard has it; use it directly
+ * only for a long list, as a FlatList's contentContainerStyle.
+ */
+export const cardSurface = {
+  backgroundColor: colors.card,
+  borderRadius: radius.lg,
+  borderWidth: 1,
+  borderColor: colors.border,
+  overflow: 'hidden',
+} as const;
+
 interface SectionCardProps {
   title?: string;
   /** At the right of the title: "View All". */
@@ -45,27 +57,35 @@ interface CardRowProps {
   title: string | null;
   /** Under the title, smaller: an email, a date. Null while it loads. */
   detail?: string | null;
+  /** The detail is a sentence, not an email: up to two lines, cut at the end. */
+  wrap?: boolean;
+  /** At the left. */
+  icon?: string;
+  /** The icon and title's colour, for a row that isn't ordinary: Sign Out. */
+  color?: string;
   /** At the right: a StatusLabel, a button. */
   right?: ReactNode;
   /** Opens something, and so shows a ">". Leave out when it opens nothing. */
   onPress?: () => void;
-  /** No line above it: the only thing in its card. */
+  disabled?: boolean;
+  /** No line above it: the first thing in a card with no title. */
   alone?: boolean;
 }
 
 /** One row of a SectionCard, with a line above it. */
-export function CardRow({ title, detail, right, onPress, alone }: CardRowProps) {
+export function CardRow({ title, detail, wrap, icon, color, right, onPress, disabled, alone }: CardRowProps) {
   const body = (
     <>
+      {icon && <Icon source={icon} size={24} color={color ?? colors.textSecondary} />}
       <View style={styles.text}>
-        {title === null ? <Skeleton width="55%" /> : <Text variant={typography.bodyLarge}>{title}</Text>}
+        {title === null ? <Skeleton width="55%" /> : <Text variant={typography.bodyLarge} style={!!color && { color }}>{title}</Text>}
         {detail === null && (
           <View style={styles.detailLoading}>
             <Skeleton width="75%" height={10} />
           </View>
         )}
         {!!detail && (
-          <Text variant={typography.caption} style={styles.detail} numberOfLines={1} ellipsizeMode="middle">
+          <Text variant={typography.caption} style={styles.detail} numberOfLines={wrap ? 2 : 1} ellipsizeMode={wrap ? 'tail' : 'middle'}>
             {detail}
           </Text>
         )}
@@ -75,7 +95,7 @@ export function CardRow({ title, detail, right, onPress, alone }: CardRowProps) 
     </>
   );
   return onPress ? (
-    <Tappable onPress={onPress} style={[styles.row, alone && styles.alone]}>
+    <Tappable onPress={onPress} disabled={disabled} style={[styles.row, alone && styles.alone, disabled && styles.disabled]}>
       {body}
     </Tappable>
   ) : (
@@ -84,9 +104,9 @@ export function CardRow({ title, detail, right, onPress, alone }: CardRowProps) 
 }
 
 /** The last row of a list that can grow: "+ Add Parent". */
-export function CardAddRow({ label, onPress }: { label: string; onPress: () => void }) {
+export function CardAddRow({ label, onPress, alone }: { label: string; onPress: () => void; alone?: boolean }) {
   return (
-    <Tappable onPress={onPress} style={styles.row}>
+    <Tappable onPress={onPress} style={[styles.row, alone && styles.alone]}>
       <Icon source="plus" size={22} color={colors.primary} />
       <Text variant={typography.label} style={styles.link}>
         {label}
@@ -125,10 +145,7 @@ export function CardFixedName({ firstName, lastName }: { firstName: string; last
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...cardSurface,
     paddingHorizontal: spacing.lg,
     paddingVertical: 6,
   },
@@ -163,6 +180,9 @@ const styles = StyleSheet.create({
   },
   alone: {
     borderTopWidth: 0,
+  },
+  disabled: {
+    opacity: 0.5,
   },
   text: {
     flex: 1,

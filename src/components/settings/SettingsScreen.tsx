@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { StyleSheet, View, ScrollView, Alert } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { List, Divider, Text, Avatar, TextInput, HelperText, IconButton, Switch } from 'react-native-paper';
+import { Text, Avatar, TextInput, HelperText, IconButton, Switch } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useAuth } from '../../contexts/AuthContext';
-import { AppSnackbar, Button, FormPopup } from '../common';
+import { AppSnackbar, Button, CardNote, CardRow, FormPopup, SectionCard } from '../common';
 import { firestore } from '../../config/firebase';
 import { removePushToken } from '../../services/notification.service';
 import { serverMessage } from '../../utils/serverError';
-import { colors, fontWeight, radius, spacing, typography } from '../../constants/theme';
+import { colors, fontWeight, spacing, typography } from '../../constants/theme';
 
 interface SettingsScreenProps {
   /** Under the email: 'Teacher' or 'Parent'. */
@@ -32,7 +32,14 @@ interface SettingsScreenProps {
  * version. Each role's route passes only what differs: its label, help page,
  * and what deleting the account takes with it.
  */
-export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccount, deleteReady = true, deleteDetails }: SettingsScreenProps) {
+export function SettingsScreen({
+  roleLabel,
+  helpHref,
+  deleteSummary,
+  deleteAccount,
+  deleteReady = true,
+  deleteDetails,
+}: SettingsScreenProps) {
   const { user, signOut, refreshUser, resetPassword, registerPushNotifications } = useAuth();
   const [showEditName, setShowEditName] = useState(false);
   const [firstName, setFirstName] = useState(user?.firstName || '');
@@ -173,78 +180,53 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
   const initials = user ? `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() : '??';
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView>
-        <View style={styles.profileSection}>
-          <Avatar.Text size={80} label={initials} color={colors.onPrimary} style={styles.avatar} />
-          <View style={styles.nameRow}>
-            <Text variant={typography.h2} style={styles.name}>
-              {user?.firstName} {user?.lastName}
+    <SafeAreaView style={styles.container} edges={[]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <SectionCard>
+          <View style={styles.profile}>
+            <Avatar.Text size={80} label={initials} color={colors.onPrimary} style={styles.avatar} />
+            <View style={styles.nameRow}>
+              <Text variant={typography.h2} style={styles.name}>
+                {user?.firstName} {user?.lastName}
+              </Text>
+              <IconButton icon="pencil" size={18} onPress={openEditName} style={styles.editButton} />
+            </View>
+            <Text variant={typography.body} style={styles.email}>
+              {user?.email}
             </Text>
-            <IconButton icon="pencil" size={18} onPress={openEditName} style={styles.editButton} />
+            <Text variant={typography.caption} style={styles.role}>
+              {roleLabel}
+            </Text>
           </View>
-          <Text variant={typography.body} style={styles.email}>
-            {user?.email}
-          </Text>
-          <Text variant={typography.caption} style={styles.role}>
-            {roleLabel}
-          </Text>
-        </View>
+        </SectionCard>
 
-        <Divider />
+        <SectionCard title="Account">
+          <CardRow icon="lock" title="Change Password" onPress={handleChangePassword} />
+        </SectionCard>
 
-        <List.Section>
-          <List.Subheader>Account</List.Subheader>
-          <List.Item
-            title="Change Password"
-            left={(props) => <List.Icon {...props} icon="lock" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={handleChangePassword}
-          />
-        </List.Section>
-
-        <Divider />
-
-        <List.Section>
-          <List.Subheader>App</List.Subheader>
-          <List.Item
+        <SectionCard title="App">
+          <CardRow
+            icon="bell"
             title="Notifications"
-            description={notificationsEnabled ? 'Enabled' : 'Disabled'}
-            left={(props) => <List.Icon {...props} icon="bell" />}
-            right={() => (
+            detail={notificationsEnabled ? 'Enabled' : 'Disabled'}
+            right={
               <Switch
                 value={notificationsEnabled}
                 onValueChange={handleToggleNotifications}
                 disabled={togglingNotifications}
+                accessibilityLabel="Notifications"
               />
-            )}
+            }
           />
-          <List.Item
-            title="Help & Support"
-            left={(props) => <List.Icon {...props} icon="help-circle" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => router.push(helpHref)}
-          />
-        </List.Section>
+          <CardRow icon="help-circle" title="Help & Support" onPress={() => router.push(helpHref)} />
+        </SectionCard>
 
-        <Divider />
+        <SectionCard>
+          <CardRow alone icon="logout" color={colors.danger} title="Sign Out" onPress={handleSignOut} />
+        </SectionCard>
 
-        <List.Section>
-          <List.Item
-            title="Sign Out"
-            titleStyle={styles.signOutText}
-            left={(props) => <List.Icon {...props} icon="logout" color={colors.danger} />}
-            onPress={handleSignOut}
-          />
-        </List.Section>
-
-        <View style={styles.dangerZone}>
-          <Text variant={typography.h4} style={styles.dangerTitle}>
-            Danger Zone
-          </Text>
-          <Text variant={typography.caption} style={styles.dangerNote}>
-            {deleteSummary}
-          </Text>
+        <SectionCard title="Danger Zone" danger>
+          <CardNote>{deleteSummary}</CardNote>
           <Button
             mode="outlined"
             onPress={openDeleteConfirm}
@@ -254,7 +236,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
           >
             Delete Account
           </Button>
-        </View>
+        </SectionCard>
 
         <Text variant={typography.caption} style={styles.appVersion}>
           ilmTrack v{Constants.expoConfig?.version ?? ''}
@@ -266,7 +248,11 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
         onDismiss={() => setShowEditName(false)}
         footer={
           <View style={styles.modalActions}>
-            <Button onPress={handleSaveName} loading={saving} disabled={saving || !firstName.trim() || !lastName.trim()}>
+            <Button
+              onPress={handleSaveName}
+              loading={saving}
+              disabled={saving || !firstName.trim() || !lastName.trim()}
+            >
               Save
             </Button>
             <Button mode="outlined" onPress={() => setShowEditName(false)}>
@@ -290,9 +276,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
           style={styles.input}
           autoCapitalize="words"
         />
-        {nameTouched.first && !firstName.trim() && (
-          <HelperText type="error">First name is required</HelperText>
-        )}
+        {nameTouched.first && !firstName.trim() && <HelperText type="error">First name is required</HelperText>}
         <TextInput
           label="Last Name *"
           value={lastName}
@@ -303,9 +287,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
           style={styles.input}
           autoCapitalize="words"
         />
-        {nameTouched.last && !lastName.trim() && (
-          <HelperText type="error">Last name is required</HelperText>
-        )}
+        {nameTouched.last && !lastName.trim() && <HelperText type="error">Last name is required</HelperText>}
       </FormPopup>
 
       <FormPopup
@@ -381,12 +363,15 @@ export function DeleteNote({ children, warning }: { children: React.ReactNode; w
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
-  },
-  profileSection: {
-    alignItems: 'center',
-    padding: spacing.xl,
     backgroundColor: colors.surface,
+  },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  profile: {
+    alignItems: 'center',
+    paddingVertical: spacing.lg,
   },
   avatar: {
     backgroundColor: colors.primary,
@@ -411,33 +396,15 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     textTransform: 'uppercase',
   },
-  signOutText: {
-    color: colors.danger,
-  },
-  dangerZone: {
-    margin: spacing.lg,
-    padding: spacing.lg,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-  },
   appVersion: {
     color: colors.textSecondary,
     textAlign: 'center',
-    marginBottom: spacing.xl,
-  },
-  dangerTitle: {
-    fontWeight: fontWeight.semibold,
-    color: colors.danger,
-    marginBottom: spacing.sm,
-  },
-  dangerNote: {
-    color: colors.textSecondary,
-    marginBottom: spacing.lg,
+    marginVertical: spacing.sm,
   },
   deleteButton: {
     borderColor: colors.danger,
+    marginTop: 0,
+    marginBottom: spacing.md,
   },
   deleteModalTitle: {
     fontWeight: fontWeight.semibold,

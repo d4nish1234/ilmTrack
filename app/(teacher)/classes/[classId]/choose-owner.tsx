@@ -3,7 +3,7 @@ import { Alert, FlatList, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Divider, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppSnackbar, LoadingSpinner, PersonRow, PersonRowSkeleton, SearchField } from '../../../../src/components/common';
+import { AppSnackbar, LoadingSpinner, PersonRow, PersonRowSkeleton, SearchField, cardSurface } from '../../../../src/components/common';
 import { getClass, transferClass } from '../../../../src/services/class.service';
 import { getOrgTeachers } from '../../../../src/services/organization.service';
 import { useOrganizations } from '../../../../src/contexts/OrganizationContext';
@@ -70,7 +70,7 @@ export default function ChooseOwnerScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <SearchField
         placeholder="Filter by name or email"
         value={search}
@@ -83,6 +83,7 @@ export default function ChooseOwnerScreen() {
         data={filterPeople(people ?? [], search)}
         keyExtractor={(p) => p.uid}
         ItemSeparatorComponent={Divider}
+        contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         renderItem={({ item }) => (
@@ -123,9 +124,15 @@ export default function ChooseOwnerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
+  },
+  list: {
+    ...cardSurface,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
   },
   search: {
+    backgroundColor: colors.card,
     margin: spacing.lg,
     marginBottom: spacing.sm,
   },

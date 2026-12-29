@@ -5,10 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import * as Location from 'expo-location';
 import { Stack } from 'expo-router';
-import { Button, SegmentedToggle, SheetFooter, useUnsavedChanges, headerButtons } from '../common';
+import { Button, SectionCard, SegmentedToggle, SheetFooter, useUnsavedChanges, headerButtons } from '../common';
 import type { TimekeepingLocation } from '../../types';
 import { RADIUS_OPTIONS_M, errorMessage, locationNameFrom, radiusChoice } from '../../utils/timekeeping';
-import { colors, radius, spacing, typography } from '../../constants/theme';
+import { colors, spacing, typography } from '../../constants/theme';
 
 interface LocationFormProps {
   /** The location being edited, or null for a new one. */
@@ -44,13 +44,7 @@ function describePlace(place: Location.LocationGeocodedAddress | undefined): str
  * pinned to the bottom and enabled once something has changed, there's no
  * Cancel, and going back with changes asks first.
  */
-export function LocationForm({
-  location,
-  newId,
-  onSave,
-  onDelete,
-  onDone,
-}: LocationFormProps) {
+export function LocationForm({ location, newId, onSave, onDelete, onDone }: LocationFormProps) {
   const [query, setQuery] = useState('');
   const [pin, setPin] = useState<Pin | null>(location ? { ...location } : null);
   // Searching for a place (a new location, or after the pencil) or showing the pin.
@@ -207,71 +201,67 @@ export function LocationForm({
         keyboardShouldPersistTaps="handled"
         bottomOffset={96}
       >
-        {searching ? (
-          <>
-            <Button
-              mode="outlined"
-              icon="crosshairs-gps"
-              onPress={useCurrentLocation}
-              loading={busy === 'locating'}
-              disabled={!!busy}
-            >
-              Use my current location
-            </Button>
-
-            <Text variant={typography.caption} style={styles.or}>
-              or
-            </Text>
-
-            <TextInput
-              label="Address"
-              value={query}
-              onChangeText={setQuery}
-              mode="outlined"
-              style={styles.input}
-              returnKeyType="search"
-              onSubmitEditing={findAddress}
-              // After the pencil, straight into the address to change it.
-              autoFocus={!!pin}
-              right={
-                <TextInput.Icon
-                  icon="magnify"
-                  onPress={findAddress}
-                  disabled={!!busy || !query.trim()}
-                />
-              }
-            />
-          </>
-        ) : (
-          pin && (
-            <View style={styles.pin}>
-              <View style={styles.pinText}>
-                <Text variant={typography.labelMedium} style={styles.pinLabel}>
-                  Address
-                </Text>
-                <Text variant={typography.body}>
-                  {pin.address ?? `${pin.latitude.toFixed(5)}, ${pin.longitude.toFixed(5)}`}
-                </Text>
-              </View>
-              <IconButton
-                icon="pencil"
-                iconColor={colors.primary}
-                onPress={changePin}
+        <SectionCard title="Location">
+          {searching ? (
+            <>
+              <Button
+                mode="outlined"
+                icon="crosshairs-gps"
+                onPress={useCurrentLocation}
+                loading={busy === 'locating'}
                 disabled={!!busy}
-                accessibilityLabel="Change address"
-              />
-            </View>
-          )
-        )}
+              >
+                Use my current location
+              </Button>
 
-        <Text variant={typography.bodyLarge} style={styles.radiusLabel}>
-          How close teachers must be
-        </Text>
-        <SegmentedToggle
-          value={String(radiusM)}
-          onValueChange={(v) => setRadiusM(Number(v))}
-          buttons={RADIUS_OPTIONS_M.map((m) => ({ value: String(m), label: `${m} m` }))}
-        />
+              <Text variant={typography.caption} style={styles.or}>
+                or
+              </Text>
+
+              <TextInput
+                label="Address"
+                value={query}
+                onChangeText={setQuery}
+                mode="outlined"
+                style={styles.input}
+                returnKeyType="search"
+                onSubmitEditing={findAddress}
+                // After the pencil, straight into the address to change it.
+                autoFocus={!!pin}
+                right={<TextInput.Icon icon="magnify" onPress={findAddress} disabled={!!busy || !query.trim()} />}
+              />
+            </>
+          ) : (
+            pin && (
+              <View style={styles.pin}>
+                <View style={styles.pinText}>
+                  <Text variant={typography.labelMedium} style={styles.pinLabel}>
+                    Address
+                  </Text>
+                  <Text variant={typography.body}>
+                    {pin.address ?? `${pin.latitude.toFixed(5)}, ${pin.longitude.toFixed(5)}`}
+                  </Text>
+                </View>
+                <IconButton
+                  icon="pencil"
+                  iconColor={colors.primary}
+                  onPress={changePin}
+                  disabled={!!busy}
+                  accessibilityLabel="Change address"
+                />
+              </View>
+            )
+          )}
+        </SectionCard>
+
+        <SectionCard title="How close teachers must be">
+          <SegmentedToggle
+            value={String(radiusM)}
+            onValueChange={(v) => setRadiusM(Number(v))}
+            buttons={RADIUS_OPTIONS_M.map((m) => ({ value: String(m), label: `${m} m` }))}
+            style={styles.radius}
+          />
+        </SectionCard>
 
         {error && (
           <Text variant={typography.body} style={styles.error}>
@@ -319,10 +309,11 @@ export function LocationForm({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   content: {
     padding: spacing.lg,
+    gap: spacing.md,
   },
   input: {
     marginBottom: spacing.md,
@@ -336,11 +327,7 @@ const styles = StyleSheet.create({
   pin: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm,
-    paddingLeft: spacing.md,
-    marginBottom: spacing.md,
+    paddingBottom: spacing.sm,
   },
   pinText: {
     flex: 1,
@@ -349,16 +336,15 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginBottom: 2,
   },
-  radiusLabel: {
-    marginTop: spacing.xs,
-    marginBottom: spacing.sm,
+  radius: {
+    marginBottom: spacing.md,
   },
   error: {
     color: colors.danger,
-    marginTop: spacing.md,
   },
   delete: {
-    marginTop: spacing.xl,
+    backgroundColor: colors.card,
+    borderColor: colors.danger,
   },
   footerError: {
     color: colors.danger,

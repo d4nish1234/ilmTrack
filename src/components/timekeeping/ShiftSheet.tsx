@@ -5,7 +5,7 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboa
 import { Chip, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format, parseISO } from 'date-fns';
-import { Button, Tappable, SheetFooter, useUnsavedChanges, usePlaceholderAfterLabel } from '../common';
+import { Button, SectionCard, Tappable, SheetFooter, useUnsavedChanges, usePlaceholderAfterLabel } from '../common';
 import { TimeField } from './TimeField';
 import type { Shift, TimekeepingLocation } from '../../types';
 import type { TimesheetRow } from '../../utils/timesheet';
@@ -105,8 +105,7 @@ export function ShiftSheet({
   const [done, setDone] = useState(false);
 
   const planChanged = isNew || (!!plan && !!baseline && scheduleChanged(plan, baseline));
-  const workedChanged =
-    !!row && !!worked && (row.status === 'not-started' || !sameWorked(worked, initialWorked(row)));
+  const workedChanged = !!row && !!worked && (row.status === 'not-started' || !sameWorked(worked, initialWorked(row)));
   const changed = !done && (planChanged || workedChanged);
 
   const locationMissing = !!plan && !locations.some((l) => l.id === plan.locationId);
@@ -177,143 +176,141 @@ export function ShiftSheet({
   const date = plan?.date ?? row?.date ?? '';
 
   const scheduledSection = plan && (
-    <View style={styles.section}>
-      <Text variant={typography.labelMedium} style={styles.sectionTitle}>
-        SCHEDULED
-      </Text>
-      {!planOpen ? (
-        <Tappable style={styles.summary} onPress={() => setPlanOpen(true)} accessibilityLabel="Change the scheduled time">
-          <Text variant={typography.bodyLarge} style={styles.summaryText}>
-            {formatTime(plan.start)} – {formatTime(plan.end)}
-            {locations.length > 1 || locationMissing ? ` · ${locations.find((l) => l.id === plan.locationId)?.name ?? 'Location removed'}` : ''}
-            {` · ${formatDuration(shiftMinutes(plan))}`}
-          </Text>
-          <Text variant={typography.label} style={styles.change}>
-            Change ›
-          </Text>
-        </Tappable>
-      ) : (
-        <>
-          <View style={styles.row}>
-            <Text variant={typography.bodyLarge}>Start</Text>
-            <TimeField value={plan.start} onChange={(start) => setPlan({ ...plan, start })} />
-          </View>
-          <View style={styles.row}>
-            <Text variant={typography.bodyLarge}>End</Text>
-            <TimeField value={plan.end} onChange={(end) => setPlan({ ...plan, end })} />
-          </View>
-          <View style={styles.row}>
-            <Text variant={typography.bodyLarge} style={styles.muted}>
-              Total
+    <SectionCard title="Scheduled">
+      <View style={styles.section}>
+        {!planOpen ? (
+          <Tappable
+            style={styles.summary}
+            onPress={() => setPlanOpen(true)}
+            accessibilityLabel="Change the scheduled time"
+          >
+            <Text variant={typography.bodyLarge} style={styles.summaryText}>
+              {formatTime(plan.start)} – {formatTime(plan.end)}
+              {locations.length > 1 || locationMissing
+                ? ` · ${locations.find((l) => l.id === plan.locationId)?.name ?? 'Location removed'}`
+                : ''}
+              {` · ${formatDuration(shiftMinutes(plan))}`}
             </Text>
-            <Text variant={typography.bodyLarge} style={styles.muted}>
-              {formatDuration(Math.max(0, shiftMinutes(plan)))}
+            <Text variant={typography.label} style={styles.change}>
+              Change ›
             </Text>
-          </View>
-          {(locations.length > 1 || locationMissing) && (
-            <View style={styles.chips}>
-              {locations.map((l) => (
-                <Chip
-                  key={l.id}
-                  selected={l.id === plan.locationId}
-                  showSelectedOverlay
-                  onPress={() => setPlan({ ...plan, locationId: l.id })}
-                  style={styles.chip}
-                >
-                  {l.name}
-                </Chip>
-              ))}
+          </Tappable>
+        ) : (
+          <>
+            <View style={styles.row}>
+              <Text variant={typography.bodyLarge}>Start</Text>
+              <TimeField value={plan.start} onChange={(start) => setPlan({ ...plan, start })} />
             </View>
-          )}
-        </>
-      )}
-    </View>
+            <View style={styles.row}>
+              <Text variant={typography.bodyLarge}>End</Text>
+              <TimeField value={plan.end} onChange={(end) => setPlan({ ...plan, end })} />
+            </View>
+            <View style={styles.row}>
+              <Text variant={typography.bodyLarge} style={styles.muted}>
+                Total
+              </Text>
+              <Text variant={typography.bodyLarge} style={styles.muted}>
+                {formatDuration(Math.max(0, shiftMinutes(plan)))}
+              </Text>
+            </View>
+            {(locations.length > 1 || locationMissing) && (
+              <View style={styles.chips}>
+                {locations.map((l) => (
+                  <Chip
+                    key={l.id}
+                    selected={l.id === plan.locationId}
+                    showSelectedOverlay
+                    onPress={() => setPlan({ ...plan, locationId: l.id })}
+                    style={styles.chip}
+                  >
+                    {l.name}
+                  </Chip>
+                ))}
+              </View>
+            )}
+          </>
+        )}
+      </View>
+    </SectionCard>
   );
 
   const workedSection = row && happened && (
-    <View style={styles.section}>
-      <Text variant={typography.labelMedium} style={styles.sectionTitle}>
-        WORKED
-      </Text>
-
-      {!editable && (
-        <>
-          <View style={styles.row}>
-            <Text variant={typography.bodyLarge}>
-              {row.workedFrom ? `Since ${formatTime(row.workedFrom)}` : 'Started'}
+    <SectionCard title="Worked">
+      <View style={styles.section}>
+        {!editable && (
+          <>
+            <View style={styles.row}>
+              <Text variant={typography.bodyLarge}>
+                {row.workedFrom ? `Since ${formatTime(row.workedFrom)}` : 'Started'}
+              </Text>
+              <Text variant={typography.bodyLarge} style={styles.total}>
+                {formatDuration(row.workedMinutes)}
+              </Text>
+            </View>
+            <Text variant={typography.caption} style={styles.muted}>
+              The hours can be changed once the shift has ended.
             </Text>
-            <Text variant={typography.bodyLarge} style={styles.total}>
-              {formatDuration(row.workedMinutes)}
-            </Text>
-          </View>
-          <Text variant={typography.caption} style={styles.muted}>
-            The hours can be changed once the shift has ended.
-          </Text>
-        </>
-      )}
+          </>
+        )}
 
-      {editable && !worked && (
-        <>
-          <Text variant={typography.bodyLarge} style={styles.muted}>
-            Not started.
-          </Text>
-          <Button
-            mode="outlined"
-            icon="plus"
-            onPress={() => setWorked(initialWorked(row))}
-            style={styles.addHours}
-          >
-            Add hours worked
-          </Button>
-        </>
-      )}
-
-      {editable && worked && (
-        <>
-          <View style={styles.row}>
-            <Text variant={typography.bodyLarge}>From</Text>
-            <TimeField value={worked.start} onChange={(start) => setWorked({ ...worked, start })} />
-          </View>
-          <View style={styles.row}>
-            <Text variant={typography.bodyLarge}>To</Text>
-            <TimeField value={worked.end} onChange={(end) => setWorked({ ...worked, end })} />
-          </View>
-          <View style={styles.row}>
+        {editable && !worked && (
+          <>
             <Text variant={typography.bodyLarge} style={styles.muted}>
-              Total
+              Not started.
             </Text>
-            <Text variant={typography.bodyLarge} style={styles.total}>
-              {formatDuration(worked.start < worked.end ? shiftMinutes(worked) : 0)}
-            </Text>
-          </View>
-          {workedChanged && (
-            <TextInput
-              label="Reason for the change *"
-              {...reasonHint}
-              value={reason}
-              onChangeText={setReason}
-              mode="outlined"
-              maxLength={200}
-              style={styles.input}
-            />
-          )}
-        </>
-      )}
+            <Button mode="outlined" icon="plus" onPress={() => setWorked(initialWorked(row))} style={styles.addHours}>
+              Add hours worked
+            </Button>
+          </>
+        )}
 
-      {row.entry?.correction && (
-        <Text variant={typography.caption} style={styles.muted}>
-          Edited by admin: {row.entry.correction.reason}
-          {row.entry.original
-            ? ` · teacher recorded ${formatDuration(row.entry.original.workedMinutes)}`
-            : ' · added by admin'}
-        </Text>
-      )}
-      {!!row.entry?.note && (
-        <Text variant={typography.caption} style={styles.muted}>
-          Teacher&apos;s note: {row.entry.note}
-        </Text>
-      )}
-    </View>
+        {editable && worked && (
+          <>
+            <View style={styles.row}>
+              <Text variant={typography.bodyLarge}>From</Text>
+              <TimeField value={worked.start} onChange={(start) => setWorked({ ...worked, start })} />
+            </View>
+            <View style={styles.row}>
+              <Text variant={typography.bodyLarge}>To</Text>
+              <TimeField value={worked.end} onChange={(end) => setWorked({ ...worked, end })} />
+            </View>
+            <View style={styles.row}>
+              <Text variant={typography.bodyLarge} style={styles.muted}>
+                Total
+              </Text>
+              <Text variant={typography.bodyLarge} style={styles.total}>
+                {formatDuration(worked.start < worked.end ? shiftMinutes(worked) : 0)}
+              </Text>
+            </View>
+            {workedChanged && (
+              <TextInput
+                label="Reason for the change *"
+                {...reasonHint}
+                value={reason}
+                onChangeText={setReason}
+                mode="outlined"
+                maxLength={200}
+                style={styles.input}
+              />
+            )}
+          </>
+        )}
+
+        {row.entry?.correction && (
+          <Text variant={typography.caption} style={styles.muted}>
+            Edited by admin: {row.entry.correction.reason}
+            {row.entry.original
+              ? ` · teacher recorded ${formatDuration(row.entry.original.workedMinutes)}`
+              : ' · added by admin'}
+          </Text>
+        )}
+        {!!row.entry?.note && (
+          <Text variant={typography.caption} style={styles.muted}>
+            Teacher&apos;s note: {row.entry.note}
+          </Text>
+        )}
+      </View>
+    </SectionCard>
   );
 
   return (
@@ -330,28 +327,32 @@ export function ShiftSheet({
         keyboardShouldPersistTaps="handled"
         bottomOffset={128}
       >
-        <View style={styles.header}>
-          <Text variant={typography.h3} style={styles.title}>
-            {date ? format(parseISO(date), 'EEEE, MMM d') : ''}
-          </Text>
-          {status && (
-            <View style={[styles.pill, { backgroundColor: TONE[status.tone].bg }]}>
-              <Text variant={typography.labelMedium} style={{ color: TONE[status.tone].fg }}>
-                {status.label}
+        <SectionCard>
+          <View style={styles.about}>
+            <View style={styles.header}>
+              <Text variant={typography.h3} style={styles.title}>
+                {date ? format(parseISO(date), 'EEEE, MMM d') : ''}
               </Text>
+              {status && (
+                <View style={[styles.pill, { backgroundColor: TONE[status.tone].bg }]}>
+                  <Text variant={typography.labelMedium} style={{ color: TONE[status.tone].fg }}>
+                    {status.label}
+                  </Text>
+                </View>
+              )}
             </View>
-          )}
-        </View>
-        {!!notice && (
-          <Text variant={typography.body} style={styles.notice}>
-            {notice}
-          </Text>
-        )}
-        {removed && (
-          <Text variant={typography.body} style={styles.notice}>
-            This shift was removed from the schedule after it was worked. Its hours are kept.
-          </Text>
-        )}
+            {!!notice && (
+              <Text variant={typography.body} style={styles.notice}>
+                {notice}
+              </Text>
+            )}
+            {removed && (
+              <Text variant={typography.body} style={styles.notice}>
+                This shift was removed from the schedule after it was worked. Its hours are kept.
+              </Text>
+            )}
+          </View>
+        </SectionCard>
 
         {happened ? (
           <>
@@ -404,10 +405,14 @@ export function ShiftSheet({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   content: {
     padding: spacing.lg,
+    gap: spacing.md,
+  },
+  about: {
+    paddingVertical: spacing.sm,
   },
   header: {
     flexDirection: 'row',
@@ -429,12 +434,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   section: {
-    marginTop: spacing.xl,
-  },
-  sectionTitle: {
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.xs,
+    paddingBottom: spacing.sm,
   },
   summary: {
     flexDirection: 'row',
@@ -479,7 +479,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   delete: {
-    marginTop: 32,
+    backgroundColor: colors.card,
+    borderColor: colors.danger,
   },
   footerError: {
     color: colors.danger,

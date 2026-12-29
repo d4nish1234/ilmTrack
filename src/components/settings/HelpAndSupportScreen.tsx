@@ -47,7 +47,7 @@ export function HelpAndSupportScreen({ guideTitle, steps, faqs, supportText }: H
   return (
     <>
       <Stack.Screen options={{ title: 'Help & Support', headerShown: true, ...headerOptions }} />
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={[]}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <Card style={styles.card}>
             <Card.Content>

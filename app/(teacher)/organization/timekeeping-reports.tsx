@@ -11,6 +11,7 @@ import {
   CardNote,
   CardRow,
   SectionCard,
+  SheetFooter,
   SegmentedToggle,
   Tappable,
 } from '../../../src/components/common';
@@ -130,8 +131,9 @@ export default function TimekeepingReportsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
@@ -207,11 +209,11 @@ export default function TimekeepingReportsScreen() {
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <SheetFooter>
         <Button icon="file-pdf-box" onPress={exportPdf} loading={busy} disabled={busy || !report?.headline || !!problem}>
           Export PDF
         </Button>
-      </View>
+      </SheetFooter>
 
       <AppSnackbar message={message} onDismiss={() => setMessage(null)} />
     </SafeAreaView>
@@ -291,11 +293,5 @@ const styles = StyleSheet.create({
   muted: {
     color: colors.textSecondary,
     marginTop: 2,
-  },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.card,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
   },
 });

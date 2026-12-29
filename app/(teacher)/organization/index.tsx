@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View } from 'react-native';
+import { StyleSheet, ScrollView } from 'react-native';
 import { router } from 'expo-router';
-import { List, Divider, Text, Menu } from 'react-native-paper';
+import { Icon, Text, Menu } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
-import { LoadingSpinner } from '../../../src/components/common';
-import { colors, fontSize, fontWeight, spacing, typography } from '../../../src/constants/theme';
+import { CardRow, LoadingSpinner, SectionCard } from '../../../src/components/common';
+import { colors, spacing, typography } from '../../../src/constants/theme';
 
 /**
  * The organization's tools. A plain list so more can be added as rows.
@@ -22,7 +22,7 @@ export default function OrganizationScreen() {
 
   if (!selectedOrg) {
     return (
-      <SafeAreaView style={styles.empty} edges={['bottom']}>
+      <SafeAreaView style={styles.empty} edges={[]}>
         <Text variant={typography.bodyLarge} style={styles.emptyText}>
           You don’t manage any organization.
         </Text>
@@ -34,20 +34,21 @@ export default function OrganizationScreen() {
   const canSwitch = organizations.length > 1;
 
   const header = (
-    <List.Item
-      title={selectedOrg.name}
-      titleStyle={styles.orgName}
-      description={myRole === 'owner' ? 'Owner' : 'Admin'}
-      left={(props) => <List.Icon {...props} icon="office-building" />}
-      right={canSwitch ? (props) => <List.Icon {...props} icon="swap-horizontal" /> : undefined}
-      onPress={canSwitch ? () => setSwitcherOpen(true) : undefined}
-      style={styles.header}
-    />
+    <SectionCard>
+      <CardRow
+        alone
+        icon="office-building"
+        title={selectedOrg.name}
+        detail={myRole === 'owner' ? 'Owner' : 'Admin'}
+        right={canSwitch ? <Icon source="swap-horizontal" size={24} color={colors.textSecondary} /> : undefined}
+        onPress={canSwitch ? () => setSwitcherOpen(true) : undefined}
+      />
+    </SectionCard>
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView>
+    <SafeAreaView style={styles.container} edges={[]}>
+      <ScrollView contentContainerStyle={styles.content}>
         {canSwitch ? (
           <Menu
             visible={switcherOpen}
@@ -71,33 +72,29 @@ export default function OrganizationScreen() {
           header
         )}
 
-        <Divider />
-
-        <List.Section>
+        <SectionCard>
           {/* Keep these rows in alphabetical order by title. */}
-          <List.Item
+          <CardRow
+            alone
+            wrap
+            icon="google-classroom"
             title="Classes"
-            description="Every class, its students and its teachers"
-            left={(props) => <List.Icon {...props} icon="google-classroom" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
+            detail="Every class, its students and its teachers"
             onPress={() => router.push('/(teacher)/organization/classes')}
           />
-          <List.Item
+          <CardRow
+            wrap
+            icon="timer-outline"
             title="Timekeeping"
-            description="Shifts and hours for your teachers"
-            left={(props) => <List.Icon {...props} icon="timer-outline" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
+            detail="Shifts and hours for your teachers"
             onPress={() => router.push('/(teacher)/organization/timekeeping')}
           />
-        </List.Section>
+        </SectionCard>
 
         {canSwitch && (
-          <View style={styles.footer}>
-            <Text variant={typography.caption} style={styles.footerText}>
-              Switching organization only changes this tab. Your Classes tab always shows the
-              classes you teach.
-            </Text>
-          </View>
+          <Text variant={typography.caption} style={styles.footerText}>
+            Switching organization only changes this tab. Your Classes tab always shows the classes you teach.
+          </Text>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -107,31 +104,24 @@ export default function OrganizationScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
     backgroundColor: colors.surface,
-    paddingVertical: spacing.md,
   },
-  orgName: {
-    fontWeight: fontWeight.semibold,
-    fontSize: fontSize.xl,
+  content: {
+    padding: spacing.lg,
+    gap: spacing.md,
   },
   empty: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.card,
+    backgroundColor: colors.surface,
     padding: spacing.xl,
   },
   emptyText: {
     color: colors.textSecondary,
     textAlign: 'center',
   },
-  footer: {
-    padding: spacing.lg,
-  },
   footerText: {
-    color: colors.textDisabled,
+    color: colors.textSecondary,
   },
 });

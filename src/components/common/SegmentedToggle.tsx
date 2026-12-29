@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SegmentedButtons, useTheme } from 'react-native-paper';
-import { colors } from '../../constants/theme';
+import { colors, spacing } from '../../constants/theme';
 
 type Button = React.ComponentProps<typeof SegmentedButtons>['buttons'][number];
 
@@ -38,6 +38,8 @@ export function SegmentedToggle({ value, onValueChange, buttons, style }: Props)
         style={styles.row}
         buttons={buttons.map((b) => ({
           ...b,
+          // Paper's side padding would cut words short when there are four.
+          labelStyle: buttons.length > 3 ? styles.tightLabel : undefined,
           style: [
             styles.segment,
             { backgroundColor: b.value === value ? colors.primarySoft : colors.card },
@@ -58,6 +60,9 @@ const styles = StyleSheet.create({
   },
   row: {
     gap: OUTLINE,
+  },
+  tightLabel: {
+    marginHorizontal: -spacing.md,
   },
   segment: {
     borderWidth: 0,

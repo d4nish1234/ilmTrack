@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { FlatList, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { Divider, List, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppSnackbar, LoadingSpinner } from '../../../src/components/common';
+import { AppSnackbar, CardRow, LoadingSpinner, SectionCard } from '../../../src/components/common';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
 import { getOrgTeachers, subscribeToOrgClasses } from '../../../src/services/organization.service';
 import type { Class } from '../../../src/types';
@@ -47,21 +47,24 @@ export default function OrganizationClassesScreen() {
   if (!classes) return <LoadingSpinner />;
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <FlatList
         data={classes}
         keyExtractor={(c) => c.id}
-        ItemSeparatorComponent={Divider}
+        contentContainerStyle={styles.content}
         renderItem={({ item }) => (
-          <List.Item
-            title={item.name}
-            description={[
-              names[item.teacherId] ?? ' ',
-              `${item.studentCount} student${item.studentCount === 1 ? '' : 's'}`,
-            ].join(' · ')}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={() => router.push(`/(teacher)/organization/class/${item.id}`)}
-          />
+          <SectionCard>
+            <CardRow
+              alone
+              wrap
+              title={item.name}
+              detail={[
+                names[item.teacherId] ?? ' ',
+                `${item.studentCount} student${item.studentCount === 1 ? '' : 's'}`,
+              ].join(' · ')}
+              onPress={() => router.push(`/(teacher)/organization/class/${item.id}`)}
+            />
+          </SectionCard>
         )}
         ListEmptyComponent={
           <Text variant={typography.body} style={styles.intro}>
@@ -77,10 +80,13 @@ export default function OrganizationClassesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
+  },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.md,
   },
   intro: {
     color: colors.textSecondary,
-    padding: spacing.lg,
   },
 });

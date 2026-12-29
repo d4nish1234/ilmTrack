@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { List, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
 import { subscribeToScheduleTemplates, subscribeToTimekeeping } from '../../../src/services/timekeeping.service';
-import { AppSnackbar, LoadingSpinner } from '../../../src/components/common';
+import { AppSnackbar, CardAddRow, CardNote, CardRow, LoadingSpinner, SectionCard } from '../../../src/components/common';
 import type { ScheduleTemplate, TimekeepingSettings } from '../../../src/types';
 import { hasEnded, templateDescription, templateTitle } from '../../../src/utils/scheduleTemplates';
 import { todayIn } from '../../../src/utils/timekeeping';
@@ -20,6 +20,7 @@ export default function SchedulesScreen() {
   const orgId = selectedOrg?.id;
   const [settings, setSettings] = useState<TimekeepingSettings | null>(null);
   const [templates, setTemplates] = useState<ScheduleTemplate[] | null>(null);
+  const [showEnded, setShowEnded] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,44 +45,45 @@ export default function SchedulesScreen() {
   const ended = templates.filter((t) => hasEnded(t, today));
   const hasLocations = (settings?.locations ?? []).length > 0;
 
-  const row = (t: ScheduleTemplate) => (
-    <List.Item
+  const row = (t: ScheduleTemplate, alone = false) => (
+    <CardRow
       key={t.id}
+      alone={alone}
+      wrap
+      icon="calendar-sync"
       title={templateTitle(t, thisYear)}
-      description={templateDescription(t)}
-      descriptionNumberOfLines={2}
-      left={(props) => <List.Icon {...props} icon="calendar-sync" />}
-      right={(props) => <List.Icon {...props} icon="chevron-right" />}
+      detail={templateDescription(t)}
       onPress={() => router.push({ pathname: '/(teacher)/organization/schedule', params: { templateId: t.id } })}
     />
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView>
+    <SafeAreaView style={styles.container} edges={[]}>
+      <ScrollView contentContainerStyle={styles.content}>
         <Text variant={typography.body} style={styles.intro}>
           The same shifts for many people, for a term or any dates. Changes apply to everyone&apos;s weeks straight away.
         </Text>
-        <List.Section>
-          {current.map(row)}
-          {hasLocations ? (
-            <List.Item
-              title="Add schedule"
-              titleStyle={styles.addText}
-              left={(props) => <List.Icon {...props} icon="plus" color={colors.primary} />}
-              onPress={() => router.push('/(teacher)/organization/schedule')}
-            />
-          ) : (
-            <Text variant={typography.body} style={styles.intro}>
-              Add a location first, in Timekeeping Settings.
-            </Text>
-          )}
-          {ended.length > 0 && (
-            <List.Accordion title={`Ended · ${ended.length}`} left={(props) => <List.Icon {...props} icon="calendar-check" />}>
-              {ended.map(row)}
-            </List.Accordion>
-          )}
-        </List.Section>
+        {(current.length > 0 || hasLocations) && (
+          <SectionCard>
+            {current.map((t, i) => row(t, i === 0))}
+            {hasLocations && (
+              <CardAddRow
+                alone={current.length === 0}
+                label="Add Schedule"
+                onPress={() => router.push('/(teacher)/organization/schedule')}
+              />
+            )}
+          </SectionCard>
+        )}
+        {!hasLocations && <CardNote>Add a location first, in Timekeeping Settings.</CardNote>}
+        {ended.length > 0 && (
+          <SectionCard
+            title={`Ended (${ended.length})`}
+            action={{ label: showEnded ? 'Hide' : 'Show', onPress: () => setShowEnded(!showEnded) }}
+          >
+            {showEnded && ended.map((t) => row(t))}
+          </SectionCard>
+        )}
       </ScrollView>
       <AppSnackbar message={message} onDismiss={() => setMessage(null)} />
     </SafeAreaView>
@@ -91,14 +93,13 @@ export default function SchedulesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
+  },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.md,
   },
   intro: {
     color: colors.textSecondary,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-  },
-  addText: {
-    color: colors.primary,
   },
 });

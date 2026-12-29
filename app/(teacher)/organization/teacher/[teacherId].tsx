@@ -16,7 +16,12 @@ import {
   subscribeToScheduleTemplates,
   subscribeToTimekeeping,
 } from '../../../../src/services/timekeeping.service';
-import { AppSnackbar, Button, LoadingSpinner } from '../../../../src/components/common';
+import {
+  AppSnackbar,
+  Button,
+  LoadingSpinner,
+  cardSurface,
+} from '../../../../src/components/common';
 import type { Shift, TimeEntry, TimekeepingLocation } from '../../../../src/types';
 import {
   formatTime,
@@ -63,7 +68,11 @@ function workedLabel(row: TimesheetRow): string {
  * after it was worked still shows, so its hours aren't lost.
  */
 export default function TeacherWeekScreen() {
-  const { teacherId, name, weekStart: openOn } = useLocalSearchParams<{
+  const {
+    teacherId,
+    name,
+    weekStart: openOn,
+  } = useLocalSearchParams<{
     teacherId: string;
     name?: string;
     /** The week to open on (the Timekeeping screen's); otherwise the current one. */
@@ -114,16 +123,10 @@ export default function TeacherWeekScreen() {
     // Clear the previous week straight away, so the total, the copy button
     // and its confirmation never describe a week that is no longer shown.
     setShifts([]);
-    return subscribeToTeacherWeek(
-      orgId,
-      teacherId,
-      weekStart,
-      setShifts,
-      (err) => {
-        console.error('Error loading week:', err);
-        setMessage({ text: "Couldn't load this week.", type: 'error' });
-      }
-    );
+    return subscribeToTeacherWeek(orgId, teacherId, weekStart, setShifts, (err) => {
+      console.error('Error loading week:', err);
+      setMessage({ text: "Couldn't load this week.", type: 'error' });
+    });
   }, [orgId, teacherId, weekStart]);
 
   useEffect(() => {
@@ -147,7 +150,9 @@ export default function TeacherWeekScreen() {
       orgId,
       (templates) => {
         const thisYear = new Date().getFullYear();
-        setTemplateNames(new Map(templates.map((t) => [t.id, `Schedule ${templateTitle(t, thisYear)}`])));
+        setTemplateNames(
+          new Map(templates.map((t) => [t.id, `Schedule ${templateTitle(t, thisYear)}`]))
+        );
       },
       (err) => console.error('Error loading schedules:', err)
     );
@@ -181,7 +186,6 @@ export default function TeacherWeekScreen() {
       pathname: '/(teacher)/organization/timesheet-export',
       params: { weekStart, teacherId, name: name ?? '' },
     });
-
 
   const openShift = (params: { shiftId: string } | { date: string }) =>
     router.push({
@@ -241,7 +245,7 @@ export default function TeacherWeekScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <Stack.Screen options={{ title: name || 'Shifts' }} />
 
       <View style={styles.weekBar}>
@@ -262,64 +266,71 @@ export default function TeacherWeekScreen() {
           accessibilityLabel="Next week"
         />
       </View>
-      <Divider />
 
-      <ScrollView>
-        {weekDates(weekStart).map((date) => {
-          const dayRows = rows.filter((r) => r.date === date);
-          return (
-            <View key={date}>
-              <View style={styles.day}>
-                <View style={styles.dayLabel}>
-                  <Text variant={typography.h5}>{format(parseISO(date), 'EEE')}</Text>
-                  <Text variant={typography.caption} style={styles.muted}>
-                    {format(parseISO(date), 'd')}
-                  </Text>
-                </View>
-                <View style={styles.dayShifts}>
-                  {dayRows.length === 0 && (
-                    <Text variant={typography.body} style={styles.none}>
-                      —
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={cardSurface}>
+          {weekDates(weekStart).map((date, i) => {
+            const dayRows = rows.filter((r) => r.date === date);
+            return (
+              <View key={date}>
+                {i > 0 && <Divider />}
+                <View style={styles.day}>
+                  <View style={styles.dayLabel}>
+                    <Text variant={typography.h5}>{format(parseISO(date), 'EEE')}</Text>
+                    <Text variant={typography.caption} style={styles.muted}>
+                      {format(parseISO(date), 'd')}
                     </Text>
-                  )}
-                  {dayRows.map((r) => (
-                    <Pressable
-                      key={`${r.date}_${r.shiftId}`}
-                      style={[styles.shift, r.removed && styles.removedShift]}
-                      onPress={() => openShift({ shiftId: r.shiftId, date: r.date })}
-                      accessibilityRole="button"
-                    >
-                      <Text variant={typography.body} style={[styles.shiftTime, r.removed && styles.removedText]}>
-                        {formatTime(r.start)}–{formatTime(r.end)}
-                        {r.removed ? ' · removed' : ''}
+                  </View>
+                  <View style={styles.dayShifts}>
+                    {dayRows.length === 0 && (
+                      <Text variant={typography.body} style={styles.none}>
+                        —
                       </Text>
-                      {(locations.length > 1 || r.removed || !!templateOf(r.shiftId)) && (
-                        <Text variant={typography.caption} style={styles.muted} numberOfLines={1}>
-                          {[locations.length > 1 || r.removed ? r.locationName : '', templateOf(r.shiftId)]
-                            .filter(Boolean)
-                            .join(' · ')}
+                    )}
+                    {dayRows.map((r) => (
+                      <Pressable
+                        key={`${r.date}_${r.shiftId}`}
+                        style={[styles.shift, r.removed && styles.removedShift]}
+                        onPress={() => openShift({ shiftId: r.shiftId, date: r.date })}
+                        accessibilityRole="button"
+                      >
+                        <Text
+                          variant={typography.body}
+                          style={[styles.shiftTime, r.removed && styles.removedText]}
+                        >
+                          {formatTime(r.start)}–{formatTime(r.end)}
+                          {r.removed ? ' · removed' : ''}
                         </Text>
-                      )}
-                      {!!workedLabel(r) && (
-                        <Text variant={typography.caption} style={styles.worked}>
-                          {workedLabel(r)}
-                        </Text>
-                      )}
-                    </Pressable>
-                  ))}
+                        {(locations.length > 1 || r.removed || !!templateOf(r.shiftId)) && (
+                          <Text variant={typography.caption} style={styles.muted} numberOfLines={1}>
+                            {[
+                              locations.length > 1 || r.removed ? r.locationName : '',
+                              templateOf(r.shiftId),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </Text>
+                        )}
+                        {!!workedLabel(r) && (
+                          <Text variant={typography.caption} style={styles.worked}>
+                            {workedLabel(r)}
+                          </Text>
+                        )}
+                      </Pressable>
+                    ))}
+                  </View>
+                  <IconButton
+                    icon="plus"
+                    iconColor={colors.primary}
+                    onPress={() => openShift({ date })}
+                    disabled={locations.length === 0}
+                    accessibilityLabel={`Add shift on ${format(parseISO(date), 'EEEE')}`}
+                  />
                 </View>
-                <IconButton
-                  icon="plus"
-                  iconColor={colors.primary}
-                  onPress={() => openShift({ date })}
-                  disabled={locations.length === 0}
-                  accessibilityLabel={`Add shift on ${format(parseISO(date), 'EEEE')}`}
-                />
               </View>
-              <Divider />
-            </View>
-          );
-        })}
+            );
+          })}
+        </View>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -348,7 +359,6 @@ export default function TeacherWeekScreen() {
         </View>
       </View>
 
-
       <AppSnackbar
         type={message?.type}
         message={message?.text ?? null}
@@ -361,7 +371,11 @@ export default function TeacherWeekScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
+  },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
   },
   weekBar: {
     flexDirection: 'row',
@@ -422,6 +436,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     padding: spacing.lg,
+    backgroundColor: colors.card,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },

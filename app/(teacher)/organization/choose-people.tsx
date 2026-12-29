@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Divider, Text } from 'react-native-paper';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, PersonRow, SearchField, SheetFooter } from '../../../src/components/common';
+import { Button, PersonRow, SearchField, SheetFooter, cardSurface } from '../../../src/components/common';
 import { peoplePickerRequest } from '../../../src/components/timekeeping/peoplePicker';
 import { filterPeople, pickResult } from '../../../src/utils/peoplePicker';
 import { colors, spacing, typography } from '../../../src/constants/theme';
@@ -79,6 +79,7 @@ export default function ChoosePeopleScreen() {
           data={shown}
           keyExtractor={(p) => p.uid}
           ItemSeparatorComponent={Divider}
+          contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => (
             <PersonRow
@@ -110,7 +111,7 @@ export default function ChoosePeopleScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   header: {
     flexDirection: 'row',
@@ -123,7 +124,13 @@ const styles = StyleSheet.create({
   count: {
     color: colors.textSecondary,
   },
+  list: {
+    ...cardSurface,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+  },
   search: {
+    backgroundColor: colors.card,
     marginHorizontal: spacing.lg,
     marginBottom: spacing.sm,
   },

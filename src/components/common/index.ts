@@ -8,7 +8,7 @@ export { usePlaceholderAfterLabel } from './usePlaceholderAfterLabel';
 export { HelpLink, HelpSheet, type HelpItem } from './HelpSheet';
 export { Tappable } from './Tappable';
 export { PersonRow, PersonRowSkeleton } from './PersonRow';
-export { SectionCard, CardRow, CardAddRow, CardFixedName, CardNote } from './SectionCard';
+export { SectionCard, cardSurface, CardRow, CardAddRow, CardFixedName, CardNote } from './SectionCard';
 export { Skeleton } from './Skeleton';
 export { StatusLabel, PlainLabel } from './StatusLabel';
 export { SegmentedToggle } from './SegmentedToggle';

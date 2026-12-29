@@ -47,6 +47,14 @@ describe('the theme is the only place for the look', () => {
     expect(offenders(/<TouchableOpacity|import \{[^}]*\bButton\b[^}]*\} from 'react-native-paper'/)).toEqual([]);
   });
 
+  it('keeps every signed-in page grey, with white cards', () => {
+    // Whole pages only: sign-in stays white, and so do bars, sheets' footers and tables.
+    const white = files
+      .filter((path) => !path.includes('(auth)') && !path.endsWith('VersionGate.tsx') && !path.endsWith('ReportModal.tsx'))
+      .filter((path) => /\n  container: \{\n    flex: 1,\n    backgroundColor: colors\.(background|card),/.test(readFileSync(path, 'utf8')));
+    expect(white).toEqual([]);
+  });
+
   it('shows a stored status only through StatusLabel or statusText', () => {
     // Printed as stored, a parent is "accepted" and attendance is lower case.
     expect(offenders(/^\s*\{[\w.?]*\.(status|inviteStatus)\}\s*$/)).toEqual([]);

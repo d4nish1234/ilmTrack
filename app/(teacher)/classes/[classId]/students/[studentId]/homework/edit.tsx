@@ -9,7 +9,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { doc, getDoc } from 'firebase/firestore';
 import { firestore } from '../../../../../../../src/config/firebase';
 import { updateHomework } from '../../../../../../../src/services/homework.service';
-import { Button, Input, AppSnackbar, LoadingSpinner, SheetFooter, useFinish, useUnsavedChanges } from '../../../../../../../src/components/common';
+import {
+  Button,
+  Input,
+  AppSnackbar,
+  LoadingSpinner,
+  SectionCard,
+  SheetFooter,
+  useFinish,
+  useUnsavedChanges,
+} from '../../../../../../../src/components/common';
 import { colors, spacing } from '../../../../../../../src/constants/theme';
 
 const schema = yup.object({
@@ -104,29 +113,31 @@ export default function EditHomeworkScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
-          <Input
-            control={control}
-            name="title"
-            label="Title *"
-            placeholder="e.g., Chapter 5 Exercises"
-          />
+          <SectionCard title="Homework">
+            <Input
+              control={control}
+              name="title"
+              label="Title *"
+              placeholder="e.g., Chapter 5 Exercises"
+            />
 
-          <Input
-            control={control}
-            name="description"
-            label="Description (Optional)"
-            multiline
-            numberOfLines={4}
-          />
+            <Input
+              control={control}
+              name="description"
+              label="Description (Optional)"
+              multiline
+              numberOfLines={4}
+            />
 
-          <Input
-            control={control}
-            name="notes"
-            label="Notes (Optional)"
-            placeholder="Any additional notes for the student"
-            multiline
-            numberOfLines={2}
-          />
+            <Input
+              control={control}
+              name="notes"
+              label="Notes (Optional)"
+              placeholder="Any additional notes for the student"
+              multiline
+              numberOfLines={2}
+            />
+          </SectionCard>
         </ScrollView>
 
         <SheetFooter>
@@ -144,7 +155,7 @@ export default function EditHomeworkScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   keyboardView: {
     flex: 1,

@@ -213,6 +213,16 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   `utils/timekeepingReports.ts`) have
   their own CSS and are exempt.
 
+## Pages are grey, with white cards
+Every signed-in screen is `colors.surface` with `SectionCard`s on it (padding
+`spacing.lg`, gap `spacing.md`); sign-in stays white. `tests/theme.test.ts`
+checks it. Rows are `CardRow` (with an `icon`, `wrap` for a sentence under the
+title, `color` for Sign Out and the like), `CardAddRow` for "+ Add …",
+`CardNote` for text; never Paper's `List.Item` on a page. A long list is a
+`FlatList` with `cardSurface` as its content style. No `edges={['bottom']}` on
+a page: the tab bar or `SheetFooter` already takes that space, and on grey the
+extra strip shows.
+
 ## Skeletons
 Rows whose data comes from a Cloud Function can wait a second or more, so hold
 their place with grey bars rather than a blank or a spinner: `CardRow` with a

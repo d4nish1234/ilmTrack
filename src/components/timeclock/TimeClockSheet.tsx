@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
-import { Card, Divider, Text, TextInput } from 'react-native-paper';
+import { Divider, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { format, parseISO } from 'date-fns';
-import { Button, LoadingSpinner, SheetFooter } from '../common';
+import { Button, LoadingSpinner, SectionCard, SheetFooter } from '../common';
 import { useTimeClock, type ActionResult } from '../../contexts/TimeClockContext';
 import {
   NEEDS_SETTINGS,
@@ -92,7 +92,11 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
       {
         text: 'End shift',
         style: 'destructive',
-        onPress: () => run(() => clock.end(shift), () => setJustEndedId(shift.entryId)),
+        onPress: () =>
+          run(
+            () => clock.end(shift),
+            () => setJustEndedId(shift.entryId)
+          ),
       },
     ]);
   };
@@ -133,12 +137,17 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
 
   return (
     <SafeAreaView style={styles.container} edges={[]}>
-      <KeyboardAwareScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={16}>
+      <KeyboardAwareScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        bottomOffset={16}
+      >
         {summaryShift ? (
           <ShiftSummary shift={summaryShift} now={now} showOrg={showOrgs} onDone={onDone} />
         ) : (
-          <Card style={styles.card} mode="contained">
-            <Card.Content>
+          <SectionCard>
+            <View style={styles.focus}>
               <FocusCard
                 busy={busy}
                 pendingEnd={clock.pendingEndId}
@@ -160,23 +169,22 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
                   )}
                 </View>
               )}
-            </Card.Content>
-          </Card>
+            </View>
+          </SectionCard>
         )}
 
         {shifts.length > 0 && (
-          <Text variant={typography.h4} style={styles.weekTitle}>
-            This week
-          </Text>
+          <SectionCard title="This week">
+            {shifts.map((s) => (
+              <View key={s.entryId}>
+                <Divider />
+                <WeekRow shift={s} now={now} showOrg={showOrgs} />
+              </View>
+            ))}
+          </SectionCard>
         )}
-        {shifts.map((s, i) => (
-          <View key={s.entryId}>
-            {i > 0 && <Divider />}
-            <WeekRow shift={s} now={now} showOrg={showOrgs} />
-          </View>
-        ))}
 
-        <Button mode="text" icon="history" onPress={() => setShowHistory(true)} style={styles.historyButton}>
+        <Button mode="text" icon="history" onPress={() => setShowHistory(true)}>
           Past weeks
         </Button>
       </KeyboardAwareScrollView>
@@ -222,7 +230,10 @@ function FocusCard({
       const startsLater = now < s.startAt;
       return (
         <>
-          <Text variant={typography.label} style={[styles.status, { color: (running ? tone.running : tone.paused).fg }]}>
+          <Text
+            variant={typography.label}
+            style={[styles.status, { color: (running ? tone.running : tone.paused).fg }]}
+          >
             {running ? 'ON SHIFT' : 'ON BREAK'}
           </Text>
           <Text variant={typography.display} style={styles.timer}>
@@ -350,15 +361,25 @@ function FocusCard({
             No shifts yet
           </Text>
           <Text variant={typography.body} style={styles.hint}>
-            When an admin schedules you, your shifts appear here and you can start them from this
-            sheet. Start is available {earlyStartMs / 60_000} minutes before each shift.
+            When an admin schedules you, your shifts appear here and you can start them from this sheet. Start is
+            available {earlyStartMs / 60_000} minutes before each shift.
           </Text>
         </>
       );
   }
 }
 
-function ShiftSummary({ shift, now, showOrg, onDone }: { shift: ShiftView; now: number; showOrg: boolean; onDone: () => void }) {
+function ShiftSummary({
+  shift,
+  now,
+  showOrg,
+  onDone,
+}: {
+  shift: ShiftView;
+  now: number;
+  showOrg: boolean;
+  onDone: () => void;
+}) {
   const { saveNote } = useTimeClock();
   const tone = useAppTheme().colors.timeClock;
   const entry = shift.entry!;
@@ -387,8 +408,8 @@ function ShiftSummary({ shift, now, showOrg, onDone }: { shift: ShiftView; now: 
   };
 
   return (
-    <Card style={styles.card} mode="contained">
-      <Card.Content>
+    <SectionCard>
+      <View style={styles.focus}>
         <Text variant={typography.label} style={[styles.status, { color: tone.idle.fg }]}>
           {entry.correction
             ? 'SHIFT EDITED BY ADMIN'
@@ -435,21 +456,22 @@ function ShiftSummary({ shift, now, showOrg, onDone }: { shift: ShiftView; now: 
         <Button onPress={done} loading={saving} disabled={saving} style={styles.primary}>
           Done
         </Button>
-      </Card.Content>
-    </Card>
+      </View>
+    </SectionCard>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   content: {
     padding: spacing.lg,
+    gap: spacing.md,
   },
-  card: {
-    backgroundColor: colors.surface,
+  focus: {
+    paddingVertical: spacing.md,
   },
   status: {
     fontWeight: fontWeight.bold,
@@ -505,14 +527,5 @@ const styles = StyleSheet.create({
   },
   edited: {
     marginBottom: spacing.md,
-  },
-  historyButton: {
-    marginTop: spacing.lg,
-  },
-
-  weekTitle: {
-    fontWeight: fontWeight.semibold,
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
   },
 });
