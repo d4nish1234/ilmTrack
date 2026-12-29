@@ -5,7 +5,7 @@ Parent screens. Bottom tab layout: Home, Homework, Attendance, Settings.
 All data queries use `where('parentUserIds', 'array-contains', user.uid)` — NOT `where('studentId', 'in', ...)`.
 
 ## Screens
-- **index.tsx** — Dashboard. Fetches students by individual `getDoc` calls using `user.studentIds[]`. Shows recent homework and attendance summaries. Queries `homework` and `attendance` collections with `array-contains` on `parentUserIds`. Client-side sort by `createdAt` desc.
+- **index.tsx** — Dashboard. Fetches students by individual `getDoc` calls using `user.studentIds[]`. Shows recent homework and attendance summaries. The newest five of each come from the same paged queries as the two tabs (`getHomeworkPaginatedForParent`, `getAttendancePaginatedForParent`).
 - **homework.tsx** — Full homework list with pagination. Uses `getHomeworkPaginatedForParent(user.uid, pageSize, lastDoc)`. Supports child filter. Pull-to-refresh calls `checkForNewInvites()`.
 - **attendance.tsx** — Full attendance list with pagination. Uses `getAttendancePaginatedForParent(user.uid, pageSize, lastDoc)`. Same child filter and refresh pattern.
 - **settings/index.tsx** — The shared `SettingsScreen` (`components/settings`): profile and edit name, change password, notifications, help, sign out, delete account. This route only loads what deleting the account would remove (the children it can see) and passes its role's wording.

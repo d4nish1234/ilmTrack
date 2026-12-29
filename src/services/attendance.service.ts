@@ -1,4 +1,5 @@
 import { firestore } from '../config/firebase';
+import { getPage, type PaginatedResult } from './paging';
 import {
   collection,
   doc,
@@ -9,6 +10,8 @@ import {
   query,
   where,
   onSnapshot,
+  orderBy,
+  limit,
   serverTimestamp,
   Timestamp,
   QueryDocumentSnapshot,
@@ -133,116 +136,73 @@ export async function clearAttendanceForDate(
   await Promise.all(docs.map((d) => deleteDoc(d.ref)));
 }
 
-// For the class's teachers and its school's admins: all of the class's
-// attendance for a student, whoever marked it. The rules allow it by class.
-export function subscribeToAttendanceAsTeacher(
+// For the class's teachers and its school's admins: the newest of the class's
+// attendance for a student, whoever marked it, kept up to date. The rules allow it by class.
+export function subscribeToRecentAttendanceAsTeacher(
   studentId: string,
   classId: string,
+  count: number,
   onUpdate: (attendance: Attendance[]) => void,
   onError: (error: Error) => void
 ): () => void {
   const q = query(
     attendanceRef,
     where('studentId', '==', studentId),
-    where('classId', '==', classId)
+    where('classId', '==', classId),
+    orderBy('date', 'desc'),
+    limit(count)
   );
 
   return onSnapshot(
     q,
-    (snapshot) => {
-      const attendance = snapshot.docs
-        .map((d) => ({ id: d.id, ...d.data() } as Attendance))
-        .sort((a, b) => {
-          const aTime = a.date?.toMillis?.() ?? 0;
-          const bTime = b.date?.toMillis?.() ?? 0;
-          return bTime - aTime;
-        });
-      onUpdate(attendance);
-    },
-    (error) => {
-      onError(error);
-    }
+    (snapshot) => onUpdate(snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Attendance))),
+    onError
   );
 }
 
-export interface PaginatedResult<T> {
-  data: T[];
-  lastDoc: QueryDocumentSnapshot<DocumentData> | null;
-  hasMore: boolean;
-}
-
-export async function getAttendancePaginatedAsTeacher(
+export function getAttendancePaginatedAsTeacher(
   studentId: string,
   classId: string,
   pageSize: number = 10,
   lastDoc?: QueryDocumentSnapshot<DocumentData> | null
 ): Promise<PaginatedResult<Attendance>> {
-  const q = query(
-    attendanceRef,
-    where('studentId', '==', studentId),
-    where('classId', '==', classId)
+  return getPage(
+    query(
+      attendanceRef,
+      where('studentId', '==', studentId),
+      where('classId', '==', classId),
+      orderBy('date', 'desc')
+    ),
+    pageSize,
+    lastDoc
   );
-  const snapshot = await getDocs(q);
-
-  const allDocs = snapshot.docs
-    .map((d) => ({ doc: d, data: { id: d.id, ...d.data() } as Attendance }))
-    .sort((a, b) => {
-      const aTime = a.data.date?.toMillis?.() ?? 0;
-      const bTime = b.data.date?.toMillis?.() ?? 0;
-      return bTime - aTime;
-    });
-
-  let startIndex = 0;
-  if (lastDoc) {
-    const cursorIndex = allDocs.findIndex((d) => d.doc.id === lastDoc.id);
-    if (cursorIndex >= 0) {
-      startIndex = cursorIndex + 1;
-    }
-  }
-
-  const page = allDocs.slice(startIndex, startIndex + pageSize);
-  const hasMore = startIndex + pageSize < allDocs.length;
-
-  return {
-    data: page.map((d) => d.data),
-    lastDoc: page.length > 0 ? page[page.length - 1].doc : null,
-    hasMore,
-  };
 }
 
-export async function getAttendancePaginatedForParent(
+export function getAttendancePaginatedForParent(
   parentUserId: string,
   pageSize: number = 10,
   lastDoc?: QueryDocumentSnapshot<DocumentData> | null
 ): Promise<PaginatedResult<Attendance>> {
-  const q = query(
-    attendanceRef,
-    where('parentUserIds', 'array-contains', parentUserId)
+  return getPage(
+    query(
+      attendanceRef,
+      where('parentUserIds', 'array-contains', parentUserId),
+      orderBy('date', 'desc')
+    ),
+    pageSize,
+    lastDoc
   );
-  const snapshot = await getDocs(q);
+}
 
-  const allDocs = snapshot.docs
-    .map((d) => ({ doc: d, data: { id: d.id, ...d.data() } as Attendance }))
-    .sort((a, b) => {
-      const aTime = a.data.date?.toMillis?.() ?? 0;
-      const bTime = b.data.date?.toMillis?.() ?? 0;
-      return bTime - aTime;
-    });
-
-  let startIndex = 0;
-  if (lastDoc) {
-    const cursorIndex = allDocs.findIndex((d) => d.doc.id === lastDoc.id);
-    if (cursorIndex >= 0) {
-      startIndex = cursorIndex + 1;
-    }
-  }
-
-  const page = allDocs.slice(startIndex, startIndex + pageSize);
-  const hasMore = startIndex + pageSize < allDocs.length;
-
-  return {
-    data: page.map((d) => d.data),
-    lastDoc: page.length > 0 ? page[page.length - 1].doc : null,
-    hasMore,
-  };
+/** The class's attendance from `start` to `end`, whoever marked it. For reports. */
+export async function getClassAttendanceBetween(classId: string, start: Date, end: Date): Promise<Attendance[]> {
+  const snapshot = await getDocs(
+    query(
+      attendanceRef,
+      where('classId', '==', classId),
+      where('date', '>=', Timestamp.fromDate(start)),
+      where('date', '<=', Timestamp.fromDate(end))
+    )
+  );
+  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Attendance));
 }

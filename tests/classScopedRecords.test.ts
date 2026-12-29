@@ -112,7 +112,7 @@ describe("a student in two of a teacher's classes", () => {
       expect(idsOf((await homework.getHomeworkPaginatedAsTeacher('s1', c)).data)).toEqual([`hw-${c}`]);
       expect(idsOf(await homework.getRecentPendingHomeworkAsTeacher('s1', c))).toEqual([`hw-${c}`]);
       expect(idsOf(await homework.getHomeworkAssignedToday('s1', c, TEACHER, today))).toEqual([`hw-${c}`]);
-      expect(idsOf(await first((ok, fail) => homework.subscribeToHomeworkAsTeacher('s1', c, ok, fail)))).toEqual([`hw-${c}`]);
+      expect(idsOf(await first((ok, fail) => homework.subscribeToRecentHomeworkAsTeacher('s1', c, 3, ok, fail)))).toEqual([`hw-${c}`]);
     }
   });
 
@@ -120,7 +120,7 @@ describe("a student in two of a teacher's classes", () => {
     for (const c of ['a', 'b']) {
       expect(idsOf((await attendance.getAttendancePaginatedAsTeacher('s1', c)).data)).toEqual([`att-${c}`]);
       expect((await attendance.getStudentAttendanceForDate('s1', c, today))?.id).toBe(`att-${c}`);
-      expect(idsOf(await first((ok, fail) => attendance.subscribeToAttendanceAsTeacher('s1', c, ok, fail)))).toEqual([`att-${c}`]);
+      expect(idsOf(await first((ok, fail) => attendance.subscribeToRecentAttendanceAsTeacher('s1', c, 5, ok, fail)))).toEqual([`att-${c}`]);
     }
   });
 

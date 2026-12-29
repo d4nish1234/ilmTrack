@@ -8,9 +8,14 @@ import { LoadingSpinner, StatusLabel, headerButtons } from '../../src/components
 import { HomeworkCard } from '../../src/components/homework/HomeworkCard';
 import { Student, Homework, Attendance } from '../../src/types';
 import { firestore } from '../../src/config/firebase';
-import { collection, doc, getDoc, getDocs, query, where, limit } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
+import { getHomeworkPaginatedForParent } from '../../src/services/homework.service';
+import { getAttendancePaginatedForParent } from '../../src/services/attendance.service';
 import { format } from 'date-fns';
 import { colors, fontSize, fontWeight, radius, spacing, typography, headerButtonColor } from '../../src/constants/theme';
+
+// The newest homework and attendance shown here; each tab has the rest.
+const RECENT_COUNT = 5;
 
 // Deduplicate students by name (same child in multiple classes)
 function deduplicateStudentsByName(students: Student[]): Student[] {
@@ -97,49 +102,12 @@ export default function ParentHomeScreen() {
       setStudents(studentList);
 
       if (user?.uid) {
-        // Query homework where parent's uid is in parentUserIds array
-        const homeworkRef = collection(firestore, 'homework');
-        const homeworkQuery = query(
-          homeworkRef,
-          where('parentUserIds', 'array-contains', user.uid),
-          limit(20)
-        );
-        const homeworkSnapshot = await getDocs(homeworkQuery);
-
-        const homeworkList = homeworkSnapshot.docs
-          .map((docSnap) => ({
-            id: docSnap.id,
-            ...docSnap.data(),
-          })) as Homework[];
-        // Sort client-side by createdAt desc, take top 5
-        homeworkList.sort((a, b) => {
-          const aTime = a.createdAt?.toMillis?.() ?? 0;
-          const bTime = b.createdAt?.toMillis?.() ?? 0;
-          return bTime - aTime;
-        });
-        setRecentHomework(homeworkList.slice(0, 5));
-
-        // Query attendance where parent's uid is in parentUserIds array
-        const attendanceRef = collection(firestore, 'attendance');
-        const attendanceQuery = query(
-          attendanceRef,
-          where('parentUserIds', 'array-contains', user.uid),
-          limit(20)
-        );
-        const attendanceSnapshot = await getDocs(attendanceQuery);
-
-        const attendanceList = attendanceSnapshot.docs
-          .map((docSnap) => ({
-            id: docSnap.id,
-            ...docSnap.data(),
-          })) as Attendance[];
-        // Sort client-side by date desc, take top 5
-        attendanceList.sort((a, b) => {
-          const aTime = a.date?.toMillis?.() ?? 0;
-          const bTime = b.date?.toMillis?.() ?? 0;
-          return bTime - aTime;
-        });
-        setRecentAttendance(attendanceList.slice(0, 5));
+        const [homework, attendance] = await Promise.all([
+          getHomeworkPaginatedForParent(user.uid, RECENT_COUNT),
+          getAttendancePaginatedForParent(user.uid, RECENT_COUNT),
+        ]);
+        setRecentHomework(homework.data);
+        setRecentAttendance(attendance.data);
       }
     } catch (error) {
       console.error('Error fetching student data:', error);

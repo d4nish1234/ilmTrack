@@ -29,7 +29,7 @@ Show a callable's refusal with `serverMessage(err, fallback)` (`utils/serverErro
 ## homework.service.ts
 **Anything about one student also takes the `classId`**, because a student can be in two classes and each class sees only its own records. Pass the class the screen is on, never `student.classId`.
 - `createHomework(studentId, classId, teacherId, data, parentUserIds)` — stores the parents' access
-- `subscribeToHomeworkAsTeacher(studentId, classId, ...)` / `getHomeworkPaginatedAsTeacher(studentId, classId, pageSize, lastDoc)` — for owners and co-teachers
+- `subscribeToRecentHomeworkAsTeacher(studentId, classId, count, ...)` / `getHomeworkPaginatedAsTeacher(studentId, classId, pageSize, lastDoc)` — for owners and co-teachers
 - `getHomeworkPaginatedForParent(parentUserId, pageSize, lastDoc)` — parent query via `array-contains`, across all their children's classes
 - `getHomeworkAssignedToday(studentId, classId, teacherId, date)` / `getRecentPendingHomeworkAsTeacher(studentId, classId, limit)`
 - `subscribeToPendingHomeworkCounts(classId, ...)`
@@ -38,8 +38,10 @@ Show a callable's refusal with `serverMessage(err, fallback)` (`utils/serverErro
 ## attendance.service.ts
 Same pattern as homework, including the `classId`:
 - `createAttendance(studentId, classId, teacherId, data, parentUserIds)`
-- `subscribeToAttendanceAsTeacher(studentId, classId, ...)` / `getAttendancePaginatedAsTeacher(studentId, classId, pageSize, lastDoc)`
+- `subscribeToRecentAttendanceAsTeacher(studentId, classId, count, ...)` / `getAttendancePaginatedAsTeacher(studentId, classId, pageSize, lastDoc)`
 - `getAttendancePaginatedForParent(parentUserId, pageSize, lastDoc)` — parent query
+- `getClassAttendanceBetween(classId, start, end)` / `getClassHomeworkBetween` (homework.service) — a class's records for a date range, for reports
+- **Never load a whole history.** Homework and attendance grow every year, so a query for them has a limit, a date range or a status. Lists go through `getPage` (`paging.ts`): Firestore orders and limits. Each needs a composite index in `firestore.indexes.json`, live before the app that asks; the emulator doesn't enforce them, so tests won't catch a missing one
 - `getStudentAttendanceForDate(studentId, classId, date)`
 - `setAttendanceForDate(studentId, classId, teacherId, date, status, parentUserIds)` / `clearAttendanceForDate(studentId, classId, date)`
 

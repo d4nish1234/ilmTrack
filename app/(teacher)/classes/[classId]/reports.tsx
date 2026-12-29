@@ -12,17 +12,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { getClass } from '../../../../src/services/class.service';
+import { getClassAttendanceBetween } from '../../../../src/services/attendance.service';
+import { getClassHomeworkBetween } from '../../../../src/services/homework.service';
 import { getStudentsInClass } from '../../../../src/services/enrollment.service';
 import { AppSnackbar } from '../../../../src/components/common';
 import { DateField } from '../../../../src/components/timekeeping/DateField';
 import ReportModal, { ReportColumn, ReportRow } from '../../../../src/components/reports/ReportModal';
-import { firestore } from '../../../../src/config/firebase';
-import {
-  collection,
-  query,
-  where,
-  getDocs,
-} from 'firebase/firestore';
 import { format, parseISO, startOfMonth, startOfDay, endOfDay } from 'date-fns';
 import {
   Class,
@@ -106,45 +101,19 @@ export default function ReportsScreen() {
   // classId would miss someone filed under another class they're also in.
   const fetchStudents = (): Promise<Student[]> => (classId ? getStudentsInClass(classId) : Promise.resolve([]));
 
+  // The class's records for the dates chosen, for the students still in it.
   const fetchAttendance = async (studentIds: string[]): Promise<Attendance[]> => {
     if (studentIds.length === 0) return [];
-
-    const start = startOfDay(startDate).getTime();
-    const end = endOfDay(endDate).getTime();
-    const studentIdSet = new Set(studentIds);
-
-    const attendanceRef = collection(firestore, 'attendance');
-    const q = query(attendanceRef, where('classId', '==', classId));
-
-    const snapshot = await getDocs(q);
-    return snapshot.docs
-      .map((doc) => ({ id: doc.id, ...doc.data() } as Attendance))
-      .filter((a) => {
-        if (!studentIdSet.has(a.studentId)) return false;
-        const dateMs = a.date?.toDate().getTime() ?? 0;
-        return dateMs >= start && dateMs <= end;
-      });
+    const inClass = new Set(studentIds);
+    const records = await getClassAttendanceBetween(classId, startOfDay(startDate), endOfDay(endDate));
+    return records.filter((a) => inClass.has(a.studentId));
   };
 
   const fetchHomework = async (studentIds: string[]): Promise<Homework[]> => {
     if (studentIds.length === 0) return [];
-
-    const start = startOfDay(startDate).getTime();
-    const end = endOfDay(endDate).getTime();
-    const studentIdSet = new Set(studentIds);
-
-    const homeworkRef = collection(firestore, 'homework');
-    // Every teacher's homework, not only what this one set.
-    const q = query(homeworkRef, where('classId', '==', classId));
-
-    const snapshot = await getDocs(q);
-    return snapshot.docs
-      .map((doc) => ({ id: doc.id, ...doc.data() } as Homework))
-      .filter((h) => {
-        if (!studentIdSet.has(h.studentId)) return false;
-        const dateMs = h.createdAt?.toDate().getTime() ?? 0;
-        return dateMs >= start && dateMs <= end;
-      });
+    const inClass = new Set(studentIds);
+    const records = await getClassHomeworkBetween(classId, startOfDay(startDate), endOfDay(endDate));
+    return records.filter((h) => inClass.has(h.studentId));
   };
 
   const openReportModal = (

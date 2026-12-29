@@ -4,8 +4,8 @@ import { IconButton, Menu, Text } from 'react-native-paper';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { format } from 'date-fns';
 import { getStudentProfile, type StudentProfile } from '../../../../../../src/services/student.service';
-import { subscribeToHomeworkAsTeacher } from '../../../../../../src/services/homework.service';
-import { subscribeToAttendanceAsTeacher } from '../../../../../../src/services/attendance.service';
+import { subscribeToRecentHomeworkAsTeacher } from '../../../../../../src/services/homework.service';
+import { subscribeToRecentAttendanceAsTeacher } from '../../../../../../src/services/attendance.service';
 import { useAuth } from '../../../../../../src/contexts/AuthContext';
 import { useStudentRoute } from '../../../../../../src/hooks/useStudentRoute';
 import {
@@ -31,6 +31,10 @@ import {
   statusTextColor,
   typography,
 } from '../../../../../../src/constants/theme';
+
+// How many this page shows, and so loads; View All has the rest.
+const RECENT_HOMEWORK = 3;
+const RECENT_DAYS = 5;
 
 /**
  * A student's page, for the class's teachers, and from the Organization tab
@@ -88,8 +92,8 @@ function StudentDetails() {
       // Refused once the student is removed, while this page is closing.
       if (!err.message?.includes('permissions')) console.error(err);
     };
-    const stopHomework = subscribeToHomeworkAsTeacher(studentId, classId, setHomework, quiet);
-    const stopAttendance = subscribeToAttendanceAsTeacher(studentId, classId, setAttendance, quiet);
+    const stopHomework = subscribeToRecentHomeworkAsTeacher(studentId, classId, RECENT_HOMEWORK, setHomework, quiet);
+    const stopAttendance = subscribeToRecentAttendanceAsTeacher(studentId, classId, RECENT_DAYS, setAttendance, quiet);
     return () => {
       stopHomework();
       stopAttendance();
@@ -116,7 +120,7 @@ function StudentDetails() {
     setMenuVisible(false);
   };
 
-  const recentDays = attendance?.slice(0, 5).reverse();
+  const recentDays = attendance && [...attendance].reverse();
 
   return (
     <>
@@ -200,7 +204,7 @@ function StudentDetails() {
               [0, 1].map((i) => <CardRow key={i} title={null} detail={null} />)
             ))}
           {homework?.length === 0 && <CardNote>No homework assigned yet</CardNote>}
-          {homework?.slice(0, 3).map((hw) => (
+          {homework?.map((hw) => (
             <CardRow
               key={hw.id}
               title={hw.title}
