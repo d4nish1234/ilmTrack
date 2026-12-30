@@ -55,6 +55,7 @@ export default function TeacherSettingsScreen() {
     <SettingsScreen
       roleLabel="Teacher"
       helpHref="/(teacher)/settings/help"
+      changePasswordHref="/(teacher)/settings/change-password"
       deleteSummary="Permanently delete your account, your own classes, students, and their records. A school's classes stay with the school. This cannot be undone."
       deleteAccount={(password) => deleteTeacherAccount(password, nextAdmins)}
       deleteReady={onlyAdminOf.every((org) => nextAdmins[org.id])}

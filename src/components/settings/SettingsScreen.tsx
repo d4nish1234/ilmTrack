@@ -16,6 +16,7 @@ interface SettingsScreenProps {
   /** Under the email: 'Teacher' or 'Parent'. */
   roleLabel: string;
   helpHref: Href;
+  changePasswordHref: Href;
   /** The Danger Zone's line: what deleting the account removes. */
   deleteSummary: string;
   /** Deletes the account (re-authenticating with the password). */
@@ -32,8 +33,8 @@ interface SettingsScreenProps {
  * version. Each role's route passes only what differs: its label, help page,
  * and what deleting the account takes with it.
  */
-export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccount, deleteReady = true, deleteDetails }: SettingsScreenProps) {
-  const { user, signOut, refreshUser, resetPassword, registerPushNotifications } = useAuth();
+export function SettingsScreen({ roleLabel, helpHref, changePasswordHref, deleteSummary, deleteAccount, deleteReady = true, deleteDetails }: SettingsScreenProps) {
+  const { user, signOut, refreshUser, registerPushNotifications } = useAuth();
   const [showEditName, setShowEditName] = useState(false);
   const [firstName, setFirstName] = useState(user?.firstName || '');
   const [lastName, setLastName] = useState(user?.lastName || '');
@@ -68,30 +69,6 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
     } finally {
       setTogglingNotifications(false);
     }
-  };
-
-  const handleChangePassword = () => {
-    if (!user?.email) return;
-
-    Alert.alert(
-      'Change Password',
-      `We'll send a password reset link to ${user.email}. You can use that link to set a new password.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Send Link',
-          onPress: async () => {
-            try {
-              await resetPassword(user.email);
-              setMessage({ text: 'Password reset link sent. Check your inbox and spam folder.', type: 'success' });
-            } catch (error) {
-              console.error('Error sending password reset:', error);
-              setMessage({ text: "Couldn't send the reset link. Please try again.", type: 'error' });
-            }
-          },
-        },
-      ]
-    );
   };
 
   const handleSignOut = () => {
@@ -197,7 +174,7 @@ export function SettingsScreen({ roleLabel, helpHref, deleteSummary, deleteAccou
             title="Change Password"
             left={(props) => <List.Icon {...props} icon="lock" />}
             right={(props) => <List.Icon {...props} icon="chevron-right" />}
-            onPress={handleChangePassword}
+            onPress={() => router.push(changePasswordHref)}
           />
         </List.Section>
 

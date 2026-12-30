@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { IconButton, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -7,7 +8,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { getRecentPendingHomeworkAsTeacher, updateHomework } from '../../services/homework.service';
 import { getStudent } from '../../services/student.service';
 import { logEvent } from '../../services/event.service';
-import { AppSnackbar, Tappable } from '../common';
+import { AppSnackbar, Tappable, useFinish } from '../common';
 import { HomeworkCard, starLabel } from './HomeworkCard';
 import type { Homework, HomeworkEvaluation, HomeworkStatus, Student } from '../../types';
 import { colors, fontSize, fontWeight, radius, spacing, typography } from '../../constants/theme';
@@ -20,7 +21,8 @@ interface EvaluateHomeworkFormProps {
 /**
  * Evaluate a student's pending homework: a star rating and optional comment
  * per item, saved together with Complete, Late or Incomplete. Nothing else to
- * save, so no footer: the header's X closes it. Rendered by the
+ * save, so no footer: the header's X closes it, and it closes by itself once
+ * no homework is left to evaluate. Rendered by the
  * classes/evaluate-homework route, opened from the Evaluate button on a
  * Classes screen row.
  */
@@ -39,6 +41,8 @@ export function EvaluateHomeworkForm({ classId, studentId }: EvaluateHomeworkFor
 
   const uid = user?.uid;
   const started = useRef(false);
+  // Long enough to read "Homework marked as completed".
+  const { finish } = useFinish(() => router.back(), 1200);
 
   useEffect(() => {
     if (!classId || !studentId || !uid) return;
@@ -83,15 +87,24 @@ export function EvaluateHomeworkForm({ classId, studentId }: EvaluateHomeworkFor
         delete updated[homeworkId];
         return updated;
       });
-      if (classId && studentId && uid && pendingHomework.length > 1) {
-        const moreHomework = await getRecentPendingHomeworkAsTeacher(studentId, classId, 3);
-        setPendingHomework(moreHomework.filter((h) => h.id !== homeworkId));
-      }
     } catch (error) {
       console.error('Error updating homework:', error);
       setErrorMessage("Couldn't update the homework. Please try again.");
+      return;
     } finally {
       setUpdatingHomeworkId(null);
+    }
+
+    // It is saved. Only three load at a time, so see if more are waiting, and
+    // close once there are none.
+    if (!classId || !studentId) return;
+    try {
+      const more = (await getRecentPendingHomeworkAsTeacher(studentId, classId, 3)).filter((h) => h.id !== homeworkId);
+      setPendingHomework(more);
+      if (more.length === 0) finish();
+    } catch (error) {
+      // What was already on screen stays; the X still closes it.
+      console.error('Error loading more homework:', error);
     }
   };
 

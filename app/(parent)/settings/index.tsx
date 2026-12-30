@@ -33,6 +33,7 @@ export default function ParentSettingsScreen() {
     <SettingsScreen
       roleLabel="Parent"
       helpHref="/(parent)/settings/help"
+      changePasswordHref="/(parent)/settings/change-password"
       deleteSummary="Permanently delete your account and remove access to all linked children. This cannot be undone."
       deleteAccount={deleteAccount}
       deleteDetails={

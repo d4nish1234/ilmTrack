@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
+import { parseISO } from 'date-fns';
 import { Button, LoadingSpinner, Rows } from '../common';
 import { getMyWeek, subscribeToMyEntries } from '../../services/timeclock.service';
 import { shiftViews, weekRangeLabel, weekTotals } from '../../utils/timeclock';
-import { formatDuration, shiftWeek } from '../../utils/timekeeping';
+import { formatDuration, shiftWeek, weekDates, weekStartOf } from '../../utils/timekeeping';
 import type { MyTimekeeping, TimeEntry } from '../../types';
+import { DatePager } from '../timekeeping/DatePager';
 import { WeekRow } from './WeekRow';
 import { colors, fontWeight, spacing, typography } from '../../constants/theme';
 
@@ -74,22 +76,16 @@ export function TimeHistory({ teacherId, orgIds, thisWeek, now, onBack }: TimeHi
 
   return (
     <View>
-      <View style={styles.pager}>
-        <IconButton
-          icon="chevron-left"
-          onPress={() => setWeekStart((w) => shiftWeek(w, -1))}
-          accessibilityLabel="Previous week"
-        />
-        <Text variant={typography.h4} style={styles.range}>
-          {weekRangeLabel(weekStart, new Date(now).getFullYear())}
-        </Text>
-        <IconButton
-          icon="chevron-right"
-          onPress={() => setWeekStart((w) => shiftWeek(w, 1))}
-          disabled={weekStart >= thisWeek}
-          accessibilityLabel="Next week"
-        />
-      </View>
+      <DatePager
+        unit="week"
+        label={weekRangeLabel(weekStart, new Date(now).getFullYear())}
+        value={weekStart}
+        // Up to the end of this week, where the arrow stops too.
+        maximumDate={weekDates(thisWeek)[6]}
+        onStep={(by) => setWeekStart((w) => shiftWeek(w, by))}
+        onPick={(date) => setWeekStart(weekStartOf(parseISO(date)))}
+        nextDisabled={weekStart >= thisWeek}
+      />
 
       {error ? (
         <View style={styles.message}>
@@ -130,14 +126,6 @@ export function TimeHistory({ teacherId, orgIds, thisWeek, now, onBack }: TimeHi
 }
 
 const styles = StyleSheet.create({
-  pager: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  range: {
-    fontWeight: fontWeight.semibold,
-  },
   total: {
     fontWeight: fontWeight.bold,
     marginTop: spacing.sm,

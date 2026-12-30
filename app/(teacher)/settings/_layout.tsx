@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { headerOptions } from '../../../src/components/common';
+import { headerButtons, HeaderClose, headerOptions, sheetOptions } from '../../../src/components/common';
 
 /**
  * Settings and the pages it opens. Help lives here as a pushed screen rather
@@ -23,6 +23,14 @@ export default function SettingsLayout() {
         name="help"
         options={{
           title: 'Help & Support',
+        }}
+      />
+      <Stack.Screen
+        name="change-password"
+        options={{
+          title: 'Change Password',
+          ...sheetOptions,
+          ...headerButtons({ right: () => <HeaderClose /> }),
         }}
       />
     </Stack>

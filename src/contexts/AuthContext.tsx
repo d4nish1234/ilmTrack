@@ -17,6 +17,7 @@ import {
   deleteUser as firebaseDeleteUser,
   EmailAuthProvider,
   reauthenticateWithCredential,
+  updatePassword,
 } from 'firebase/auth';
 import {
   doc,
@@ -57,6 +58,8 @@ interface AuthContextType {
   ) => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  /** Checks the old password first; rejects with Firebase's error if it's wrong. */
+  changePassword: (oldPassword: string, newPassword: string) => Promise<void>;
   refreshUser: () => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
   reloadFirebaseUser: () => Promise<void>;
@@ -401,6 +404,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await sendPasswordResetEmail(auth, email);
   }, []);
 
+  const changePassword = useCallback(async (oldPassword: string, newPassword: string) => {
+    if (!firebaseUser?.email) throw new Error('No user logged in');
+    const credential = EmailAuthProvider.credential(firebaseUser.email, oldPassword);
+    await reauthenticateWithCredential(firebaseUser, credential);
+    await updatePassword(firebaseUser, newPassword);
+  }, [firebaseUser]);
+
   const refreshUser = useCallback(async () => {
     if (!firebaseUser) return;
     try {
@@ -605,6 +615,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signUp,
         signOut,
         resetPassword,
+        changePassword,
         refreshUser,
         resendVerificationEmail,
         reloadFirebaseUser,
