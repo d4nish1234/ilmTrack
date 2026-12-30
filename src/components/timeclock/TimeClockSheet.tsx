@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, BackHandler, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { Card, Text, TextInput } from 'react-native-paper';
+import { Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { format, parseISO } from 'date-fns';
-import { Button, LoadingSpinner, Rows, SectionHeading } from '../common';
+import { Button, HeaderBack, LoadingSpinner, Rows, SectionHeading, headerButtons } from '../common';
 import { useTimeClock, type ActionResult } from '../../contexts/TimeClockContext';
 import {
   NEEDS_SETTINGS,
@@ -49,6 +50,22 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
     // Only when the sheet opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // On Past Weeks, Android's back button returns to the sheet's first page, as
+  // the header's arrow does.
+  useEffect(() => {
+    if (!showHistory) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setShowHistory(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [showHistory]);
+  const header = (
+    <Stack.Screen
+      options={headerButtons({ left: showHistory ? () => <HeaderBack onPress={() => setShowHistory(false)} /> : null })}
+    />
+  );
 
   const showOrgs = new Set(shifts.map((s) => s.orgId)).size > 1;
 
@@ -101,6 +118,7 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
   if (showHistory && user) {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
+        {header}
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
           <TimeHistory
             teacherId={user.uid}
@@ -108,7 +126,6 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
             // The organization's week, in its timezone; the phone's if unknown.
             thisWeek={clock.orgs[0]?.weekStart ?? currentWeekStart(null)}
             now={now}
-            onBack={() => setShowHistory(false)}
           />
         </ScrollView>
       </SafeAreaView>
@@ -129,6 +146,7 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
+      {header}
       <KeyboardAwareScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={16}>
         {summaryShift ? (
           <ShiftSummary shift={summaryShift} now={now} showOrg={showOrgs} onDone={onDone} />

@@ -18,7 +18,6 @@ interface TimeHistoryProps {
   /** The current week's Monday; the pager starts a week before it and stops at it. */
   thisWeek: string;
   now: number;
-  onBack: () => void;
 }
 
 /**
@@ -27,7 +26,7 @@ interface TimeHistoryProps {
  * week's total. Shifts come from getMyWeek; hours are read live, so an
  * admin's correction shows straight away.
  */
-export function TimeHistory({ teacherId, orgIds, thisWeek, now, onBack }: TimeHistoryProps) {
+export function TimeHistory({ teacherId, orgIds, thisWeek, now }: TimeHistoryProps) {
   const [weekStart, setWeekStart] = useState(() => shiftWeek(thisWeek, -1));
   const [data, setData] = useState<MyTimekeeping | null>(null);
   const [entries, setEntries] = useState<Map<string, TimeEntry>>(new Map());
@@ -119,10 +118,6 @@ export function TimeHistory({ teacherId, orgIds, thisWeek, now, onBack }: TimeHi
           </Rows>
         </>
       )}
-
-      <Button mode="outlined" icon="arrow-left" onPress={onBack} style={styles.back}>
-        Back to This Week
-      </Button>
     </View>
   );
 }
@@ -143,8 +138,5 @@ const styles = StyleSheet.create({
   },
   loading: {
     height: 120,
-  },
-  back: {
-    marginTop: spacing.xl,
   },
 });

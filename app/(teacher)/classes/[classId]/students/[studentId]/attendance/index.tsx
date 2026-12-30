@@ -4,7 +4,7 @@ import { Text, Menu, IconButton, Divider } from 'react-native-paper';
 import { router, useFocusEffect } from 'expo-router';
 import { useStudentRoute } from '../../../../../../../src/hooks/useStudentRoute';
 import { getAttendanceBetweenAsTeacher, updateAttendance, deleteAttendance } from '../../../../../../../src/services/attendance.service';
-import { AddButton, Button, LoadingSpinner } from '../../../../../../../src/components/common';
+import { AddButton, AppSnackbar, Button, LoadingSpinner } from '../../../../../../../src/components/common';
 import { Attendance, AttendanceStatus } from '../../../../../../../src/types';
 import { AttendanceRow } from '../../../../../../../src/components/attendance/AttendanceRow';
 import { MonthPager } from '../../../../../../../src/components/attendance/MonthPager';
@@ -19,6 +19,7 @@ export default function AttendanceListScreen() {
   const [loaded, setLoaded] = useState<{ month: string; records: Attendance[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [menuKey, setMenuKey] = useState(0);
   const lastMenuActionRef = useRef(0);
@@ -78,6 +79,7 @@ export default function AttendanceListScreen() {
       );
     } catch (error) {
       console.error('Error updating attendance:', error);
+      setMessage("Couldn't update the attendance. Please try again.");
     }
   };
 
@@ -89,9 +91,9 @@ export default function AttendanceListScreen() {
       setRecords((prev) => prev.filter((a) => a.id !== id));
     } catch (error) {
       console.error('Error deleting attendance:', error);
+      setMessage("Couldn't delete the attendance. Please try again.");
     }
   };
-
 
   const renderAttendance = ({ item }: { item: Attendance }) => (
     <AttendanceRow
@@ -188,6 +190,8 @@ export default function AttendanceListScreen() {
           }
         />
       )}
+
+      <AppSnackbar message={message} onDismiss={() => setMessage(null)} />
     </View>
   );
 }
