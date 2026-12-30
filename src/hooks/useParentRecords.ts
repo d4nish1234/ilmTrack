@@ -12,8 +12,9 @@ const PAGE_SIZE = 10;
 type Cursor = QueryDocumentSnapshot<DocumentData> | null;
 
 interface Loaded<T> extends PaginatedResult<T> {
-  /** Whose records these are: the chosen child's student ids, '' for all. */
+  /** Which records these are: the period, and the chosen child's student ids ('' for all). */
   key: string;
+  period: string;
   failed: boolean;
 }
 
@@ -21,10 +22,12 @@ interface Loaded<T> extends PaginatedResult<T> {
  * A parent's homework or attendance, a page at a time, for all their children
  * or the one chosen. The database does the filtering: hiding the others here
  * would only look through the pages loaded so far. `getPage` must be stable (a
- * service function).
+ * service function, or a useCallback). Attendance shows a month at a time: its
+ * `period` is that month, and `getPage` returns all of it at once.
  */
 export function useParentRecords<T extends { id: string; studentId: string }>(
-  getPage: (uid: string, pageSize: number, lastDoc: Cursor, studentIds: string[] | null) => Promise<PaginatedResult<T>>
+  getPage: (uid: string, pageSize: number, lastDoc: Cursor, studentIds: string[] | null) => Promise<PaginatedResult<T>>,
+  period = ''
 ) {
   const { user, checkForNewInvites } = useAuth();
   const { selectedChildId, setSelectedChildId } = useChildFilter();
@@ -39,7 +42,7 @@ export function useParentRecords<T extends { id: string; studentId: string }>(
 
   const children = useMemo(() => uniqueChildrenOf(students ?? []), [students]);
   const childIds = useMemo(() => studentIdsOfChild(students ?? [], selectedChildId), [students, selectedChildId]);
-  const key = childIds?.join() ?? '';
+  const key = `${period}|${childIds?.join() ?? ''}`;
 
   const fetchStudents = useCallback(async () => {
     const docs = await Promise.all(
@@ -65,14 +68,14 @@ export function useParentRecords<T extends { id: string; studentId: string }>(
         const result = hasStudents
           ? await getPage(uid, PAGE_SIZE, null, childIds)
           : { data: [], lastDoc: null, hasMore: false };
-        if (current) setPage({ ...result, key, failed: false });
+        if (current) setPage({ ...result, key, period, failed: false });
       } catch (error) {
         console.error('Error fetching records:', error);
         if (!current) return;
         setPage((shown) =>
           shown?.key === key
             ? { ...shown, failed: true }
-            : { data: [], lastDoc: null, hasMore: false, key, failed: true }
+            : { data: [], lastDoc: null, hasMore: false, key, period, failed: true }
         );
       } finally {
         if (current) setRefreshing(false);
@@ -80,7 +83,7 @@ export function useParentRecords<T extends { id: string; studentId: string }>(
     };
     load();
     return () => { current = false; };
-  }, [uid, hasStudents, students, childIds, key, getPage]);
+  }, [uid, hasStudents, students, childIds, key, period, getPage]);
 
   const loadMore = async () => {
     if (!uid || !page || loadingMore) return;
@@ -89,7 +92,7 @@ export function useParentRecords<T extends { id: string; studentId: string }>(
       const next = await getPage(uid, PAGE_SIZE, page.lastDoc, childIds);
       // Dropped if another child was chosen, or the list refreshed, meanwhile.
       setPage((shown) =>
-        shown === page ? { ...next, data: [...page.data, ...next.data], key, failed: false } : shown
+        shown === page ? { ...next, data: [...page.data, ...next.data], key, period, failed: false } : shown
       );
     } catch (error) {
       console.error('Error fetching more records:', error);
@@ -111,9 +114,10 @@ export function useParentRecords<T extends { id: string; studentId: string }>(
     }
   }, [checkForNewInvites, fetchStudents]);
 
-  // Just switched: show what is already here for that child until theirs arrive.
+  // Just switched: show what is already here for that child until theirs
+  // arrive. Another month's records are no use.
   const switching = page !== null && page.key !== key;
-  const records = page?.data ?? [];
+  const records = page?.period === period ? page.data : [];
 
   return {
     children,

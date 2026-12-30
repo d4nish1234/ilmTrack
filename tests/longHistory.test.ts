@@ -61,7 +61,6 @@ beforeEach(async () => {
 const asks = [
   ['homework, teacher', (size: number, last?: any) => homework.getHomeworkPaginatedAsTeacher('s1', 'a', size, last)],
   ['homework, parent', (size: number, last?: any) => homework.getHomeworkPaginatedForParent(ME, size, last)],
-  ['attendance, teacher', (size: number, last?: any) => attendance.getAttendancePaginatedAsTeacher('s1', 'a', size, last)],
   ['attendance, parent', (size: number, last?: any) => attendance.getAttendancePaginatedForParent(ME, size, last)],
 ] as const;
 
@@ -118,6 +117,22 @@ describe.each([
     const two = await ask(2, one.lastDoc, ['s2', 's2-other-class']);
     expect(ids(two.data)).toEqual(['x3']);
     expect(two.hasMore).toBe(false);
+  });
+});
+
+describe('attendance between two dates', () => {
+  // Days 10 to 14, from the first moment of one to the last of the other.
+  const start = new Date(Math.min(+dayOf(10), +dayOf(14)));
+  const end = new Date(Math.max(+dayOf(10), +dayOf(14)));
+
+  it('is only those days, newest first, for a teacher and for a parent', async () => {
+    const all = ids((await attendance.getAttendancePaginatedForParent(ME, COUNT)).data);
+    const wanted = all.filter((id) => ['r10', 'r11', 'r12', 'r13', 'r14'].includes(id));
+    expect(wanted).toHaveLength(5);
+    expect(ids(await attendance.getAttendanceBetweenAsTeacher('s1', 'a', start, end))).toEqual(wanted);
+    expect(ids(await attendance.getAttendanceBetweenForParent(ME, start, end))).toEqual(wanted);
+    expect(ids(await attendance.getAttendanceBetweenForParent(ME, start, end, ['s1']))).toEqual(wanted);
+    expect(await attendance.getAttendanceBetweenForParent(ME, start, end, ['s2'])).toEqual([]);
   });
 });
 

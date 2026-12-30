@@ -4,6 +4,8 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format, parseISO } from 'date-fns';
+import { DatePager } from '../../../../src/components/timekeeping/DatePager';
+import { weekRangeLabel } from '../../../../src/utils/weekGrid';
 import { useAuth } from '../../../../src/contexts/AuthContext';
 import { useOrganizations } from '../../../../src/contexts/OrganizationContext';
 import {
@@ -25,6 +27,7 @@ import {
   currentWeekStart,
   weekSummary,
   formatDuration,
+  weekStartOf,
 } from '../../../../src/utils/timekeeping';
 import { templateTitle } from '../../../../src/utils/scheduleTemplates';
 import { timesheetRows, totals, type TimesheetRow } from '../../../../src/utils/timesheet';
@@ -245,21 +248,14 @@ export default function TeacherWeekScreen() {
       <Stack.Screen options={{ title: name || 'Shifts' }} />
 
       <View style={styles.weekBar}>
-        <IconButton
-          icon="chevron-left"
-          onPress={() => setWeekStart(shiftWeek(weekStart, -1))}
-          accessibilityLabel="Previous week"
-        />
-        <Pressable onPress={() => setWeekStart(thisWeek)} style={styles.weekLabel}>
-          <Text variant={typography.h4}>Week of {format(parseISO(weekStart), 'MMM d')}</Text>
-          <Text variant={typography.caption} style={styles.muted}>
-            {weekStart === thisWeek ? 'This week' : 'Tap for this week'}
-          </Text>
-        </Pressable>
-        <IconButton
-          icon="chevron-right"
-          onPress={() => setWeekStart(nextWeek)}
-          accessibilityLabel="Next week"
+        <DatePager
+          unit="week"
+          label={weekRangeLabel(weekStart, new Date().getFullYear())}
+          value={weekStart}
+          isCurrent={weekStart === thisWeek}
+          onCurrent={() => setWeekStart(thisWeek)}
+          onStep={(by) => setWeekStart(shiftWeek(weekStart, by))}
+          onPick={(date) => setWeekStart(weekStartOf(parseISO(date)))}
         />
       </View>
 
@@ -364,13 +360,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   weekBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingVertical: spacing.xs,
-  },
-  weekLabel: {
-    alignItems: 'center',
   },
   muted: {
     color: colors.textSecondary,

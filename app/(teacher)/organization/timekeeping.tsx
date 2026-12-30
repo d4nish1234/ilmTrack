@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, ScrollView, RefreshControl, View, Pressable, type ScrollViewInstance } from 'react-native';
+import { StyleSheet, ScrollView, RefreshControl, View, type ScrollViewInstance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, router, useFocusEffect } from 'expo-router';
-import { Dialog, Divider, IconButton, List, Portal, Text } from 'react-native-paper';
+import { Dialog, Divider, List, Portal, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../src/contexts/AuthContext';
 import { useOrganizations } from '../../../src/contexts/OrganizationContext';
@@ -18,8 +18,10 @@ import { hasSeenHelp } from '../../../src/utils/storage';
 import { logEvent } from '../../../src/services/event.service';
 import { WeekGrid, WeekGridHeader, useGridColumn } from '../../../src/components/timekeeping/WeekGrid';
 import type { OrgTeacher, TimeEntry, TimekeepingSettings, WeekSchedule } from '../../../src/types';
-import { currentWeekStart, formatTime, shiftWeek, todayIn, weekDates } from '../../../src/utils/timekeeping';
+import { currentWeekStart, formatTime, shiftWeek, todayIn, weekDates, weekStartOf } from '../../../src/utils/timekeeping';
 import { clockedInNow, timesheetRows, workedOfScheduled } from '../../../src/utils/timesheet';
+import { parseISO } from 'date-fns';
+import { DatePager } from '../../../src/components/timekeeping/DatePager';
 import { gridDates, weekRangeLabel, type GridCell } from '../../../src/utils/weekGrid';
 import { colors, fontWeight, spacing, typography } from '../../../src/constants/theme';
 
@@ -378,26 +380,14 @@ export default function TimekeepingScreen() {
         stickyHeaderIndices={showGrid ? [2] : undefined}
       >
         <View style={styles.pager}>
-          <IconButton
-            icon="chevron-left"
-            onPress={() => setPickedWeek(shiftWeek(viewWeek, -1))}
-            accessibilityLabel="Previous week"
-          />
-          <Pressable
-            onPress={() => setPickedWeek(null)}
-            style={styles.weekLabel}
-            accessibilityRole="button"
-            accessibilityLabel={`Week of ${weekRangeLabel(viewWeek, new Date(now).getFullYear())}${isThisWeek ? ', this week' : '. Go to this week'}`}
-          >
-            <Text variant={typography.h4}>{weekRangeLabel(viewWeek, new Date(now).getFullYear())}</Text>
-            <Text variant={typography.caption} style={styles.muted}>
-              {isThisWeek ? 'This week' : 'Tap for this week'}
-            </Text>
-          </Pressable>
-          <IconButton
-            icon="chevron-right"
-            onPress={() => setPickedWeek(shiftWeek(viewWeek, 1))}
-            accessibilityLabel="Next week"
+          <DatePager
+            unit="week"
+            label={weekRangeLabel(viewWeek, new Date(now).getFullYear())}
+            value={viewWeek}
+            isCurrent={isThisWeek}
+            onCurrent={() => setPickedWeek(null)}
+            onStep={(by) => setPickedWeek(shiftWeek(viewWeek, by))}
+            onPick={(date) => setPickedWeek(weekStartOf(parseISO(date)))}
           />
         </View>
 
@@ -547,16 +537,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   pager: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: spacing.xs,
     paddingTop: spacing.xs,
-  },
-  weekLabel: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
   },
   toggle: {
     marginHorizontal: spacing.lg,

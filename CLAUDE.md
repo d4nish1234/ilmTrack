@@ -221,11 +221,18 @@ Danish changes a rule, update it here in the same change, along with the other
 screens it covers (or list those in `todo.md`).
 
 - **Cards are for a list whose items have actions of their own:** a student on
-  the Classes tab (attendance, homework, evaluate), a homework or attendance
-  record with its ⋮ menu. One card per item, on a grey page
+  the Classes tab (attendance, homework, evaluate), a homework
+  with its ⋮ menu. One card per item, on a grey page
   (`colors.surface`), with a thin border, never a shadow (`StudentRow`,
   `HomeworkCard`, Paper's `Card mode="outlined"`). A parent's Homework tab uses
   the same cards.
+- **Attendance is the exception:** plain rows a month at a time
+  (`AttendanceRow` under `MonthPager`), though a teacher's have a ⋮ menu. A
+  record is one line, and a month reads better as a list (Danish, 2026-12-30).
+- **A week or a month at a time** is `DatePager` (`components/timekeeping`):
+  arrows that step, the dates with "This week" / "Tap for this week" under them,
+  and a calendar icon to jump to any other. The same on every screen: Past
+  Weeks, Timekeeping, a teacher's week, attendance.
 - **The line between items is `Rows`' job, on every list:** between two items
   only, never above the first or below the last, so no line under a section's
   title either. Rows never draw their own. In a `FlatList`:

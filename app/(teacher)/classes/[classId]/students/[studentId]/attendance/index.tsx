@@ -1,28 +1,27 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { StyleSheet, View, FlatList } from 'react-native';
-import { Text, Card, Menu, IconButton, Divider } from 'react-native-paper';
+import { Text, Menu, IconButton, Divider } from 'react-native-paper';
 import { router, useFocusEffect } from 'expo-router';
 import { useStudentRoute } from '../../../../../../../src/hooks/useStudentRoute';
-import { getAttendancePaginatedAsTeacher, updateAttendance, deleteAttendance } from '../../../../../../../src/services/attendance.service';
-import { AddButton, Button, LoadingSpinner, StatusLabel } from '../../../../../../../src/components/common';
+import { getAttendanceBetweenAsTeacher, updateAttendance, deleteAttendance } from '../../../../../../../src/services/attendance.service';
+import { AddButton, Button, LoadingSpinner } from '../../../../../../../src/components/common';
 import { Attendance, AttendanceStatus } from '../../../../../../../src/types';
-import { format } from 'date-fns';
-import { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
+import { AttendanceRow } from '../../../../../../../src/components/attendance/AttendanceRow';
+import { MonthPager } from '../../../../../../../src/components/attendance/MonthPager';
+import { monthLabel, monthOf, monthRange } from '../../../../../../../src/utils/months';
 import { colors, spacing, typography } from '../../../../../../../src/constants/theme';
 
 export default function AttendanceListScreen() {
   // The school's admins look, and change nothing.
   const { classId, studentId, asOrgAdmin: readOnly } = useStudentRoute();
-  const [attendance, setAttendance] = useState<Attendance[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [month, setMonth] = useState(() => monthOf(new Date()));
+  // The month's records, and which month they are; null while it loads.
+  const [loaded, setLoaded] = useState<{ month: string; records: Attendance[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [menuKey, setMenuKey] = useState(0);
   const lastMenuActionRef = useRef(0);
-
-  const PAGE_SIZE = 10;
 
   // Menu handlers - increment key on open to force fresh Menu state
   const MENU_DEBOUNCE_MS = 300;
@@ -42,58 +41,39 @@ export default function AttendanceListScreen() {
     setMenuId(null);
   }, []);
 
-  const fetchAttendance = useCallback(async (isLoadMore = false) => {
-    if (!studentId || !classId) return;
-
-    if (isLoadMore) {
-      setLoadingMore(true);
-    } else {
-      setLoading(true);
-    }
-
-    try {
-      const result = await getAttendancePaginatedAsTeacher(
-        studentId,
-        classId,
-        PAGE_SIZE,
-        isLoadMore ? lastDoc : null
-      );
-
-      if (isLoadMore) {
-        setAttendance((prev) => [...prev, ...result.data]);
-      } else {
-        setAttendance(result.data);
-      }
-      setLastDoc(result.lastDoc);
-      setHasMore(result.hasMore);
-    } catch (error) {
-      console.error('Error fetching attendance:', error);
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studentId, classId, lastDoc]);
-
+  // On opening, for another month, and on coming back from Add Attendance.
   useFocusEffect(
     useCallback(() => {
-      fetchAttendance(false);
+      if (!studentId || !classId) return;
+      let current = true;
+      setFailed(false);
+      const { start, end } = monthRange(month);
+      getAttendanceBetweenAsTeacher(studentId, classId, start, end)
+        .then((records) => {
+          if (current) setLoaded({ month, records });
+        })
+        .catch((error) => {
+          console.error('Error fetching attendance:', error);
+          if (current) setFailed(true);
+        });
+      return () => {
+        current = false;
+      };
+      // `attempt` is Try Again.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [studentId, classId])
+    }, [studentId, classId, month, attempt])
   );
 
-  const handleLoadMore = () => {
-    if (!loadingMore && hasMore) {
-      fetchAttendance(true);
-    }
-  };
+  const attendance = loaded?.month === month ? loaded.records : null;
+  const setRecords = (change: (records: Attendance[]) => Attendance[]) =>
+    setLoaded((l) => (l ? { ...l, records: change(l.records) } : l));
 
   const handleStatusChange = async (id: string, status: AttendanceStatus) => {
     closeMenu();
     try {
       await updateAttendance(id, { status });
       // Update local state
-      setAttendance((prev) =>
+      setRecords((prev) =>
         prev.map((a) => (a.id === id ? { ...a, status } : a))
       );
     } catch (error) {
@@ -106,7 +86,7 @@ export default function AttendanceListScreen() {
     try {
       await deleteAttendance(id);
       // Update local state
-      setAttendance((prev) => prev.filter((a) => a.id !== id));
+      setRecords((prev) => prev.filter((a) => a.id !== id));
     } catch (error) {
       console.error('Error deleting attendance:', error);
     }
@@ -114,101 +94,86 @@ export default function AttendanceListScreen() {
 
 
   const renderAttendance = ({ item }: { item: Attendance }) => (
-    <Card mode="outlined" style={styles.card}>
-      <Card.Content>
-        <View style={styles.row}>
-          <View style={styles.info}>
-            <Text variant={typography.h4}>
-              {item.date ? format(item.date.toDate(), 'EEEE, MMMM d, yyyy') : 'Today'}
-            </Text>
-            {item.notes && (
-              <Text variant={typography.caption} style={styles.notes}>
-                {item.notes}
-              </Text>
-            )}
-          </View>
-
-          <View style={styles.actions}>
-            <StatusLabel status={item.status} />
-
-            {!readOnly && <Menu
-              key={menuId === item.id ? menuKey : undefined}
-              visible={menuId === item.id}
-              onDismiss={closeMenu}
-              anchor={
-                <IconButton
-                  icon="dots-vertical"
-                  accessibilityLabel="More actions"
-                  size={20}
-                  onPress={() => openMenu(item.id)}
-                />
-              }
-            >
-              <Menu.Item
-                title="Present"
-                onPress={() => handleStatusChange(item.id, 'present')}
-                leadingIcon="check"
+    <AttendanceRow
+      record={item}
+      menu={
+        readOnly ? undefined : (
+          <Menu
+            key={menuId === item.id ? menuKey : undefined}
+            visible={menuId === item.id}
+            onDismiss={closeMenu}
+            anchor={
+              <IconButton
+                icon="dots-vertical"
+                accessibilityLabel="More actions"
+                size={20}
+                onPress={() => openMenu(item.id)}
               />
-              <Menu.Item
-                title="Absent"
-                onPress={() => handleStatusChange(item.id, 'absent')}
-                leadingIcon="close"
-              />
-              <Menu.Item
-                title="Late"
-                onPress={() => handleStatusChange(item.id, 'late')}
-                leadingIcon="clock-alert"
-              />
-              <Menu.Item
-                title="Excused"
-                onPress={() => handleStatusChange(item.id, 'excused')}
-                leadingIcon="account-check"
-              />
-              <Divider />
-              <Menu.Item
-                title="Delete"
-                onPress={() => handleDelete(item.id)}
-                leadingIcon="delete"
-                titleStyle={{ color: colors.danger }}
-              />
-            </Menu>}
-          </View>
-        </View>
-      </Card.Content>
-    </Card>
+            }
+          >
+            <Menu.Item
+              title="Present"
+              onPress={() => handleStatusChange(item.id, 'present')}
+              leadingIcon="check"
+            />
+            <Menu.Item
+              title="Absent"
+              onPress={() => handleStatusChange(item.id, 'absent')}
+              leadingIcon="close"
+            />
+            <Menu.Item
+              title="Late"
+              onPress={() => handleStatusChange(item.id, 'late')}
+              leadingIcon="clock-alert"
+            />
+            <Menu.Item
+              title="Excused"
+              onPress={() => handleStatusChange(item.id, 'excused')}
+              leadingIcon="account-check"
+            />
+            <Divider />
+            <Menu.Item
+              title="Delete"
+              onPress={() => handleDelete(item.id)}
+              leadingIcon="delete"
+              titleStyle={{ color: colors.danger }}
+            />
+          </Menu>
+        )
+      }
+    />
   );
-
-  if (loading) {
-    return <LoadingSpinner message="Loading attendance..." />;
-  }
 
   return (
     <View style={styles.container}>
-      {attendance.length > 0 ? (
+      <MonthPager month={month} onChange={setMonth} />
+
+      {attendance?.length ? (
         <FlatList
           data={attendance}
           renderItem={renderAttendance}
+          ItemSeparatorComponent={Divider}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
-          ListFooterComponent={
-            hasMore ? (
-              <Button
-                mode="outlined"
-                onPress={handleLoadMore}
-                loading={loadingMore}
-                disabled={loadingMore}
-                style={styles.loadMoreButton}
-              >
-                Load More
-              </Button>
-            ) : undefined
-          }
         />
       ) : (
         <View style={styles.emptyState}>
-          <Text variant={typography.body} style={styles.emptyText}>
-            No attendance records yet
-          </Text>
+          {attendance ? (
+            <Text variant={typography.body} style={styles.emptyText}>
+              No attendance in {monthLabel(month)}.
+            </Text>
+          ) : failed ? (
+            <>
+              <Text variant={typography.body} style={styles.emptyText}>
+                Couldn&apos;t load this month.
+              </Text>
+              <Button mode="text" onPress={() => setAttempt((n) => n + 1)}>
+                Try Again
+              </Button>
+            </>
+          ) : (
+            <LoadingSpinner />
+          )}
         </View>
       )}
 
@@ -230,31 +195,12 @@ export default function AttendanceListScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   listContent: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    // Clear of the round + button.
     paddingBottom: 80,
-  },
-  card: {
-    marginBottom: spacing.md,
-    backgroundColor: colors.card,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  info: {
-    flex: 1,
-  },
-  notes: {
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
   emptyState: {
     flex: 1,
@@ -263,9 +209,5 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     color: colors.textSecondary,
-  },
-  loadMoreButton: {
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
   },
 });

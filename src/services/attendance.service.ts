@@ -160,21 +160,44 @@ export function subscribeToRecentAttendanceAsTeacher(
   );
 }
 
-export function getAttendancePaginatedAsTeacher(
+const recordsIn = async (q: ReturnType<typeof query>) =>
+  (await getDocs(q)).docs.map((d) => ({ id: d.id, ...(d.data() as object) }) as Attendance);
+
+/** A student's attendance in this class from `start` to `end`, newest first. */
+export function getAttendanceBetweenAsTeacher(
   studentId: string,
   classId: string,
-  pageSize: number = 10,
-  lastDoc?: QueryDocumentSnapshot<DocumentData> | null
-): Promise<PaginatedResult<Attendance>> {
-  return getPage(
+  start: Date,
+  end: Date
+): Promise<Attendance[]> {
+  return recordsIn(
     query(
       attendanceRef,
       where('studentId', '==', studentId),
       where('classId', '==', classId),
+      where('date', '>=', Timestamp.fromDate(start)),
+      where('date', '<=', Timestamp.fromDate(end)),
       orderBy('date', 'desc')
-    ),
-    pageSize,
-    lastDoc
+    )
+  );
+}
+
+/** A parent's records from `start` to `end`, newest first: every child's, or only `studentIds`. */
+export function getAttendanceBetweenForParent(
+  parentUserId: string,
+  start: Date,
+  end: Date,
+  studentIds?: string[] | null
+): Promise<Attendance[]> {
+  return recordsIn(
+    query(
+      attendanceRef,
+      where('parentUserIds', 'array-contains', parentUserId),
+      ...(studentIds ? [where('studentId', 'in', studentIds)] : []),
+      where('date', '>=', Timestamp.fromDate(start)),
+      where('date', '<=', Timestamp.fromDate(end)),
+      orderBy('date', 'desc')
+    )
   );
 }
 

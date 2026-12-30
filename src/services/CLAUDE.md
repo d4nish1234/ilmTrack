@@ -38,8 +38,8 @@ Show a callable's refusal with `serverMessage(err, fallback)` (`utils/serverErro
 ## attendance.service.ts
 Same pattern as homework, including the `classId`:
 - `createAttendance(studentId, classId, teacherId, data, parentUserIds)`
-- `subscribeToRecentAttendanceAsTeacher(studentId, classId, count, ...)` / `getAttendancePaginatedAsTeacher(studentId, classId, pageSize, lastDoc)`
-- `getAttendancePaginatedForParent(parentUserId, pageSize, lastDoc, studentIds?)` — parent query
+- `subscribeToRecentAttendanceAsTeacher(studentId, classId, count, ...)` / `getAttendanceBetweenAsTeacher(studentId, classId, start, end)` — recent few, and a month
+- `getAttendancePaginatedForParent(parentUserId, pageSize, lastDoc, studentIds?)` (Home) / `getAttendanceBetweenForParent(parentUserId, start, end, studentIds?)` (a month) — parent queries
 - `getClassAttendanceBetween(classId, start, end)` / `getClassHomeworkBetween` (homework.service) — a class's records for a date range, for reports
 - **Never load a whole history.** Homework and attendance grow every year, so a query for them has a limit, a date range or a status. Lists go through `getPage` (`paging.ts`): Firestore orders and limits. Each needs a composite index in `firestore.indexes.json`, live before the app that asks; the emulator doesn't enforce them, so tests won't catch a missing one
 - `getStudentAttendanceForDate(studentId, classId, date)`

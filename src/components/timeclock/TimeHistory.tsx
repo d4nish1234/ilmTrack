@@ -82,6 +82,8 @@ export function TimeHistory({ teacherId, orgIds, thisWeek, now, onBack }: TimeHi
         value={weekStart}
         // Up to the end of this week, where the arrow stops too.
         maximumDate={weekDates(thisWeek)[6]}
+        isCurrent={weekStart === thisWeek}
+        onCurrent={() => setWeekStart(thisWeek)}
         onStep={(by) => setWeekStart((w) => shiftWeek(w, by))}
         onPick={(date) => setWeekStart(weekStartOf(parseISO(date)))}
         nextDisabled={weekStart >= thisWeek}

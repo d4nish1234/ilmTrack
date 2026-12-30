@@ -6,6 +6,7 @@
 import { initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { deleteDoc, doc, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { readdirSync, readFileSync } from 'fs';
+import { monthOf, monthRange } from '../src/utils/months';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const holder = vi.hoisted(() => ({ firestore: null as any }));
@@ -38,6 +39,12 @@ beforeAll(async () => {
   enrollment = await import('../src/services/enrollment.service');
 });
 afterAll(() => testEnv.cleanup());
+
+/** View All Attendance: this student's month in one class. */
+const monthOfClass = (classId: string) => {
+  const { start, end } = monthRange(monthOf(today));
+  return attendance.getAttendanceBetweenAsTeacher('s1', classId, start, end);
+};
 
 beforeEach(async () => {
   await testEnv.clearFirestore();
@@ -118,7 +125,7 @@ describe("a student in two of a teacher's classes", () => {
 
   it('attendance: each class sees its own', async () => {
     for (const c of ['a', 'b']) {
-      expect(idsOf((await attendance.getAttendancePaginatedAsTeacher('s1', c)).data)).toEqual([`att-${c}`]);
+      expect(idsOf(await monthOfClass(c))).toEqual([`att-${c}`]);
       expect((await attendance.getStudentAttendanceForDate('s1', c, today))?.id).toBe(`att-${c}`);
       expect(idsOf(await first((ok, fail) => attendance.subscribeToRecentAttendanceAsTeacher('s1', c, 5, ok, fail)))).toEqual([`att-${c}`]);
     }
@@ -137,7 +144,7 @@ describe("a student in two of a teacher's classes", () => {
     await attendance.clearAttendanceForDate('s1', 'b', today);
     await attendance.setAttendanceForDate('s1', 'b', TEACHER, today, 'present', []);
     expect((await attendance.getStudentAttendanceForDate('s1', 'b', today))?.status).toBe('present');
-    expect((await attendance.getAttendancePaginatedAsTeacher('s1', 'a')).data).toHaveLength(1);
+    expect(await monthOfClass('a')).toHaveLength(1);
   });
 });
 
@@ -160,7 +167,7 @@ describe('a class with two teachers', () => {
     expect(idsOf((await homework.getHomeworkPaginatedAsTeacher('s1', 'a')).data)).toEqual(['hw-a']);
     expect(idsOf(await homework.getRecentPendingHomeworkAsTeacher('s1', 'a'))).toEqual(['hw-a']);
     expect(await first((ok, fail) => homework.subscribeToPendingHomeworkCounts('a', ok, fail))).toEqual({ s1: 1 });
-    expect(idsOf((await attendance.getAttendancePaginatedAsTeacher('s1', 'a')).data)).toEqual(['att-a']);
+    expect(idsOf(await monthOfClass('a'))).toEqual(['att-a']);
 
     await homework.updateHomework('hw-a', { status: 'completed' });
     await homework.deleteHomework('hw-a');

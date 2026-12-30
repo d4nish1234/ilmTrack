@@ -32,6 +32,7 @@
 - Login with valid credentials — correct dashboard shown for role
 - Login with wrong password — error shown
 - Use "Forgot Password" — reset email received, can set new password
+- Settings > Change Password: a wrong old password is refused on its field; the right one changes it, and only the new one signs in
 
 ---
 
@@ -140,8 +141,8 @@
 - Attempt to mark the same date twice — prompted to update existing record
 
 ### 5.2 Attendance List
-- Attendance records sorted by date
-- Load more pagination works
+- One month at a time, newest first; the arrows step, the dates go back to this month, the calendar icon jumps to any month
+- Change a status or delete from a row's menu; org admins have no menu
 
 ### 5.3 Reports
 - Open class reports — attendance calendar renders correctly
@@ -214,12 +215,12 @@
 ## 10. Parent — Attendance
 
 ### 10.1 View Attendance
-- All attendance records for linked children listed
+- One month of attendance for linked children listed; arrows, dates and calendar icon as for teachers
 - Each record shows student name, date, status (present/absent/late)
 - Filter by child works
 
-### 10.2 Pagination
-- Load more shows older records (10+ records)
+### 10.2 Older months
+- An earlier month shows its records, with the same child still chosen
 
 ---
 

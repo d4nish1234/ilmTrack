@@ -1,19 +1,30 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View, FlatList, RefreshControl, ScrollView } from 'react-native';
 import { Text, Chip, Divider, IconButton } from 'react-native-paper';
 import { useNavigation } from 'expo-router';
 import { useParentRecords } from '../../src/hooks/useParentRecords';
-import { Button, LoadingSpinner, Row, StatusLabel, headerButtons } from '../../src/components/common';
+import { LoadingSpinner, headerButtons } from '../../src/components/common';
 import { Attendance } from '../../src/types';
-import { getAttendancePaginatedForParent } from '../../src/services/attendance.service';
-import { format } from 'date-fns';
+import { getAttendanceBetweenForParent } from '../../src/services/attendance.service';
+import { AttendanceRow } from '../../src/components/attendance/AttendanceRow';
+import { MonthPager } from '../../src/components/attendance/MonthPager';
+import { monthLabel, monthOf, monthRange } from '../../src/utils/months';
 import { colors, spacing, typography, headerButtonColor } from '../../src/constants/theme';
 
 export default function ParentAttendanceScreen() {
+  const [month, setMonth] = useState(() => monthOf(new Date()));
+  // The whole month at once: a few records per child.
+  const getMonth = useCallback(
+    async (uid: string, _size: number, _last: unknown, studentIds: string[] | null) => {
+      const { start, end } = monthRange(month);
+      return { data: await getAttendanceBetweenForParent(uid, start, end, studentIds), lastDoc: null, hasMore: false };
+    },
+    [month]
+  );
   const {
     children, selectedChildId, setSelectedChildId, hasStudents, records, loading, switching, failed,
-    hasMore, loadMore, loadingMore, refresh, refreshing, studentName,
-  } = useParentRecords(getAttendancePaginatedForParent);
+    refresh, refreshing, studentName,
+  } = useParentRecords(getMonth, month);
 
   const navigation = useNavigation();
   useEffect(() => {
@@ -34,12 +45,7 @@ export default function ParentAttendanceScreen() {
   }, [navigation, refresh, refreshing]);
 
   const renderAttendance = ({ item }: { item: Attendance }) => (
-    <Row
-      title={item.date ? format(item.date.toDate(), 'EEEE, MMM d, yyyy') : 'Today'}
-      detail={studentName(item.studentId)}
-      note={item.notes}
-      right={<StatusLabel status={item.status} />}
-    />
+    <AttendanceRow record={item} name={studentName(item.studentId)} />
   );
 
   if (loading) {
@@ -51,9 +57,7 @@ export default function ParentAttendanceScreen() {
     ? failedMessage
     : !hasStudents
     ? 'No students linked to your account yet.'
-    : selectedChildId
-      ? 'No attendance records for this child yet.'
-      : 'No attendance records yet.';
+    : `No attendance in ${monthLabel(month)}.`;
 
   return (
     <View style={styles.container}>
@@ -82,6 +86,7 @@ export default function ParentAttendanceScreen() {
           </ScrollView>
         </View>
       )}
+      {hasStudents && <MonthPager month={month} onChange={setMonth} />}
       <FlatList
         data={records}
         renderItem={renderAttendance}
@@ -103,22 +108,9 @@ export default function ParentAttendanceScreen() {
           </View>
         }
         ListFooterComponent={
-          <>
-            {failed && records.length > 0 && (
-              <Text variant={typography.caption} style={styles.failedText}>{failedMessage}</Text>
-            )}
-            {hasMore && (
-              <Button
-                mode="outlined"
-                onPress={loadMore}
-                loading={loadingMore}
-                disabled={loadingMore}
-                style={styles.loadMoreButton}
-              >
-                Load More
-              </Button>
-            )}
-          </>
+          failed && records.length > 0 ? (
+            <Text variant={typography.caption} style={styles.failedText}>{failedMessage}</Text>
+          ) : undefined
         }
       />
     </View>
@@ -158,9 +150,5 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: spacing.sm,
-  },
-  loadMoreButton: {
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
   },
 });
