@@ -116,15 +116,10 @@ describe('sheets', () => {
 
   it('guards every sheet form with something to type', () => {
     // Dragging a sheet down closes it, so typed work needs the
-    // Keep editing / Discard / Save question. Sheets with only Close in the
-    // footer save as you go (Evaluate's status buttons, the Time sheet's End),
-    // so they have no form to guard.
-    const closeOnly = (text: string) => {
-      const footer = text.slice(text.indexOf('<SheetFooter>'), text.indexOf('</SheetFooter>'));
-      return /Close/.test(footer) && !/onPress=\{(submit|handleSubmit|save)/.test(footer);
-    };
+    // Keep editing / Discard / Save question. Evaluate and the Time sheet save
+    // as you go, so they have no footer and no form to guard.
     const unguarded = withFooter
-      .filter(({ text }) => /<Input\b|<TextInput\b/.test(text) && !closeOnly(text))
+      .filter(({ text }) => /<Input\b|<TextInput\b/.test(text))
       .filter(({ text }) => !text.includes('useUnsavedChanges('))
       .map((f) => f.path);
     expect(unguarded).toEqual([]);
@@ -155,11 +150,8 @@ describe('keyboard', () => {
   });
 
   it('lifts a pinned footer above the keyboard on every screen with a text field', () => {
-    // The Time sheet only has Close in the footer, and saves as you go.
-    const allowed = new Set(['src/components/timeclock/TimeClockSheet.tsx']);
     const bad = files.filter(
-      ({ path, text }) =>
-        !allowed.has(path) &&
+      ({ text }) =>
         text.includes('<SheetFooter>') &&
         typesText(text) &&
         !/<KeyboardAvoidingView\b|<KeyboardStickyView\b/.test(text)

@@ -4,7 +4,7 @@ import { Card, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { format, parseISO } from 'date-fns';
-import { Button, LoadingSpinner, Rows, SectionHeading, SheetFooter } from '../common';
+import { Button, LoadingSpinner, Rows, SectionHeading } from '../common';
 import { useTimeClock, type ActionResult } from '../../contexts/TimeClockContext';
 import {
   NEEDS_SETTINGS,
@@ -21,6 +21,7 @@ import { TimeHistory } from './TimeHistory';
 import { useAuth } from '../../contexts/AuthContext';
 
 interface TimeClockSheetProps {
+  /** Called by Done, on an ended shift's summary. */
   onDone: () => void;
 }
 
@@ -99,7 +100,7 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
 
   if (showHistory && user) {
     return (
-      <SafeAreaView style={styles.container} edges={[]}>
+      <SafeAreaView style={styles.container} edges={['bottom']}>
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
           <TimeHistory
             teacherId={user.uid}
@@ -110,11 +111,6 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
             onBack={() => setShowHistory(false)}
           />
         </ScrollView>
-        <SheetFooter>
-          <Button mode="outlined" onPress={onDone}>
-            Close
-          </Button>
-        </SheetFooter>
       </SafeAreaView>
     );
   }
@@ -132,7 +128,7 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
         : undefined;
 
   return (
-    <SafeAreaView style={styles.container} edges={[]}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       <KeyboardAwareScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bottomOffset={16}>
         {summaryShift ? (
           <ShiftSummary shift={summaryShift} now={now} showOrg={showOrgs} onDone={onDone} />
@@ -175,12 +171,6 @@ export function TimeClockSheet({ onDone }: TimeClockSheetProps) {
           Past Weeks
         </Button>
       </KeyboardAwareScrollView>
-
-      <SheetFooter>
-        <Button mode="outlined" onPress={onDone}>
-          Close
-        </Button>
-      </SheetFooter>
     </SafeAreaView>
   );
 }

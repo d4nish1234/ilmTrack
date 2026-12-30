@@ -5,7 +5,7 @@ import { useKeyboardState } from 'react-native-keyboard-controller';
 import { colors, spacing } from '../../constants/theme';
 
 /**
- * A sheet's buttons (its main action, Cancel or Close), pinned to the bottom
+ * A sheet's main action (never Cancel or Close: the X does both), pinned to the bottom
  * below the scrolling form, so they're always in reach however long the form
  * is. Put it after the ScrollView, inside the KeyboardAvoidingView if there is
  * one so it rides above the keyboard.
