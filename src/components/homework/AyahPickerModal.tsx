@@ -45,6 +45,8 @@ export function AyahPickerModal({
                 keyExtractor={(item) => String(item)}
                 numColumns={NUM_COLUMNS}
                 style={styles.list}
+                // The form's keyboard may still be open: the first tap picks.
+                keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.listContent}
                 renderItem={({ item }) => (
                   <Tappable

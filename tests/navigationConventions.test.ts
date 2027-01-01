@@ -179,6 +179,16 @@ describe('keyboard', () => {
   });
 });
 
+describe('picker pop-ups', () => {
+  it('take the first tap while the form\'s keyboard is open', () => {
+    // Without this the first tap only closes the keyboard.
+    const pickers = files.filter((f) => f.path.endsWith('PickerModal.tsx'));
+    expect(pickers.length).toBeGreaterThan(0);
+    const bad = pickers.filter((f) => !f.text.includes('keyboardShouldPersistTaps="handled"'));
+    expect(bad.map((f) => f.path)).toEqual([]);
+  });
+});
+
 describe('tab icons', () => {
   const glyphs = JSON.parse(
     readFileSync(

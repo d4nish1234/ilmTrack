@@ -69,6 +69,9 @@ module.exports = {
         },
       ],
       '@react-native-community/datetimepicker',
+      // Android's calendar, time picker and alerts in the brand colour. Lighter on
+      // a phone in dark mode, where those pop-ups are dark.
+      ['./plugins/withAndroidAccent', { light: brand.primary, dark: '#b4b6ff' }],
       'expo-font',
       'expo-sharing',
       'expo-status-bar',

@@ -189,7 +189,8 @@ components never hard-code it (`tests/theme.test.ts` fails if they do).
   isn't a button, list row or chip (never `TouchableOpacity`), `DateField` and
   `TimeField` (`components/timekeeping`) for every date and time (on iOS a
   `PickerSheet`: the calendar or time wheel in a bottom sheet with Confirm /
-  Cancel; on Android the system dialog), `FormError` with
+  Cancel; on Android the system dialog, whose colour comes from
+  `plugins/withAndroidAccent.js`, as do alert buttons), `FormError` with
   `useFormError(watch)` for the error from submitting a form (inline above the
   main button, stays until a field changes; a snackbar is easy to miss and
   times out). A submit error about one field goes on that field instead
